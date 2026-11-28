@@ -138,6 +138,15 @@ corrected.
   (mech3-pm-re's issues) and the same three catalogs; CMake's `mw3pm_kit_settings`
   puts it beside `build/mw3pm`, and PM's packages place it as above, beside
   `mw3pm.exe` on Windows (PM's package has no launcher, so it is always there).
+- **The badge** (kit 8dc2e1b: one look in every game, a game's theme gives only its
+  header and badge): `menu_theme` sets `Theme::badge` to the badge file in the same
+  program folder, the launcher's medallion (`badge_mw3.png` in MechWarrior 3,
+  `badge_pm.png` in Pirate's Moon, from `assets/launcher/`). CMake copies it beside
+  the program; every package ships it beside the settings file and refuses a record
+  without it (check_dist too on Windows). The log says `mw3: menu: badge <file>`, or
+  `missing` when it is not there, and the header is then drawn without it.
+  `sdl_menu_in_game_main_menu_reset_settings` checks the line and the shot (the title
+  moved right of the badge).
 
 ## Packaging: the record of the files
 

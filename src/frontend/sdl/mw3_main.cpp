@@ -1363,6 +1363,12 @@ struct MenuPause {
 rekit::sdl::Theme menu_theme() {
   rekit::sdl::Theme t;
   t.header = "PIRATE'S MOON";
+  // The game's badge beside the header (2026-11-28: every game's menu its launcher medallion), shipped in program_dir
+  // as setup-kit-settings.json is; without it the kit draws the header alone.
+  const std::filesystem::path badge = std::filesystem::path(sdlfe::program_dir()) / "badge_pm.png";
+  std::error_code ec;
+  if (std::filesystem::is_regular_file(badge, ec)) t.badge = badge.string();
+  std::printf("mw3: menu: badge %s\n", t.badge.empty() ? "missing (badge_pm.png not beside the program)" : "badge_pm.png");
   return t;
 }
 

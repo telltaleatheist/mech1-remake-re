@@ -55,6 +55,13 @@ Every release's full notes are on the [Releases](../../releases) page, and
 [CHANGES.md](CHANGES.md) lists everything the rebuild changes from the
 original.
 
+**1.8.2 (2026-11-28)** (the release page is
+[docs/release-page-pm-1.4.2.md](docs/release-page-pm-1.4.2.md)): the setup menu
+inside the game has the same look as the launcher, with Pirate's Moon's emblem;
+the SETUP reminder's words no longer go missing after switching to fullscreen;
+the pointer shows while the menu is open, a mission included. Pirate's Moon
+alone: 1.4.2.
+
 **1.8.1 (2026-11-28)** (the release page is
 [docs/release-page-pm-1.4.1.md](docs/release-page-pm-1.4.1.md)): updating a
 Windows zip copy from inside the game works (1.4.0's could not move the game's
