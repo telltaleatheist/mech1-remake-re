@@ -413,9 +413,9 @@ int main(int argc, char** argv) {
     if (use.pm.empty()) missing += "\n  - Pirate's Moon";
     if (use.mw3.empty()) missing += "\n  - MechWarrior 3";
     if (use.mw1.empty()) missing += "\n  - MechWarrior (1989)";
-    const std::string text = "MechWarrior 1 Remake needs your own copies of:" + missing +
-                             (have_launcher ? "\n\nStart it from the launcher, which finds them: click MECHWARRIOR 1 there."
-                                            : "\n\nStart it from the MechWarrior 3 rebuild's launcher, which finds them.");
+    const std::string text = "MechWarrior 1 Remake needs the game files of:" + missing +
+                             (have_launcher ? "\n\nThe BattleTech launcher gets them: open it and start MechWarrior 1 Remake there."
+                                            : "\n\nThe BattleTech launcher gets them: start MechWarrior 1 Remake from it.");
     std::printf("mw1: missing installs:%s\n", missing.c_str());
     const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, have_launcher ? "Open the launcher" : "OK"},
                                                 {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}};

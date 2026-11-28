@@ -40,6 +40,8 @@ function(expect name)
 endfunction()
 
 ask(status 0 "\"state\": \"missing\", \"missing\": \\[\"MechWarrior \\(1989\\)\"\\]}.*\"needs\": \\[\"mech3-pm\", \"mech3\"\\], \"setup\": 1, \"user\": \"${wd}\", \"play\": 1}$" --status)
+# A setup verb this program doesn't know (a newer launcher's): the kit's refusal, never a start of the game.
+ask(unknown_verb 2 "\"ok\": false, \"summary\": \"not a setup this game answers\"}$" --setup --a-later-verb)
 # An older launcher's --with mech1 still names the 1989 files: ready on them, the other two (needs) not in missing.
 ask(status_with_mw1 0 "\"state\": \"ready\", \"where\": \"${game}\"}" --status --with "mech1=${game}")
 # A need given that does not hold its game: logged, never in missing.

@@ -45,7 +45,10 @@ std::vector<std::string> setup_ask(int argc, char** argv, bool* dropped) {
     const std::string verb = argv[i + 1];
     const int with = verb == "--describe" || verb == "--search" || verb == "--copies" || verb == "--shared" ? 1
                      : verb == "--look" || verb == "--install" || verb == "--add" || verb == "--first-run" ? 2 : 0;
-    if (with == 0 || i + with >= argc) return {};
+    // A verb this program doesn't know (a newer launcher's) is still the kit's to answer ("not a setup this game
+    // answers"), never a start of the game (2026-11-28: --shared asked of 1.2.0 opened the game's box).
+    if (with == 0) return verb.rfind("--", 0) == 0 ? std::vector<std::string>{verb} : std::vector<std::string>{};
+    if (i + with >= argc) return {};
     for (int k = 1; k <= with; ++k) ask.push_back(argv[i + k]);
     if (i + with + 2 < argc && std::string(argv[i + with + 1]) == "--folder") *dropped = true;
     return ask;
