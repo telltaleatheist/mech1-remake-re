@@ -9,8 +9,7 @@ Rebuild, The Crescent Hawk's Inception and The Crescent Hawks' Revenge and keeps
 - **Mac:** `PM-Rebuild-pm-v1.4.2-mac.dmg`
 - **Linux:** `PM-Rebuild-pm-v1.4.2-x86_64.AppImage`
 
-No game files are included. Started without them, Pirate's Moon finds your copy (an install, a disc or a disc image),
-or offers to download the original game files. Installing over an earlier version keeps your pilots, saves, settings
+No game files are included. Started without them, Pirate's Moon finds your own copy (an install, a disc or a disc image). Installing over an earlier version keeps your pilots, saves, settings
 and mods.
 
 ## What's new

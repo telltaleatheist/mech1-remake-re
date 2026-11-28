@@ -84,9 +84,8 @@ skipping the map's fixed repair point. Pirate's Moon alone: 1.4.0.
 
 **1.7.0 (2026-11-27)** (the release page is
 [docs/release-page-pm-1.3.0.md](docs/release-page-pm-1.3.0.md)): started on its own
-without game files, the game offers to download the original files; a disc in
-a drive is found; the setup takes reverse-engineered.com's compact copy of the
-original files; a dropped download picks up where it stopped; a crash at quit
+without game files, the game looks for your copy and finds a disc in a drive; a
+dropped download picks up where it stopped; a crash at quit
 after the sound output changed is fixed (SDL 3.4.20). Nothing in play changes.
 Pirate's Moon alone: 1.3.0.
 
