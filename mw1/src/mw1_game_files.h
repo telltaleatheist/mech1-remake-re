@@ -29,6 +29,9 @@ std::string unpack(const std::string& archive, const std::string& write_dir, std
 
 // Whether `dir` is unpacked_dir or inside it (links followed): our own copy, used where it is.
 bool in_unpacked(const std::string& dir, const std::string& write_dir);
+// `dir`, when it is the unpacked folder and holds none, given the marker (the kit's own install there: a download it
+// unpacked through the recipe has one already, another game's copy it made does not), so the next pick replaces it.
+void own_unpacked(const std::string& dir, const std::string& write_dir);
 
 // A MechWarrior (1989) folder copied into unpacked_dir, so the player's own may be deleted afterwards (a project
 // decision, 2026-11-21): the kit's copy_folder into <unpacked_dir>.copying (room checked, links followed, a failure

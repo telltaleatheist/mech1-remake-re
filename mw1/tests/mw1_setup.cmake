@@ -119,6 +119,48 @@ if(UNIX AND NOT APPLE)
   endif()
 endif()
 
+# Original files another family game holds (2026-11-28; the kit's shared originals): `--setup --shared` copies MechWarrior
+# 1 Rebuild's install made from the catalog's 1989 zip, each file checked against the list both games ship. None there:
+# said, nothing made. One that is not the zip's files: refused, nothing made. MW1_1989_DIR (the zip's MECHWAR folder,
+# unpacked, NEV_UNIV.EXE out) given: copied into our folder, marked ours, saved.
+set(home "${DIR}/home")
+set(shared_wd "${DIR}/shared-wd")
+set(rebuild "${home}/Applications/BattleTech/MechWarrior 1 Rebuild")
+file(MAKE_DIRECTORY "${home}/Applications")
+function(shared name want regex)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E env "HOME=${home}" "XDG_DATA_HOME=${home}/share" "APPDATA=${home}/Roaming"
+                          "LOCALAPPDATA=${home}/Local" "REKIT_APPLICATIONS=${home}/Applications" RE_KIT_TEST=1
+                          "${MW1_BIN}" --setup --shared --write-dir "${shared_wd}"
+                  RESULT_VARIABLE r OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 120)
+  string(STRIP "${out}" out)
+  string(REGEX REPLACE ".*\n" "" last "${out}")
+  message("${name}: exit ${r}; ${last}")
+  if(NOT r EQUAL want OR NOT last MATCHES "${regex}")
+    set(failed ${failed} "${name}" PARENT_SCOPE)
+  endif()
+endfunction()
+shared(shared_none 2 "\"ok\": false, \"summary\": \"no other game holds these original files\"}$")
+file(WRITE "${rebuild}/rebuild-game-folder.txt" "game=mw1r\n")
+file(WRITE "${rebuild}/install/BTECH.EXE" "not the zip's")
+file(WRITE "${rebuild}/install/rebuild-source.txt"
+     "sha256=4a021357987a77b8d81f55b63a3f5bfc2719cf921803f499a83015884ab4e2c2\nname=MechWarrior_1989.zip\n")
+shared(shared_not_the_zips 2 "\"ok\": false, \"summary\": \".*MechWarrior 1 Rebuild/install: [^\"]* is missing\"}$")
+expect(shared_refused_makes_nothing NOT EXISTS ${shared_wd}/mw1/game AND NOT EXISTS ${shared_wd}/mw1/game.part)
+if(DEFINED ENV{MW1_1989_DIR} AND EXISTS "$ENV{MW1_1989_DIR}/BTECH.EXE")
+  file(REMOVE_RECURSE "${rebuild}/install")
+  file(COPY "$ENV{MW1_1989_DIR}/" DESTINATION "${rebuild}/install")
+  file(WRITE "${rebuild}/install/rebuild-source.txt"
+       "sha256=4a021357987a77b8d81f55b63a3f5bfc2719cf921803f499a83015884ab4e2c2\nname=MechWarrior_1989.zip\n")
+  shared(shared_copied 0 "\"ok\": true, .*\"where\": \"${shared_wd}/mw1/game\", \"summary\": \"copied from ")
+  file(STRINGS "${shared_wd}/mw1.cfg" cfg REGEX "^mw1_game=")
+  set(want "mw1_game=${shared_wd}/mw1/game")
+  expect(shared_saved cfg STREQUAL want)
+  expect(shared_ours EXISTS ${shared_wd}/mw1/game/mw3-launcher-unpacked.txt AND EXISTS ${shared_wd}/mw1/game/rebuild-source.txt)
+  expect(shared_real_copy EXISTS ${shared_wd}/mw1/game/BTECH.EXE AND EXISTS ${rebuild}/install/BTECH.EXE)
+else()
+  message("shared_copied: skipped (MW1_1989_DIR names no unpacked MECHWAR folder)")
+endif()
+
 if(failed)
   message(FATAL_ERROR "mw1setup failed: ${failed}")
 endif()

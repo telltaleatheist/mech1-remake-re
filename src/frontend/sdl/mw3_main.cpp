@@ -1520,11 +1520,11 @@ rekit::sdl::MenuHooks menu_hooks(const Args& a, mech3::Mech3App& app, mech3::Gam
   // A development build (no package) has no update source: it cannot be updated, so it never checks or prompts.
   const char* world = SDL_getenv("MW3_UPDATE_WORLD");
   if (h.install != rekit::InstallKind::kDevelopment || (world && *world)) {
-    h.update.recipe = {"pm", "mech3-pm-re", "pm-v", MW3_VERSION, sdlfe::update_file(h.install)};  // the catalog's "pm"
+    h.update.recipe = {"pm", "mech3-pm-re", "pm-v", MW3_VERSION, sdlfe::update_file(h.install), h.install};  // the catalog's "pm"
     if (!named.update_key.empty()) {
       const bool setup = h.install == rekit::InstallKind::kWindowsSetupUser || h.install == rekit::InstallKind::kWindowsSetupMachine;
       h.update.recipe = {named.update_key, named.update_repo, named.update_tag_prefix, named.version,
-                         setup && !named.update_file_setup.empty() ? named.update_file_setup : named.update_file};
+                         setup && !named.update_file_setup.empty() ? named.update_file_setup : named.update_file, h.install};
     }
   }
   // The catalogs: a fallback too, for a copy without the settings file (it wins; never with MW3_UPDATE_WORLD's file://).

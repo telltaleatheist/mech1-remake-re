@@ -1,9 +1,12 @@
 #include "mw1_recipe.h"
 
+#include <cstdio>
 #include <filesystem>
 
 #include "mw1_game_files.h"
+#include "mw1_source_files_1989.h"
 #include "mw1_start.h"
+#include "rekit/shared_original.h"
 
 namespace fs = std::filesystem;
 
@@ -37,7 +40,7 @@ std::vector<std::string> setup_ask(int argc, char** argv, bool* dropped) {
   for (int i = 1; i < argc; ++i) {
     if (std::string(argv[i]) != "--setup" || i + 1 >= argc) continue;
     const std::string verb = argv[i + 1];
-    const int with = verb == "--describe" || verb == "--search" || verb == "--copies" ? 1
+    const int with = verb == "--describe" || verb == "--search" || verb == "--copies" || verb == "--shared" ? 1
                      : verb == "--look" || verb == "--install" || verb == "--add" || verb == "--first-run" ? 2 : 0;
     if (with == 0 || i + with >= argc) return {};
     for (int k = 1; k <= with; ++k) ask.push_back(argv[i + k]);
@@ -56,6 +59,16 @@ rekit::sdl::Game files_recipe(const std::string& write_dir, const std::string& p
   g.find_show = "a download (.zip) or the folder where MechWarrior (1989) is";
   // As the launcher's MECHWARRIOR 1 line: our own copy, beside this program, the usual DOS folders.
   g.search = [write_dir, program_dir] { return files::search(program_dir, write_dir); };
+  // The original files from the signed catalog when none is found (2026-11-28): a first start fetches them by itself
+  // (the kit's small window), the setup window only after a failure. Another family game's copy made from the same
+  // source (MechWarrior 1 Rebuild's) is copied instead, each file checked against the list both games ship.
+  g.original_catalogs = {"https://reverse-engineered.com/launcher/catalog.json",
+                         "https://raw.githubusercontent.com/telltaleatheist/mw3-re/main/catalog/games.json",
+                         "https://git.owenmorgan.com/telltaleatheist/mw3-re/raw/branch/main/catalog/games.json"};
+  g.catalog_keys = {"4e2d26a76ab9f92876ca86aa915b9d61de1ed93b854610be07c70179136bfced"};
+  g.original_key = "mw1";
+  std::string why;
+  if (!rekit::parse_source_files(kMw1989SourceFiles, &g.source_files, &why)) std::fprintf(stderr, "mw1: the 1989 file list: %s\n", why.c_str());
   // A folder a level or two above the game (find_source looks only in the folder picked).
   g.find = [](const std::string& path, rekit::Found* found) {
     std::error_code ec;

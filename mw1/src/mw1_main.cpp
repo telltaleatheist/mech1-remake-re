@@ -69,6 +69,7 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "mw1_pilots.h"
 #include "mw1_game_files.h"
 #include "mw1_recipe.h"
+#include "rekit/sdl/setup_screen.h"
 #include "mw1_save.h"
 #include "mw1_music.h"
 #include "mw1_start.h"
@@ -290,6 +291,7 @@ int main(int argc, char** argv) {
     if (!r.install_dir.empty()) {  // the files in use from now: mw1.cfg's mw1_game=, as the start keeps them
       std::error_code ec;
       std::filesystem::create_directories(folder, ec);
+      mw1::files::own_unpacked(r.install_dir, folder);  // another game's copy the kit made there: ours to replace later
       saved.mw1 = r.install_dir;
       if (mw1::write_cfg(folder, saved)) std::fprintf(stderr, "mw1: MechWarrior (1989) %s saved to %s\n", r.install_dir.c_str(), mw1::kCfg);
     }
@@ -352,6 +354,27 @@ int main(int argc, char** argv) {
   std::printf("mw1: MechWarrior 1 Remake, write dir %s\nmw1:   Pirate's Moon %s\nmw1:   MechWarrior 3 %s\nmw1:   MechWarrior (1989) %s\n",
               a.write_dir.c_str(), use.pm.empty() ? "(not found)" : use.pm.c_str(), use.mw3.empty() ? "(not found)" : use.mw3.c_str(),
               use.mw1.empty() ? "(not found)" : use.mw1.c_str());
+  // MechWarrior (1989) missing on a start of its own (2026-11-28): the kit's setup gets it by itself, another family
+  // game's copy or the catalog's download in its small window, and opens its setup window only when that fails. Under
+  // the launcher (RE_LAUNCHER) the launcher gets it, once; a run no player is at (--hidden) asks nothing.
+  const char* by_launcher = std::getenv("RE_LAUNCHER");
+  if (use.mw1.empty() && !(by_launcher && *by_launcher) && !a.write_dir.empty() &&
+      std::find(a.rest.begin(), a.rest.end(), "--hidden") == a.rest.end()) {
+    rekit::sdl::SetupOptions o;
+    o.user_folder = a.write_dir, o.default_out = mw1::files::unpacked_dir(a.write_dir);
+    if (const char* base = SDL_GetBasePath()) o.program_dir = base;
+    o.play_button = true;
+    o.log = [](const std::string& line) { std::printf("mw1: setup: %s\n", line.c_str()), std::fflush(stdout); };
+    rekit::sdl::Theme t;
+    t.header = "MECHWARRIOR 1 REMAKE";
+    if (!o.program_dir.empty()) t.badge = (std::filesystem::path(o.program_dir) / "badge_mw1.png").string();
+    const rekit::sdl::SetupResult r = rekit::sdl::run_setup(mw1::files_recipe(a.write_dir, o.program_dir), t, o);
+    if (r.exit == rekit::kSetupReady && !r.install_dir.empty() && mw1::is_mw1_install(r.install_dir)) {
+      mw1::files::own_unpacked(r.install_dir, a.write_dir);  // a copy the kit made there: the Remake's to replace later
+      use.mw1 = r.install_dir;
+      if (mw1::write_cfg(a.write_dir, use)) std::printf("mw1: MechWarrior (1989) %s saved to %s\n", use.mw1.c_str(), mw1::kCfg);
+    }
+  }
   // A start without all three games (mw1.exe opened by itself, before the launcher has given them): say so and
   // offer the launcher beside us, which finds them and starts us with them. Not for --hidden runs (tests, shots).
   if ((use.pm.empty() || use.mw3.empty() || use.mw1.empty()) &&

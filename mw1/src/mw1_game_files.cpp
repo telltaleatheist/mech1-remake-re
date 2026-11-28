@@ -214,6 +214,14 @@ bool in_unpacked(const std::string& dir, const std::string& write_dir) {
   return fs::equivalent(dir, ours_dir, ec) || rekit::path_inside(ours_dir, dir);
 }
 
+void own_unpacked(const std::string& dir, const std::string& write_dir) {
+  std::error_code ec;
+  const fs::path ours = unpacked_dir(write_dir);
+  if (dir.empty() || !fs::equivalent(dir, ours, ec) || fs::exists(ours / kMarker, ec)) return;
+  std::ofstream(ours / kMarker) << "Set up by the setup kit (another game's copy of the original files, or a download).\n"
+                                   "The Remake replaces this folder when another copy or download is picked.\n";
+}
+
 std::string copy_in(const std::string& game, const std::string& write_dir, std::string* error, const CopyProgress& progress,
                     bool* cancelled, uint64_t max_bytes) {
   auto fail = [error](const std::string& why) {
