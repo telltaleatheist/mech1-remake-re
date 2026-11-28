@@ -161,6 +161,53 @@ else()
   message("shared_copied: skipped (MW1_1989_DIR names no unpacked MECHWAR folder)")
 endif()
 
+# Other games' files (2026-11-28; the kit's needs): a start of its own reads MechWarrior 3 where the family keeps it
+# (<root>/MechWarrior 3/install), never copied; Pirate's Moon missing opens WHAT MECHWARRIOR 1 REMAKE NEEDS (a test run
+# downloads nothing); a picked folder holding MechWarrior 3 is refused for Pirate's Moon by the Remake's own installer,
+# and no Pirate's Moon folder is left behind. The MechWarrior 3 stand-in is a reader.zbd whose last 12 bytes say MW3
+# (pm::install_kind reads only those).
+function(has name text)
+  string(FIND "${needs_out}" "${text}" at)
+  if(at EQUAL -1)
+    message("${name}: no \"${text}\"")
+    set(failed ${failed} "${name}" PARENT_SCOPE)
+  endif()
+endfunction()
+block()
+  set(nhome "${DIR}/needs-home")
+  set(nroot "${nhome}/Applications/BattleTech")
+  file(REMOVE_RECURSE "${nhome}" "${DIR}/needs-wd")
+  file(WRITE "${nroot}/rebuild-games.txt" "# A rebuild's games.\n")
+  file(WRITE "${nroot}/MechWarrior 3/rebuild-game-folder.txt" "game=mw3\n")
+  file(MAKE_DIRECTORY "${nroot}/MechWarrior 3/install/zbd")
+  execute_process(COMMAND sh -c "printf 'ZBD\\000\\000\\000\\000\\000\\001\\000\\000\\000\\000\\000\\000\\000' > '${nroot}/MechWarrior 3/install/zbd/reader.zbd'")
+  file(WRITE "${DIR}/needs-1989/BTECH.EXE" "MZ")
+  execute_process(COMMAND ${CMAKE_COMMAND} -E env "HOME=${nhome}" "XDG_DATA_HOME=${nhome}/share" "APPDATA=${nhome}/Roaming"
+                          "LOCALAPPDATA=${nhome}/Local" "REKIT_APPLICATIONS=${nhome}/Applications" RE_KIT_TEST=1 MW1_NO_DEV_GAMES=1
+                          SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy REKIT_SETUP_FRAMES=60 REKIT_SETUP_NEEDS=row1:folder
+                          "REKIT_SETUP_PICKER=path:${nroot}/MechWarrior 3/install"
+                          "${MW1_BIN}" --with "mech1=${DIR}/needs-1989" --write-dir "${DIR}/needs-wd"
+                  RESULT_VARIABLE r OUTPUT_VARIABLE needs_out ERROR_VARIABLE err TIMEOUT 300)
+  expect(needs_exit r EQUAL 0)
+  has(needs_mw3_found "setup: needs: MechWarrior 3 found at ${nroot}/MechWarrior 3/install")
+  has(needs_rows "setup: screen needs: DOWNLOAD, SEARCH AGAIN, PICK A FOLDER, PICK A FILE, PLAY, QUIT")
+  has(needs_pm_row "setup: row Pirate's Moon: missing, not found on this computer (no download in a test run)")
+  has(needs_pm_refused "setup: needs: Pirate's Moon not installed: ")
+  expect(needs_nothing_left NOT EXISTS "${nroot}/Pirate's Moon")
+  # The found one saved where it is (the start saves what it finds); the refused pick never.
+  file(STRINGS "${DIR}/needs-wd/mw1.cfg" cfg)
+  set(want_mw3 "mw3_install=${nroot}/MechWarrior 3/install")
+  list(FIND cfg "${want_mw3}" mw3_line)
+  expect(needs_saved_in_place NOT mw3_line EQUAL -1)
+  list(FILTER cfg INCLUDE REGEX "^install=")  # Pirate's Moon's line
+  list(LENGTH cfg pm_lines)
+  expect(needs_refused_not_saved pm_lines EQUAL 0)
+  if(failed)
+    message("${needs_out}")
+  endif()
+  set(failed ${failed} PARENT_SCOPE)
+endblock()
+
 if(failed)
   message(FATAL_ERROR "mw1setup failed: ${failed}")
 endif()

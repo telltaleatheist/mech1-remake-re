@@ -11,6 +11,7 @@
 #include "mech3/data_folder.h"
 #include "pm/pm_game.h"
 #include "rekit/family_folder.h"
+#include "rekit/family_root.h"
 
 namespace fs = std::filesystem;
 
@@ -320,6 +321,35 @@ std::string follow_install(const std::string& dir, bool (*holds)(const std::stri
 }
 
 bool is_pm_install(const std::string& dir) { return !dir.empty() && pm::install_kind(dir) == pm::Install::kPm; }
+
+Installs find_other_games(const std::vector<std::string>& more) {
+  Installs got;
+  std::vector<std::string> roots;
+  rekit::FamilyRoot rec;
+  if (rekit::read_family_root(&rec) && !rec.root.empty()) roots.push_back(rec.root);
+  roots.push_back(rekit::default_family_root(false));
+  roots.push_back(rekit::default_family_root(true));
+  roots.push_back(rekit::family_settings_root());
+  roots.insert(roots.end(), more.begin(), more.end());
+  std::error_code ec;
+  auto real_dir = [&ec](const fs::path& p) {
+    const fs::file_status s = fs::symlink_status(p, ec);
+    return !ec && fs::is_directory(s) && !fs::is_symlink(s);
+  };
+  for (size_t i = 0; i < roots.size() && (got.mw3.empty() || got.pm.empty()); ++i) {
+    if (roots[i].empty() || std::find(roots.begin(), roots.begin() + i, roots[i]) != roots.begin() + i || !real_dir(roots[i])) continue;
+    std::vector<fs::path> dirs;
+    for (fs::directory_iterator it(roots[i], fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec))
+      if (real_dir(it->path()) && real_dir(it->path() / "install")) dirs.push_back(it->path() / "install");
+    ec.clear();
+    std::sort(dirs.begin(), dirs.end());
+    for (const fs::path& d : dirs) {
+      if (got.mw3.empty() && is_mw3_install(d.string())) got.mw3 = d.string();
+      else if (got.pm.empty() && is_pm_install(d.string())) got.pm = d.string();
+    }
+  }
+  return got;
+}
 
 rekit::Status status(const std::string& folder, const Installs& given, const std::string& version) {
   rekit::Status s;

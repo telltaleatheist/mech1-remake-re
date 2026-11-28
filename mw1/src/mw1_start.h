@@ -122,6 +122,11 @@ std::vector<std::string> moved_install_places(const std::string& saved);
 // The first of moved_install_places(`dir`) that `holds` the game; `dir` itself when it holds it or none does.
 std::string follow_install(const std::string& dir, bool (*holds)(const std::string&));
 bool is_pm_install(const std::string& dir);  // pm::install_kind's Pirate's Moon
+// MechWarrior 3's and Pirate's Moon's files where the family keeps them (2026-11-28): each game folder in the family
+// root (the recorded one, then the defaults), its install/, then each user folder in the family settings root, its
+// install/, then `more` (folders holding game folders: a launcher's). The first of each game found; a link is never
+// one. Read in place, never copied.
+Installs find_other_games(const std::vector<std::string>& more = {});
 
 // `mw1 --status` (the launcher contract, re-setup-kit's DESIGN.md): what MW1 has. A pure read: `folder` is the user
 // folder in use (settle_user_folder with `move` false), where mw1.cfg is read, and `given` the command line's

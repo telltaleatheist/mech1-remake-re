@@ -325,6 +325,12 @@ int main(int argc, char** argv) {
   follow(use.pm, "Pirate's Moon", mw1::is_pm_install);
   follow(use.mw3, "MechWarrior 3", mw1::is_mw3_install);
   follow(use.mw1, "MechWarrior (1989)", mw1::is_mw1_install);
+  // MechWarrior 3 and Pirate's Moon not given nor saved (2026-11-28): looked for where the family keeps them, read there.
+  if (use.mw3.empty() || use.pm.empty()) {
+    const mw1::Installs nearby = mw1::find_other_games();
+    if (use.mw3.empty() && !nearby.mw3.empty()) use.mw3 = nearby.mw3, std::printf("mw1: MechWarrior 3 found at %s\n", nearby.mw3.c_str());
+    if (use.pm.empty() && !nearby.pm.empty()) use.pm = nearby.pm, std::printf("mw1: Pirate's Moon found at %s\n", nearby.pm.c_str());
+  }
   // A folder that is not the game it is given for is said and not used (nor saved).
   if (!use.pm.empty() && pm::install_kind(use.pm) != pm::Install::kPm) {
     std::fprintf(stderr, "mw1: %s is %s: not used for Pirate's Moon\n", use.pm.c_str(), pm::install_words(pm::install_kind(use.pm)));
@@ -341,55 +347,72 @@ int main(int argc, char** argv) {
   const bool changed = use.pm != saved.pm || use.mw3 != saved.mw3 || use.mw1 != saved.mw1;
   if (changed && !a.write_dir.empty() && mw1::write_cfg(a.write_dir, use))
     std::printf("mw1: installs saved to %s/%s\n", a.write_dir.c_str(), mw1::kCfg);
-  // Development builds: the repo's test copies when nothing else names one (never saved).
+  // Development builds: the repo's test copies when nothing else names one (never saved). MW1_NO_DEV_GAMES (checks of
+  // the start's own setup) leaves them out.
+  const char* no_dev = std::getenv("MW1_NO_DEV_GAMES");
+  const bool dev_games = !(no_dev && *no_dev);
+  (void)dev_games;
 #ifdef MW1_PM_GAME_DIR
-  if (use.pm.empty() && pm::install_kind(MW1_PM_GAME_DIR) == pm::Install::kPm) use.pm = MW1_PM_GAME_DIR;
+  if (dev_games && use.pm.empty() && pm::install_kind(MW1_PM_GAME_DIR) == pm::Install::kPm) use.pm = MW1_PM_GAME_DIR;
 #endif
 #ifdef MW1_MW3_GAME_DIR
-  if (use.mw3.empty() && mw1::is_mw3_install(MW1_MW3_GAME_DIR)) use.mw3 = MW1_MW3_GAME_DIR;
+  if (dev_games && use.mw3.empty() && mw1::is_mw3_install(MW1_MW3_GAME_DIR)) use.mw3 = MW1_MW3_GAME_DIR;
 #endif
 #ifdef MW1_DOS_GAME_DIR
-  if (use.mw1.empty() && mw1::is_mw1_install(MW1_DOS_GAME_DIR)) use.mw1 = MW1_DOS_GAME_DIR;
+  if (dev_games && use.mw1.empty() && mw1::is_mw1_install(MW1_DOS_GAME_DIR)) use.mw1 = MW1_DOS_GAME_DIR;
 #endif
   std::printf("mw1: MechWarrior 1 Remake, write dir %s\nmw1:   Pirate's Moon %s\nmw1:   MechWarrior 3 %s\nmw1:   MechWarrior (1989) %s\n",
               a.write_dir.c_str(), use.pm.empty() ? "(not found)" : use.pm.c_str(), use.mw3.empty() ? "(not found)" : use.mw3.c_str(),
               use.mw1.empty() ? "(not found)" : use.mw1.c_str());
-  // MechWarrior (1989) missing on a start of its own (2026-11-28): the kit's setup gets it by itself, another family
-  // game's copy or the catalog's download in its small window, and opens its setup window only when that fails. Under
-  // the launcher (RE_LAUNCHER) the launcher gets it, once; a run no player is at (--hidden) asks nothing.
+#ifdef _WIN32
+  const std::filesystem::path launcher = own_dir() / "mw3launcher.exe";
+#else
+  const std::filesystem::path launcher = own_dir() / "mw3launcher";  // a .app's MacOS, not SDL's Resources
+#endif
+  std::error_code launcher_ec;
+  const bool have_launcher = !launcher.empty() && std::filesystem::exists(launcher, launcher_ec);
+  // Any of the three missing on a start of its own (2026-11-28): the kit's setup gets them by itself. MechWarrior (1989)
+  // from another family game's copy or the catalog, then MechWarrior 3 and Pirate's Moon (its needs): found where the
+  // family keeps them and read there, else downloaded after one question into their own family folders. Its window
+  // opens only when that fails or the player says NOT NOW. Under the launcher (RE_LAUNCHER) the launcher gets them,
+  // once; a run no player is at (--hidden) asks nothing.
   const char* by_launcher = std::getenv("RE_LAUNCHER");
-  if (use.mw1.empty() && !(by_launcher && *by_launcher) && !a.write_dir.empty() &&
+  bool set_up = false;
+  if ((use.mw1.empty() || use.mw3.empty() || use.pm.empty()) && !(by_launcher && *by_launcher) && !a.write_dir.empty() &&
       std::find(a.rest.begin(), a.rest.end(), "--hidden") == a.rest.end()) {
+    set_up = true;
     rekit::sdl::SetupOptions o;
     o.user_folder = a.write_dir, o.default_out = mw1::files::unpacked_dir(a.write_dir);
     if (const char* base = SDL_GetBasePath()) o.program_dir = base;
     o.play_button = true;
+    if (!use.mw1.empty()) o.in_use = use.mw1, o.needs_only = true;  // only the other two games' files
     o.log = [](const std::string& line) { std::printf("mw1: setup: %s\n", line.c_str()), std::fflush(stdout); };
     rekit::sdl::Theme t;
     t.header = "MECHWARRIOR 1 REMAKE";
     if (!o.program_dir.empty()) t.badge = (std::filesystem::path(o.program_dir) / "badge_mw1.png").string();
-    const rekit::sdl::SetupResult r = rekit::sdl::run_setup(mw1::files_recipe(a.write_dir, o.program_dir), t, o);
+    rekit::sdl::Game g = mw1::files_recipe(a.write_dir, o.program_dir);
+    mw1::add_needs(g, use.mw3, use.pm, a.write_dir, have_launcher ? launcher.string() : std::string());
+    const rekit::sdl::SetupResult r = rekit::sdl::run_setup(g, t, o);
     if (r.exit == rekit::kSetupReady && !r.install_dir.empty() && mw1::is_mw1_install(r.install_dir)) {
       mw1::files::own_unpacked(r.install_dir, a.write_dir);  // a copy the kit made there: the Remake's to replace later
       use.mw1 = r.install_dir;
-      if (mw1::write_cfg(a.write_dir, use)) std::printf("mw1: MechWarrior (1989) %s saved to %s\n", use.mw1.c_str(), mw1::kCfg);
+      if (r.needs.size() == 2 && mw1::is_mw3_install(r.needs[0])) use.mw3 = r.needs[0];
+      if (r.needs.size() == 2 && mw1::is_pm_install(r.needs[1])) use.pm = r.needs[1];
+      if (mw1::write_cfg(a.write_dir, use))
+        std::printf("mw1: installs saved to %s/%s (MechWarrior (1989) %s, MechWarrior 3 %s, Pirate's Moon %s)\n", a.write_dir.c_str(),
+                    mw1::kCfg, use.mw1.c_str(), use.mw3.c_str(), use.pm.c_str());
     }
+    if (r.to_launcher) return 0;  // GET THEM FROM THE LAUNCHER: it starts us with them
   }
-  // A start without all three games (mw1.exe opened by itself, before the launcher has given them): say so and
-  // offer the launcher beside us, which finds them and starts us with them. Not for --hidden runs (tests, shots).
+  // Still without all three: the setup window was quit (it said what is missing), or a launcher started us without
+  // them: say so and offer the launcher beside us, which finds them and starts us with them. Not for --hidden runs.
+  if (set_up && (use.pm.empty() || use.mw3.empty() || use.mw1.empty())) return 0;
   if ((use.pm.empty() || use.mw3.empty() || use.mw1.empty()) &&
       std::find(a.rest.begin(), a.rest.end(), "--hidden") == a.rest.end()) {
     std::string missing;
     if (use.pm.empty()) missing += "\n  - Pirate's Moon";
     if (use.mw3.empty()) missing += "\n  - MechWarrior 3";
     if (use.mw1.empty()) missing += "\n  - MechWarrior (1989)";
-#ifdef _WIN32
-    const std::filesystem::path launcher = own_dir() / "mw3launcher.exe";
-#else
-    const std::filesystem::path launcher = own_dir() / "mw3launcher";  // a .app's MacOS, not SDL's Resources
-#endif
-    std::error_code ec;
-    const bool have_launcher = !launcher.empty() && std::filesystem::exists(launcher, ec);
     const std::string text = "MechWarrior 1 Remake needs your own copies of:" + missing +
                              (have_launcher ? "\n\nStart it from the launcher, which finds them: click MECHWARRIOR 1 there."
                                             : "\n\nStart it from the MechWarrior 3 rebuild's launcher, which finds them.");

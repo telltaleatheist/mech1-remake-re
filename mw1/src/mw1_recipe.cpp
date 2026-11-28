@@ -6,6 +6,9 @@
 #include "mw1_game_files.h"
 #include "mw1_source_files_1989.h"
 #include "mw1_start.h"
+#include "mech3/game_setup.h"
+#include "mech3/source_map.h"
+#include "pm/pm_game.h"
 #include "rekit/shared_original.h"
 
 namespace fs = std::filesystem;
@@ -110,6 +113,61 @@ rekit::sdl::Game files_recipe(const std::string& write_dir, const std::string& p
     return r;
   };
   return g;
+}
+
+// Mech3.exe's games' files installed by the Remake's MechWarrior 3 code (mech3/game_setup.h): `source` a download, a
+// disc or an image, read by map_source; the wrong game refused.
+bool install_mech3(const std::string& source, const std::string& out, bool pirates_moon, const std::string& write_dir,
+                   const rekit::sdl::ProgressFn& progress, std::string* why) {
+  const mech3::source::Found f = mech3::source::map_source(source, [&progress](double fraction, const std::string& entry) {
+    return progress({"Looking at the files", fraction * 0.05, entry});
+  });
+  if (f.cancelled) return *why = "cancelled", false;
+  if (f.kind == mech3::source::Found::kNothing) return *why = f.summary.empty() ? "no game was found in " + source : f.summary, false;
+  if ((f.game == mech3::source::Found::kPiratesMoon) != pirates_moon)
+    return *why = pirates_moon ? "this is MechWarrior 3, not Pirate's Moon" : "this is Pirate's Moon, not MechWarrior 3", false;
+  // Its music beside the install, as that game's own setup puts it (<its folder>/music); `out` is <folder>/install.part/install.
+  const std::string music = (fs::path(out).parent_path().parent_path() / "music").string();
+  const mech3::setup::Result r = mech3::setup::install_from_source(f, out, "", music, write_dir, [&progress](const mech3::setup::Progress& p) {
+    return progress({p.stage, 0.05 + p.fraction * 0.95, p.message});
+  });
+  if (r.cancelled) return *why = "cancelled", false;
+  if (!r.ok) return *why = r.summary, false;
+  return true;
+}
+
+void add_needs(rekit::sdl::Game& g, const std::string& mw3, const std::string& pm, const std::string& write_dir,
+               const std::string& launcher) {
+  g.needed_by = kTitle;
+  for (const bool is_pm : {false, true}) {
+    rekit::sdl::Need n;
+    n.key = is_pm ? "pm" : "mw3", n.title = is_pm ? "Pirate's Moon" : "MechWarrior 3";
+    n.folder_name = n.user_folder_name = n.title, n.folder_key = n.key;
+    // The compact originals (docs/compact.md, "compact 1") read since MechWarrior 3 1.7.0 and Pirate's Moon 1.3.0; this
+    // tree carries that code (pm-v1.4.1's).
+    n.version = is_pm ? "1.4.1" : "1.7.0";
+    const std::string given = is_pm ? pm : mw3;
+    n.find = [given, is_pm] {
+      if (!given.empty()) return given;
+      const Installs nearby = find_other_games();
+      return is_pm ? nearby.pm : nearby.mw3;
+    };
+    n.accept = [is_pm](const std::string& dir, std::string* why) {
+      if (is_pm ? is_pm_install(dir) : is_mw3_install(dir)) return true;
+      return *why = pm::install_words(pm::install_kind(dir)), false;
+    };
+    n.install = [is_pm, write_dir](const std::string& source, const std::string& out, const rekit::sdl::ProgressFn& p, std::string* why) {
+      return install_mech3(source, out, is_pm, write_dir, p, why);
+    };
+    g.needs.push_back(std::move(n));
+  }
+  if (!launcher.empty())
+    g.open_launcher = [launcher] {
+      const char* run[] = {launcher.c_str(), nullptr};
+      SDL_Process* p = SDL_CreateProcess(run, false);
+      if (p) SDL_DestroyProcess(p);  // detached: the launcher lives on
+      return p != nullptr;
+    };
 }
 
 }  // namespace mw1
