@@ -4,7 +4,7 @@
 # install copied into <write dir>/mw1/game and saved as mw1_game=, NEV_UNIV.EXE (a tool beside the game) left out of it
 # and of a download, a --folder left out; our copy in place and found by
 # the search; a download unpacked (only the game's folder), a damaged or wrong one refused with the copy as it was; a
-# folder there we did not make never replaced. The status says setup 1 and takes the launcher's --with for its needs;
+# folder there we did not make never replaced. The status says setup 2 (it answers --shared too: the kit's served_setup, 2026-11-28) and takes the launcher's --with for its needs;
 # since b5 its needs are the other two games (never in its missing: a need given that does not hold its game is only
 # logged), its own state, where and missing MechWarrior (1989)'s files', with its user folder and play 1. Without a user folder (a system that names none) the setup refuses in words.
 # cmake -DMW1_BIN=<mw1> -DDIR=<scratch> [-DMW3=<MW3 install> -DPM=<PM install>] -P mw1_setup.cmake
@@ -39,7 +39,7 @@ function(expect name)
   endif()
 endfunction()
 
-ask(status 0 "\"state\": \"missing\", \"missing\": \\[\"MechWarrior \\(1989\\)\"\\]}.*\"needs\": \\[\"mech3-pm\", \"mech3\"\\], \"setup\": 1, \"user\": \"${wd}\", \"play\": 1}$" --status)
+ask(status 0 "\"state\": \"missing\", \"missing\": \\[\"MechWarrior \\(1989\\)\"\\]}.*\"needs\": \\[\"mech3-pm\", \"mech3\"\\], \"setup\": 2, \"user\": \"${wd}\", \"play\": 1}$" --status)
 # A setup verb this program doesn't know (a newer launcher's): the kit's refusal, never a start of the game.
 ask(unknown_verb 2 "\"ok\": false, \"summary\": \"not a setup this game answers\"}$" --setup --a-later-verb)
 # An older launcher's --with mech1 still names the 1989 files: ready on them, the other two (needs) not in missing.

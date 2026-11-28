@@ -302,7 +302,11 @@ int main(int argc, char** argv) {
   if (std::find(a.rest.begin(), a.rest.end(), "--status") != a.rest.end()) {
     const std::string usual = usual_folder_unmade();
     const std::string folder = !a.write_dir.empty() ? a.write_dir : usual.empty() ? usual : mw1::settle_user_folder(usual, false).use;
-    std::printf("%s\n", rekit::status_json(mw1::status(folder, a.given, version)).c_str());
+    rekit::Status st = mw1::status(folder, a.given, version);
+    // What its served setup answers (the kit's served_setup): --shared too, as the recipe lists the 1989 source
+    // files, so a launcher from 2.3.0 asks it (one that sees an older setup: 1 never does).
+    st.setup = rekit::sdl::served_setup(mw1::files_recipe(folder, SDL_GetBasePath() ? SDL_GetBasePath() : ""));
+    std::printf("%s\n", rekit::status_json(st).c_str());
     return std::fflush(stdout) == 0 ? 0 : 1;
   }
   if (a.write_dir.empty()) a.write_dir = usual_write_dir();
