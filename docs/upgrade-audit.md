@@ -87,7 +87,6 @@ The same as MechWarrior 3's (main's `docs/upgrade-audit.md`, section 4), with
 PM's folders. Plus the nested-folder adoption, already covered by
 `data_folder_adopts_pirates_moons_nested_folder`.
 
-**Follow-up (2026-11-28):** on mw3pm's own find screen, a copy picked through
-FIND THE GAME is still copied into the user folder's `install/`, where
-MechWarrior 3 now plays it where it is. It's safe (a copy; nothing written into
-the pick), but it isn't the same as MechWarrior 3 yet.
+**FIND THE GAME's pick (2026-11-28):** an installed copy picked on mw3pm's own
+find screen is played where it is, as in MechWarrior 3; a disc, image or
+download is copied in (`sdl_program_pm_offers_a_found_copy_and_shift_chooses_again`).

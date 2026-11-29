@@ -515,7 +515,7 @@ TEST(pm_upgrades_page_has_five_switches_headless) {
   mech3::Platform p;
   p.window = &window, p.alert = &alert, p.clock = &clock, p.movie_clock = &movies, p.screen = &screen;
   p.sound = &sound, p.files = &files;
-  int stage = 0, rows[6] = {-1, -1, -1, -1, -1, -1}, raw_y = -1, box_y = -1, lines = -1;
+  int stage = 0, rows[7] = {-1, -1, -1, -1, -1, -1, -1}, precise_off = -1, box7 = -1, precise_after = 0, raw_y = -1, box_y = -1, lines = -1;
   const bool raw_was = fix_was.raw_mouse;
   bool raw_row = false, raw_taken = false, raw_kept = false;
   std::string raw_saved;
@@ -550,15 +550,17 @@ TEST(pm_upgrades_page_has_five_switches_headless) {
         g->upgrades.on_left_up();
         stage = 2;
       } else if (stage == 2 && u) {
-        ztwod::Object2D* const row[6] = {&u->water, &u->mfb_regroup, &u->improved_ai, &u->artemis, &u->small_fixes, &u->wide_menus};
-        for (int k = 0; k < 6; ++k) rows[k] = row[k]->get_y();
+        ztwod::Object2D* const row[7] = {&u->water, &u->mfb_regroup, &u->improved_ai, &u->artemis, &u->small_fixes, &u->wide_menus,
+                                         &u->precise_mouse};  // PRECISE MOUSE (main's issue #10), the seventh row
+        for (int k = 0; k < 7; ++k) rows[k] = row[k]->get_y();
+        precise_off = u->precise_mouse.count() == 2 && u->precise_mouse.selected_value() == 0, box7 = u->box[6].get_y() - u->box[5].get_y();
         water_on_screen = false;
         for (ztwod::Object2D* o = u->head; o; o = o->next) water_on_screen = water_on_screen || o == &u->water;
         water_shown_off = u->water.selected_value() == 0;  // the page reads the setting
-        u->water.select(true), u->small_fixes.select(false);
+        u->water.select(true), u->small_fixes.select(false), u->precise_mouse.select(true);
         u->accept.on_left_up();  // the five and wide menus saved
         raw_kept = zfix::options().raw_mouse == !raw_was;
-        water_after = zfix::options().water, small_after = zfix::options().small_fixes;
+        water_after = zfix::options().water, small_after = zfix::options().small_fixes, precise_after = zfix::options().precise_mouse;
         lines = u->small_list.add_item("(the count)", 0);
         stage = 3;
       }
@@ -580,6 +582,8 @@ TEST(pm_upgrades_page_has_five_switches_headless) {
   std::printf("  rows at %d %d %d %d %d, wide menus %d (WATER on the screen %d); the list %d lines; saved: %s\n", rows[0], rows[1], rows[2],
               rows[3], rows[4], rows[5], water_on_screen, lines, keys.c_str());
   EXPECT(stage == 3 && rows[0] == 64 && rows[1] == 94 && rows[2] == 124 && rows[3] == 154 && rows[4] == 184 && rows[5] == 214);
+  std::printf("  precise mouse: row at %d, off %d, its box %d below wide menus'\n", rows[6], precise_off, box7);
+  EXPECT(rows[6] == 244 && precise_off == 1 && box7 == 30);
   std::printf("  raw mouse: row %d at %d, box %d, taken %d, kept by the page %d; saved %s\n", raw_row, raw_y, box_y, raw_taken, raw_kept, raw_saved.c_str());
   EXPECT(raw_row && raw_y == 389 && box_y == 389 && raw_taken && raw_kept);
   std::printf("  rumble: row %d at %d\n", rumble_row, rumble_y);
@@ -587,11 +591,12 @@ TEST(pm_upgrades_page_has_five_switches_headless) {
   // The Mac's own key, then RUMBLE's as it was: the screen's ACCEPT saves both.
   EXPECT(raw_saved == std::string(zfix::kRawMouseKey) + (raw_was ? "=0 " : "=1 ") + upgrades::rumble::kKey + (rumble_was ? "=1 " : "=0 "));
   EXPECT(water_on_screen && water_shown_off);
-  // 13 since main's #20 (the mouse wheel always scrolls the lists: no longer a small fix); the page's ACCEPT also
-  // keeps PRECISE MOUSE's key as it was (main's issue #10, off here).
+  // 13 since main's #20 (the mouse wheel always scrolls the lists: no longer a small fix); PRECISE MOUSE (main's
+  // issue #10), switched on above, saved by the page's ACCEPT.
   EXPECT(lines == 13 && upgrades::small_fixes_list().size() == 13);
-  EXPECT(keys == "upgrade_water=1 upgrade_mfb_regroup=1 upgrade_improved_ai=1 upgrade_artemis=1 upgrade_small_fixes=0 widemenus=1 precisemouse=0 ");
-  EXPECT(water_after && !small_after);  // each switch as the page left it
+  EXPECT(keys == "upgrade_water=1 upgrade_mfb_regroup=1 upgrade_improved_ai=1 upgrade_artemis=1 upgrade_small_fixes=0 widemenus=1 precisemouse=1 ");
+  EXPECT(water_after && !small_after && precise_after);
+  zfix::options().precise_mouse = false;  // each switch as the page left it
   // A host's word, the five bits (water the lowest), as MechWarrior 3's.
   zfix::set_all(true);
   upgrades::take_hosts(0x15);  // water, improved AI, small fixes

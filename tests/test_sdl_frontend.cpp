@@ -4345,7 +4345,7 @@ TEST(sdl_program_pm_downloads_the_original_files) {
 // Moon's (issue #13: never MW3's) and played where it is, nothing copied or written into it; an older rebuild's own
 // copy (its mw3-install.txt) is offered on the find screen and copied into the write dir's install (its mw3.cfg
 // install=), started from the copy, the next start straight in; Shift held shows what is in use, and FIND THE GAME's
-// picker takes another copy, copied in (not yet played where it is, as MechWarrior 3's).
+// picker takes another copy, played where it is (a disc, an image or a download is copied in).
 TEST(sdl_program_pm_offers_a_found_copy_and_shift_chooses_again) {
   namespace fs = std::filesystem;
   const std::string dir = std::string(MW3_TEST_TMP) + "/pm_found_copy";
@@ -4417,11 +4417,10 @@ TEST(sdl_program_pm_offers_a_found_copy_and_shift_chooses_again) {
   EXPECT(code == 0 && c.find("Shift held at the start") != std::string::npos && c.find("FIND THE GAME, PICK A FILE, PICK A FOLDER, ADD FROM MY DISC, PLAY") != std::string::npos);
   // The test's copy is a partial one: listed as "incomplete", in use.
   EXPECT(c.find("copy " + copy + ": incomplete, in use") != std::string::npos && c.find("screen copies: IN USE") != std::string::npos);
-  // FIND THE GAME's pick is still copied in on mw3pm's own find screen (MechWarrior 3's plays it where it is since
-  // 2026-11-28; follow-up, docs/upgrade-audit.md): copied, never written into the pick.
-  EXPECT(c.find("picker asked for") != std::string::npos && c.find("copied from Other PM") != std::string::npos &&
-         c.find("mw3: start only: install " + copy) != std::string::npos);
-  if (c.find("mw3: start only: install " + copy) == std::string::npos) std::printf("%s\n", c.substr(c.size() > 2500 ? c.size() - 2500 : 0).c_str());
+  // FIND THE GAME's pick, an installed copy: played where it is, as MechWarrior 3's; nothing written into it.
+  EXPECT(c.find("picker asked for") != std::string::npos && c.find("copied from") == std::string::npos &&
+         c.find("mw3: start only: install " + picked) != std::string::npos && !fs::exists(picked + "/mw3-install.txt", ec));
+  if (c.find("mw3: start only: install " + picked) == std::string::npos) std::printf("%s\n", c.substr(c.size() > 2500 ? c.size() - 2500 : 0).c_str());
   if (!check::failures) fs::remove_all(dir, ec);
 }
 #endif

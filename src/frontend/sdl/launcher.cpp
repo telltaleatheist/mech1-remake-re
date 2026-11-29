@@ -3731,8 +3731,8 @@ void Launcher::finish_work() {
       status_ = r.summary, status_good_ = f.cancelled;
       screen_ = kSetupScreen;
     } else if (std::error_code same; f.kind == mech3::source::Found::kInstall && f.on_disk &&
-                                     (files_pm_ ? fs::equivalent(f.path, fs::path(files_wd()) / "install", same)  // its own copy
-                                                : sdlfe::read_in_place(f.path))) {  // MW3: an installed copy, where it is
+                                     ((files_pm_ && fs::equivalent(f.path, fs::path(files_wd()) / "install", same)) ||  // its own copy
+                                      sdlfe::read_in_place(f.path))) {  // an installed copy, where it is (Pirate's Moon too, 2026-11-28)
       const own::Result c = mw3setup::check_install(f.path, files_wd(), files_pm_);
       const std::string dir = c.install_dir.empty() ? f.path : c.install_dir;
       if (c.ok && files_pm_) return use_pm(fs::is_regular_file(dir) ? fs::path(dir).parent_path().string() : dir, c.summary);
