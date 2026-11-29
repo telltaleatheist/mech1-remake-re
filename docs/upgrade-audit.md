@@ -120,6 +120,10 @@ For every kind, the data moves the same way:
    `install/` or `video/`, or inside an earlier game folder marked `game=pm`,
    into L's) acted on. Test: `sdl_pm_game_folder_retries_what_a_move_left_behind`
    (the Mac; main has the breaks).
+   Never a folder into itself (review): a line or a settle move whose two
+   folders are one (a portable copy, or two spellings on a case-insensitive
+   file system) or one inside the other removes and moves nothing
+   (`sdl_pm_game_folder_never_clears_or_moves_a_folder_into_itself`).
 7. **A second user of an all-users install (2026-11-29, checked).** The
    second user's start reads L's `install/` and `video/` in place and writes
    no `install=` (`sdl_pm_game_folder_second_user_reads_l_in_place`).
