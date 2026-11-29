@@ -66,6 +66,13 @@ inline constexpr LeftOut kPmLeftOut[] = {
     {"net_remote_pose_follows_the_states_c1mp1_headless",
      "test_pm_net_apply.py, test_pm_parts.py, test_pm_controls.py, test_pm_gait.py",
      "PM aims at the point sent (0x004705e0); its arm ease 0x004681b0, fast_exp throttle 0x004285d0, gait 0x00418fc0 settle past MW3's windows"},
+    {"mission_c4m1_alan_powers_up_after_the_field_bases_headless", "pm_c1m1_lancemate_sent_to_repair_twice_powers_up",
+     "PM's refit 0x004fb850 and follow under PM_AI=1 (the default): FOLLOW keeps her at about 59 m with 2 orders (MW3's 3), and "
+     "on MW3's c4m1 and c2m1 the close's second order is not taken; passes under PM_AI=0; the PM test checks both settings"},
+    {"mission_c4m1_lancemate_waits_for_the_field_base_point_to_clear_headless", "pm_c1m1_lancemate_with_the_player_on_the_point",
+     "PM's repair walk 0x004e0790 under PM_AI=1 does not hold 30 m out (she walks in beside the player and the deploy aborts), "
+     "and on MW3's c4m1 its refit is not repaired even off the point (PM's program never runs MW3's worlds); passes under "
+     "PM_AI=0; the PM test checks both settings"},
     {nullptr, nullptr, nullptr},  // the end
 };
 
