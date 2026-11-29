@@ -125,9 +125,9 @@ begin
   Result := not RefuseOtherScope('MechWarrior 1 Remake', '{C33F5AC5-1EFA-4952-81EA-A76A9A48AF28}_is1');
 end;
 
-{ The game folder's mark (the kit's game_location, key mw1), as MechWarrior 3's Setup writes its own (2026-11-29): in an
-  install for everyone {app} is the administrators', so a player's first start could not write it there, only log
-  "game folder not marked" at every start. }
+// The game folder's mark (the kit's game_location, key mw1), as MechWarrior 3's Setup writes its own (2026-11-29): in an
+// install for everyone the Setup's folder is the administrators', so a player's first start could not write it there,
+// only log "game folder not marked" at every start. (// comments here: a { } comment ends at the first brace.)
 const
   GameKey = 'mw1';
   Mark = 'rebuild-game-folder.txt';
@@ -157,8 +157,8 @@ begin
   else Log('MechWarrior 1 Remake Setup: the game folder could not be marked: ' + App);
 end;
 
-{ The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
-  and its mark stay, still this game's. }
+// The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
+// and its mark stay, still this game's.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   App: String;
