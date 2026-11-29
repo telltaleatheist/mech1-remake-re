@@ -42,7 +42,7 @@ What it holds:
 
 | From | Where the new copy lands | Old copy of ours removed | Data carried |
 |---|---|---|---|
-| Setup, `{autopf}\Pirate's Moon Rebuild` (every PM Setup so far, all users) | in place, for now (see gap 4) | in place (same AppId) | the user folder isn't touched |
+| Setup, `{autopf}\Pirate's Moon Rebuild` (every PM Setup before pm-v1.4.3, all users) | `<family root>\Pirate's Moon` (gap 4); a silent run with no `/DIR` in place, the next update moves it | yes: by its own uninstaller, before this install (its files only) | the user folder isn't touched |
 | Setup, a picked folder | the same folder | in place | as above |
 | Windows zip | stays (its folder is L when it holds only the package's files) | swapped in place (`stay` kept) | as above |
 | Mac app in /Applications or ~/Applications | moved once into `<root>/Pirate's Moon/` | a rename: no second copy | as above |
@@ -74,14 +74,27 @@ For every kind, the data moves the same way:
 3. **Not ours to delete:** a player's own unzip, an app dragged elsewhere, or a
    second AppImage. The notes say where their pilots are and that the old
    folder can go.
-4. **The old-default Setup copy (`Program Files\Pirate's Moon Rebuild`).**
-   - This branch's Setup has no `[Code]` that removes an old-default copy.
-     So an update told to install into `<root>\Pirate's Moon` (`old_defaults`)
-     would leave the old program files there, unregistered.
-   - Until PM's Setup port lands, `old_defaults` is empty: the update
-     installs in place, which is safe and leaves no clutter.
-   - The port brings back both the move and the removal by the old install's
-     own uninstaller.
+4. **The old-default Setup copy (`Program Files\Pirate's Moon Rebuild`, fixed).**
+   - Every PM Setup through pm-v1.4.2 installed there for all users, under
+     one AppId, and none shipped a list of its files.
+   - From pm-v1.4.3 the Setup's `[Code]` (MW3's, for PM) installs into
+     `<family root>\Pirate's Moon`. Per-user is the default, and an earlier
+     install keeps its mode.
+   - An old-default copy is first removed by its own uninstaller (its files
+     only, the folder only when empty), then the new one installs and the
+     taskbar pins are pointed at it. A copy with a list but no uninstaller is
+     cleaned by its list (`SafeRel` guards every line).
+   - A silent run with no `/DIR` (an older kit's update) installs in place,
+     and the next update moves it: `old_defaults` is
+     `{"Pirate's Moon Rebuild"}` again.
+   - A folder holding someone else's files is refused on the folder page.
+   - A run the other way while installed one way is refused
+     (`RefuseOtherScope`).
+   - The family record is read as UTF-8 and checked (`ReadUtf8File`,
+     `UsableFolderPath`), and written with `by=pm`.
+   - All users: `install\`, `video\` and `music\` are users-modify, removed
+     at uninstall only when empty.
+   - The PC cases: game_setup_cases (bt dev 2).
 
 ## 4. Tests
 

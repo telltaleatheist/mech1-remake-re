@@ -1511,11 +1511,9 @@ rekit::sdl::MenuHooks menu_hooks(const Args& a, mech3::Mech3App& app, mech3::Gam
   if (h.install != rekit::InstallKind::kDevelopment || (world && *world))
     h.update.recipe = {"pm", "mech3-pm-re", "pm-v", MW3_VERSION, sdlfe::update_file(h.install), h.install};  // the catalog's "pm"
   // The family folder (kit DESIGN.md, Where a game lives): a Setup copy in the old default folder moves into
-  // <family root>\Pirate's Moon at its update; any other folder is the player's pick and stays.
-  // No old_defaults yet (docs/upgrade-audit.md): this branch's Setup has no [Code] that removes the old-default copy,
-  // so a /DIR into the family folder would leave Program Files\Pirate's Moon Rebuild's files behind, unregistered.
-  // {"Pirate's Moon Rebuild"} comes with the Setup that moves it.
-  h.update.game_name = "Pirate's Moon";
+  // <family root>\Pirate's Moon at its update (the Setup's [Code] runs the old copy's uninstaller first, then installs
+  // there); any other folder is the player's pick and stays.
+  h.update.game_name = "Pirate's Moon", h.update.old_defaults = {"Pirate's Moon Rebuild"};
   // The catalogs: a fallback too, for a copy without the settings file (it wins; never with MW3_UPDATE_WORLD's file://).
   h.update.catalogs = {"https://reverse-engineered.com/launcher/catalog.json",
                        "https://raw.githubusercontent.com/telltaleatheist/mw3-re/main/catalog/games.json",
