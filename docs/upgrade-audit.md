@@ -96,6 +96,19 @@ For every kind, the data moves the same way:
      at uninstall only when empty.
    - The PC cases: game_setup_cases (bt dev 2).
 
+5. **The game's files left in the old default (found 2026-11-29, fixed).**
+   - The path: an older kit's silent update installs the new Setup in place in
+     `Pirate's Moon Rebuild` (case 5); the game's start moves its files there;
+     the next update moves the program into the family folder, leaving
+     `install/`, `video/` and the mark behind.
+   - **Fix:** main's settle step (merged): `install=` naming `X/install`, X
+     marked `game=pm`, not L, no program in it, `install/` and `video/`
+     follow into L by the kit's move (only into a missing or empty folder),
+     `music/` never, X removed once empty. Every Setup run tidies the three
+     old defaults (`TidyOldDefaults`): a user can't remove an all-users
+     folder.
+   - Test: `sdl_pm_game_folder_takes_an_earlier_game_folders_install`.
+
 ## 4. Tests
 
 The same as MechWarrior 3's (main's `docs/upgrade-audit.md`, section 4), with
