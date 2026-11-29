@@ -118,6 +118,7 @@ const
 var
   OwnPrev: String;      { the earlier copy's folder (its mode is this run's: UsePreviousPrivileges) }
   OldGone: Boolean;     { the earlier copy in its old default was removed by its uninstaller before this install }
+  Installed: Boolean;   { this install's files are in (ssPostInstall) }
   Notes: String;
 
 procedure Say(const S: String);
@@ -511,6 +512,7 @@ var
   App: String;
 begin
   if CurStep <> ssPostInstall then exit;
+  Installed := True;
   App := RemoveBackslash(ExpandConstant('{app}'));
   if not FileExists(AddBackslash(App) + Program_) then begin
     Say('this install has no ' + Program_ + ' in ' + App + ': nothing more done');
@@ -522,6 +524,19 @@ begin
   if not OldGone and DirExists(OwnPrev) then RemoveOwnOld(OwnPrev);
   RepointPins(OwnPrev + '\' + Program_, AddBackslash(App) + Program_);
   Say('the earlier copy moved: ' + OwnPrev + ' -> ' + App);
+end;
+
+{ The earlier copy removed and this one not installed (cancelled, or failed after PrepareToInstall): said plainly, as
+  nothing of the player's was touched. }
+procedure DeinitializeSetup();
+var
+  S: String;
+begin
+  if not OldGone or Installed then exit;
+  S := 'The earlier Pirate''s Moon Rebuild was removed, but the new one was not installed. Your settings, pilots and saved games ' +
+       'in ' + ExpandConstant('{userappdata}') + '\BattleTech\Pirate''s Moon are kept. Run this Setup again to finish.';
+  Say(S);
+  if not WizardSilent then MsgBox(S, mbInformation, MB_OK);
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
