@@ -333,8 +333,14 @@ int main(int argc, char** argv) {
         std::printf("mw1: %s\n", line.c_str());
       }))
     return 0;  // started again from its game folder
-  if (a.write_dir.empty()) a.write_dir = usual_write_dir();
-  if (!a.write_dir.empty()) {
+  std::string no_folder;
+  a.write_dir = mw1::start_write_dir(a.write_dir, usual_write_dir, &no_folder);
+  if (a.write_dir.empty()) {
+    std::printf("mw1: %s\n", no_folder.c_str());
+    if (mw1::records_program(a.rest)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, mw1::kTitle, no_folder.c_str(), nullptr);
+    return 1;
+  }
+  {
     std::error_code ec;
     std::filesystem::create_directories(a.write_dir, ec);
   }

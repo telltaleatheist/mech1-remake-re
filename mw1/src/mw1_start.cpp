@@ -24,6 +24,15 @@ bool records_program(const std::vector<std::string>& rest) {
   return std::none_of(rest.begin(), rest.end(), [](const std::string& s) { return s == "--hidden" || s == "--status"; });
 }
 
+std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words) {
+  words->clear();
+  const std::string dir = given.empty() ? usual() : given;
+  if (dir.empty())
+    *words = "This computer gives the game no folder for its settings and saves (HOME or XDG_DATA_HOME). "
+             "Set one and start again.";
+  return dir;
+}
+
 Args parse(int argc, char** argv) {
   Args a;
   for (int i = 1; i < argc; ++i) {

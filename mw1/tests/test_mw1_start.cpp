@@ -581,3 +581,15 @@ TEST(mw1_update_files_are_what_packaging_makes) {
     EXPECT(found);
   }
 }
+
+// No folder for settings and saves (2026-11-29; the system names none, XDG_DATA_HOME set but empty): no write dir and
+// the player's words, so the start quits instead of playing with nothing saved. A --write-dir or the usual one: used.
+TEST(mw1_start_without_a_user_folder_is_refused) {
+  std::string words;
+  int asked = 0;
+  auto none = [&] { ++asked; return std::string(); };
+  EXPECT(mw1::start_write_dir("", none, &words).empty() && asked == 1);
+  EXPECT(words.find("gives the game no folder for its settings and saves (HOME or XDG_DATA_HOME)") != std::string::npos);
+  EXPECT(mw1::start_write_dir("", [] { return std::string("/usual"); }, &words) == "/usual" && words.empty());
+  EXPECT(mw1::start_write_dir("/given", none, &words) == "/given" && words.empty() && asked == 1);
+}

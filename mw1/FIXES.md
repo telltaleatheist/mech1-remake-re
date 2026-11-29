@@ -2926,3 +2926,13 @@ about 6 s with its speed up, moving 0 m, before it walked.
 - **Tests:** mw3pmsdltests' mw1_menu_* (mw1/tests/test_mw1_kit_menu.cpp): the corner notice and prompt for a stand-in
   mw1-v9.9.0, the launcher's CHECK NOW, the report page, the menu seen over the mech bay's pass, the medallion,
   UPGRADES on the title and in a mission, RESET SETTINGS with MW1's own.
+
+## 154. [x] With no folder for settings and saves, the game played on and saved nothing *(done: mw1-no-folder)*
+- **What showed:** where the system names no user folder (XDG_DATA_HOME set but empty on Linux, or no HOME), both
+  BattleTech's and MicroProse's folders came back empty and the Remake started with no write dir: pilots and settings
+  were never saved, and the player was not told (the launcher's Linux check of 2.3.0 found it in Pirate's Moon).
+- **Fix:** `mw1::start_write_dir` (mw1_start.h): --write-dir, else the usual folder; none gives the player's words,
+  "This computer gives the game no folder for its settings and saves (HOME or XDG_DATA_HOME). Set one and start
+  again.", in the log and in a message box (a player's start, not --hidden or --status), and the start exits 1. MW3's
+  and Pirate's Moon's starts say the same (data_folder_at_start).
+- **Tests:** mw1tests' mw1_start_without_a_user_folder_is_refused.
