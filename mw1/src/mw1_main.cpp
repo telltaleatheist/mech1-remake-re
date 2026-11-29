@@ -77,6 +77,7 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "mw1_start.h"
 #include "mw1_worlds.h"
 #include "rekit/sdl/setup_serve.h"
+#include "rekit/family_root.h"
 #include "rekit/sdl/update.h"
 #include "pm/pm_game.h"
 
@@ -108,11 +109,8 @@ std::string usual_folder_unmade() {
   if (!CFStringGetFileSystemRepresentation(NSHomeDirectory(), home, sizeof home)) return {};
   base = std::filesystem::path(home) / "Library" / "Application Support";
 #else
-  const char* data = std::getenv("XDG_DATA_HOME");
-  const char* home = std::getenv("HOME");
-  if (data && *data) base = data;
-  else if (home && *home) base = std::filesystem::path(home) / ".local" / "share";
-  else return {};
+  base = rekit::user_data_base();  // XDG_DATA_HOME or ~/.local/share, an empty HOME the account's (2026-11-29)
+  if (base.empty()) return {};
 #endif
   return (base / mw1::kOrg / mw1::kApp).string();
 }
@@ -124,8 +122,10 @@ std::string usual_folder_unmade() {
 std::string usual_write_dir() {
   const std::string dir = pref_path(mw1::kOrg);
   if (dir.empty()) {
-    std::printf("mw1: the family folder %s/%s could not be made: the earlier folder is used\n", mw1::kOrg, mw1::kApp);
-    return pref_path(mw1::kOldOrg);
+    const std::string old = pref_path(mw1::kOldOrg);
+    if (!old.empty())
+      std::printf("mw1: the family folder %s/%s could not be made: the earlier folder is used\n", mw1::kOrg, mw1::kApp);
+    return old;
   }
 #if defined(MW3_PACKAGE_BUILD)
   const mw1::UserFolder u = mw1::settle_user_folder(dir);
@@ -333,8 +333,9 @@ int main(int argc, char** argv) {
         std::printf("mw1: %s\n", line.c_str());
       }))
     return 0;  // started again from its game folder
-  std::string no_folder;
-  a.write_dir = mw1::start_write_dir(a.write_dir, usual_write_dir, &no_folder);
+  std::string no_folder, fallback;
+  a.write_dir = mw1::start_write_dir(a.write_dir, usual_write_dir, &no_folder, &fallback);
+  if (!fallback.empty()) std::printf("mw1: %s\n", fallback.c_str());
   if (a.write_dir.empty()) {
     std::printf("mw1: %s\n", no_folder.c_str());
     if (mw1::records_program(a.rest)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, mw1::kTitle, no_folder.c_str(), nullptr);

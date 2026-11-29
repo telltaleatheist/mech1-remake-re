@@ -2931,11 +2931,13 @@ about 6 s with its speed up, moving 0 m, before it walked.
 - **What showed:** where the system names no user folder (XDG_DATA_HOME set but empty on Linux, or no HOME), both
   BattleTech's and MicroProse's folders came back empty and the Remake started with no write dir: pilots and settings
   were never saved, and the player was not told (the launcher's Linux check of 2.3.0 found it in Pirate's Moon).
-- **Fix:** `mw1::start_write_dir` (mw1_start.h): --write-dir, else the usual folder; none gives the player's words,
-  "This computer gives the game no folder for its settings and saves (HOME or XDG_DATA_HOME). Set one and start
-  again.", in the log and in a message box (a player's start, not --hidden or --status), and the start exits 1. MW3's
-  and Pirate's Moon's starts say the same (data_folder_at_start).
-- **Tests:** mw1tests' mw1_start_without_a_user_folder_is_refused.
+- **Fix:** `mw1::start_write_dir` (mw1_start.h): --write-dir, else the usual folder, else (2026-11-29, in place of
+  the first fix's refusal) the platform's default, the kit's `fallback_data_folder` (~/.local/share/BattleTech/
+  MechWarrior 1 Remake with an empty XDG_DATA_HOME, an empty HOME taken from the account), made and said in the log.
+  Only when that cannot be made or written either: the player's words naming the folder, in the log and in a message
+  box (a player's start, not --hidden or --status), and the start exits 1. MW3's and Pirate's Moon's starts do the
+  same (data_folder_at_start).
+- **Tests:** mw1tests' mw1_start_without_a_system_folder_takes_the_default.
 
 ## 155. [x] A stopped copy of the game files from before 1.2.2 stayed beside the install for good *(done: mw1-old-staging)*
 - **What showed:** a Remake before 1.2.2 put MechWarrior (1989) together in install.unpacking or install.copying beside

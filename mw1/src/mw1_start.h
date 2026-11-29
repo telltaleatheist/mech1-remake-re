@@ -60,10 +60,12 @@ Args parse(int argc, char** argv);
 // Whether this start is recorded in the user folder for the launcher (its rebuild-program.txt, sdl_games.h): a
 // player's, so not a --hidden run or a --status answer.
 bool records_program(const std::vector<std::string>& rest);
-// The write dir at a start (ours, 2026-11-29): `given` (--write-dir), else `usual()`. "" when the system names no
-// folder (XDG_DATA_HOME set but empty, no HOME), with `words` set to what the player is told: the start then quits,
-// never played with nothing saved.
-std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words);
+// The write dir at a start (ours, 2026-11-29): `given` (--write-dir), else `usual()`. When the system names no
+// folder (XDG_DATA_HOME set but empty, no HOME), the platform's default made and used (rekit::fallback_data_folder),
+// `said` saying so. "" when that cannot be made or written either, with `words` set to what the player is told, the
+// folder named: the start then quits, never played with nothing saved.
+std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words,
+                            std::string* said);
 
 // mw1.cfg in the write dir: install=, mw3_install=, mw1_game=, the sound's music=, music_volume=, effects_volume=, and
 // save_slot= (FIXES 125) (a line each,

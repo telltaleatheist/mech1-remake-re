@@ -24,12 +24,20 @@ bool records_program(const std::vector<std::string>& rest) {
   return std::none_of(rest.begin(), rest.end(), [](const std::string& s) { return s == "--hidden" || s == "--status"; });
 }
 
-std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words) {
-  words->clear();
-  const std::string dir = given.empty() ? usual() : given;
-  if (dir.empty())
-    *words = "This computer gives the game no folder for its settings and saves (HOME or XDG_DATA_HOME). "
-             "Set one and start again.";
+std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words,
+                            std::string* said) {
+  words->clear(), said->clear();
+  if (!given.empty()) return given;
+  std::string dir = usual(), why;
+  if (!dir.empty()) return dir;
+  dir = rekit::fallback_data_folder(kApp, "", &why);  // beside the program: portable mode's, not decided here
+  if (!dir.empty()) {
+    *said = why;
+    return dir;
+  }
+  *words = why.empty() ? "the system names no folder for the game's settings and saves" : why;
+  (*words)[0] = static_cast<char>(std::toupper(static_cast<unsigned char>((*words)[0])));
+  *words += ". Make that folder one you can write to, or set HOME, and start again.";
   return dir;
 }
 
