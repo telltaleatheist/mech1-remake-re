@@ -62,9 +62,11 @@ For every kind, the data moves the same way:
 ## 3. Gaps, and what was done
 
 1. **Movies converted again and the old ones orphaned; music likewise.**
-   - The shared settle step, fixed on `main`: `video/` and `music/` follow
-     `install/` into L by the same move.
-   - It arrives here by merge.
+   - The shared settle step, fixed on `main` and merged here: `video/`
+     follows `install/` into L by the same move.
+   - The user folder's `music/` never moves: players' own rips go there. It
+     is read before L's, and a disc's music goes to L only while the user
+     folder has none (`disc_music_dir`).
 2. **Update backups missed the controls and `mw3pm.cfg`.**
    - The backup took `pilots`, `settings.reg`, `mw3.cfg` and `keys`.
    - It now also takes `configs` and `mw3pm.cfg`.

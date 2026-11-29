@@ -191,7 +191,7 @@ rekit::sdl::Game mw3_recipe(const RecipePlaces& at) {
                                     : std::string();
   };
   g.install = [write_dir](const rekit::Found& k, const std::string& out, const std::string& media, const rekit::sdl::ProgressFn& p) {
-    return from(mech3::setup::install_from_source(ours(k), out, "", (fs::path(media) / "music").string(), write_dir, to_ours(p)));
+    return from(mech3::setup::install_from_source(ours(k), out, "", disc_music_dir(media, write_dir), write_dir, to_ours(p)));
   };
   // A player's installed copy is read where it is (read_in_place): never written, its movies converted into the user
   // folder (media_dir), ADD FROM MY DISC's music and full sounds there too. A disc, an image or an archive is copied.
@@ -317,19 +317,37 @@ GameFolderSettle mw3_settle_game_folder(const std::string& write_dir, const std:
   }
   const fs::path from = fs::path(write_dir) / "install", to = fs::path(l.folder) / "install";
   // Nothing to move, unless a stopped move's mark in L/install is left to clear (the kit finishes it).
-  if (!fs::exists(from, ec) && !fs::exists(to / rekit::kMovePartMark, ec)) return out;
-  // Moved only while mw3.cfg names it (or nothing): a copy the player chose since stays theirs.
-  const rekit::InstallMove m = rekit::move_user_install(from.string(), to.string(), [](const std::string& d) {
-    std::error_code e;
-    return fs::is_regular_file(fs::path(d) / "mw3-install.txt", e) || fs::is_regular_file(fs::path(d) / rekit::kFilesManifest, e);
-  }, cfg_install);
-  out.log.push_back(m.why);
-  if (!m.moved) return out;
-  if (save_install(write_dir, fs::path(to).make_preferred().string())) {
-    out.install = fs::path(to).make_preferred().string();
-    out.log.push_back("install " + out.install + " saved to mw3.cfg");
+  bool in_l = !cfg_install.empty() && fs::equivalent(cfg_install, to, ec);
+  if (fs::exists(from, ec) || fs::exists(to / rekit::kMovePartMark, ec)) {
+    // Moved only while mw3.cfg names it (or nothing): a copy the player chose since stays theirs.
+    const rekit::InstallMove m = rekit::move_user_install(from.string(), to.string(), [](const std::string& d) {
+      std::error_code e;
+      return fs::is_regular_file(fs::path(d) / "mw3-install.txt", e) || fs::is_regular_file(fs::path(d) / rekit::kFilesManifest, e);
+    }, cfg_install);
+    out.log.push_back(m.why);
+    if (m.moved && save_install(write_dir, fs::path(to).make_preferred().string())) {
+      out.install = fs::path(to).make_preferred().string();
+      out.log.push_back("install " + out.install + " saved to mw3.cfg");
+    }
+    in_l = in_l || m.moved;
+  }
+  // The game's files in L: its converted movies are looked for there now (media_dir), so the user folder's follow
+  // them, by the same move (a rename, or copied, checked and then removed), only into a missing or empty folder; else
+  // both stay and are read where they are (docs/upgrade-audit.md, gap 1: every movie made again, the old ones left
+  // behind). The user folder's music/ never moves: it is where players put their own rips (read before L's).
+  if (in_l) {
+    const fs::path mf = fs::path(write_dir) / "video", mt = fs::path(l.folder) / "video";
+    if (fs::exists(mf, ec) || fs::exists(mt / rekit::kMovePartMark, ec)) {
+      const rekit::InstallMove mm = rekit::move_user_install(mf.string(), mt.string(), [](const std::string&) { return true; }, "");
+      out.log.push_back("video: " + mm.why);
+    }
   }
   return out;
+}
+
+std::string disc_music_dir(const std::string& media, const std::string& write_dir) {
+  if (!write_dir.empty() && have_music({(fs::path(write_dir) / "music").string()})) return {};
+  return (fs::path(media.empty() ? write_dir : media) / "music").string();
 }
 
 }  // namespace sdlfe
