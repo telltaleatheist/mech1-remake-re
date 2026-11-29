@@ -68,6 +68,7 @@ const std::vector<const char*>& small_fixes_list() {
       "An animation whose object is missing waits its turn.",
       "The Sunder Alternate B loads all 360 LRM 20 missiles.",
       "The Strider has its recoil slide (a number typed as text).",
+      "A lancemate waiting for the field base point says so.",
   };
   return l;
 }
