@@ -456,7 +456,7 @@ TEST(mw1_game_folder_takes_the_user_folders_copy) {
   saved.mw1 = old.string(), saved.pm = (d / "pm").string(), saved.save_slot = 2;
   EXPECT(mw1::write_cfg(wd.string(), saved));
   put(l / "mw1", "program");  // a package's folder: its program and the record of its files
-  put(l / "rebuild-files.sha256", rekit::sha256_file_hex((l / "mw1").string()) + "  mw1\n");
+  put(l / "rebuild-files.sha256", rekit::sha256_path_hex(l / "mw1") + "  mw1\n");
   const mw1::GameFolderSettle g = mw1::settle_game_folder(l.string(), wd.string(), "");
   for (const std::string& line : g.said) std::printf("  %s\n", line.c_str());
   EXPECT(text(l / "rebuild-game-folder.txt").find("game=mw1\n") != std::string::npos);

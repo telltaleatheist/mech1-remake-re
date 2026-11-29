@@ -4609,7 +4609,7 @@ TEST(sdl_program_pm_downloads_the_original_files) {
     archive_write_close(a);
     archive_write_free(a);
   }
-  const std::string sum = rekit::sha256_file_hex(zip);
+  const std::string sum = rekit::sha256_path_hex(zip);
   const std::string text = "{\"revision\": 1, \"games\": [{\"key\": \"pm\", \"original\": [{\"url\": \"file://" + zip +
                            "\", \"sha256\": \"" + sum + "\", \"size\": " + std::to_string(fs::file_size(zip)) +
                            ", \"name\": \"PM-files.zip\", \"note\": \"a check\"}]}]}";
@@ -6705,7 +6705,7 @@ TEST(sdl_program_plain_start_downloads_the_original_files) {
     archive_write_close(a);
     archive_write_free(a);
   }
-  const std::string sum = rekit::sha256_file_hex(zip);
+  const std::string sum = rekit::sha256_path_hex(zip);
   const std::string text = "{\"revision\": 1, \"games\": [{\"key\": \"mw3\", \"original\": [{\"url\": \"file://" + zip +
                            "\", \"sha256\": \"" + sum + "\", \"size\": " + std::to_string(std::filesystem::file_size(zip)) +
                            ", \"name\": \"MW3-disc.zip\", \"note\": \"a check\"}]}]}";
@@ -9490,7 +9490,7 @@ TEST(sdl_indeo_codec_is_a_checked_private_copy) {
   // The shipped build, in the shared family folder (named in lower case there): its private copy.
   fs::copy_file(shipped, family + "/ir50_32.dll", ec);
   std::string got = sdlfe::safe_codec(family, wd, {shared}, &why);
-  EXPECT(got == wd + "/codec/Ir50_32.dll" && why.empty() && rekit::sha256_file_hex(got) == sdlfe::kIndeoSha256);
+  EXPECT(got == wd + "/codec/Ir50_32.dll" && why.empty() && rekit::sha256_path_hex(got) == sdlfe::kIndeoSha256);
   // Another build there: refused, said, the copy gone.
   std::ofstream(family + "/ir50_32.dll", std::ios::trunc) << "planted";
   got = sdlfe::safe_codec(family, wd, {shared}, &why);
@@ -9606,7 +9606,7 @@ TEST(sdl_game_folder_takes_the_user_folders_install) {  // and its movies and mu
   };
   auto package = [&](const fs::path& l) {  // a tarball's folder: its program and its own record
     put(l / "mw3", "program");
-    put(l / "rebuild-files.sha256", rekit::sha256_file_hex((l / "mw3").string()) + "  mw3\n");
+    put(l / "rebuild-files.sha256", rekit::sha256_path_hex(l / "mw3") + "  mw3\n");
   };
   auto user_copy = [&](const fs::path& wd) {
     put(wd / "install" / "mw3-install.txt", "ours\n");
@@ -10677,7 +10677,7 @@ TEST(sdl_update_download_falls_back_to_the_backup) {
   lay();
   put("gh", ours, std::string(200000, 'x'));
   d = sdlfe::download_update(r, to, nullptr);
-  EXPECT(d.ok && mech3::sha256_file_hex(d.path) == sum);
+  EXPECT(d.ok && mech3::sha256_path_hex(d.path) == sum);
   // GitHub without SHA256SUMS: its file checked against the backup's line (the backup's file gone, so GitHub's served).
   lay();
   fs::remove(dir / "gh" / "SHA256SUMS", ec), fs::remove(dir / "bk" / ours, ec);
@@ -14223,7 +14223,7 @@ TEST(sdl_pm_game_folder_takes_the_user_folders_install_and_movies) {
   setenv("MW3_INSTALL_KIND", "folder", 1);
   const fs::path l = dir / "Pirate's Moon", wd = dir / "user";
   put(l / "mw3pm", "program");
-  put(l / "rebuild-files.sha256", rekit::sha256_file_hex((l / "mw3pm").string()) + "  mw3pm\n");
+  put(l / "rebuild-files.sha256", rekit::sha256_path_hex(l / "mw3pm") + "  mw3pm\n");
   put(wd / "install" / "mw3-install.txt", "ours\n"), put(wd / "install" / "zbd" / "reader.zbd", "z");
   put(wd / "video" / "intro.fmv", "converted"), put(wd / "music" / "track02.ogg", "mine"), put(wd / "pilots" / "Pirate.mw3", "pilot");
   sdlfe::save_install(wd.string(), (wd / "install").string());
