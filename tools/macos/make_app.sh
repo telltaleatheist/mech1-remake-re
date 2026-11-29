@@ -281,6 +281,9 @@ if ! grep -q '  badge_pm.png$' "$APP/Contents/Resources/rebuild-files.sha256"; t
   echo "the record does not list badge_pm.png" >&2; exit 1
 fi
 "$SIGNER" app "$APP" --entitlements tools/macos/mw3.entitlements
+# Notarized and stapled before any image is made of it, so the folder image's app carries its ticket too
+# (2026-11-29: it shipped unstapled when the app was stapled only after the first image's notarization).
+"$SIGNER" notarize "$APP"
 # The package carries mw3pm as the app's executable.
 for p in mw3pm; do [ -x "$APP/Contents/MacOS/$p" ] || { echo "no $p in the app" >&2; exit 1; }; done
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = mw3pm ] || { echo "the app does not start the launcher" >&2; exit 1; }
