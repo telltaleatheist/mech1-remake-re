@@ -6,6 +6,7 @@
 // launcher's record (rebuild-game.txt), and the games folder only holds what the launcher put there.
 #include <cstdint>
 #include <functional>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -89,8 +90,15 @@ bool kit_setup(const std::string& bin, const std::vector<std::string>& args, int
                const std::function<bool(const rekit::SetupMessage&)>& progress, rekit::SetupMessage* out,
                const std::function<void(const rekit::SetupMessage&)>& each = nullptr);
 
+// A symbolic link, or on Windows any reparse point (a junction, which MinGW's std::filesystem takes for a plain folder):
+// never removed through, nor its mark read through (the kit's own test, rekit's is_link; the kit is frozen).
+bool is_link(const std::filesystem::path& p);
+
 // Whether `bin` is inside the AppImage this program runs from ($APPDIR), so goes away with it.
 bool in_own_mount(const std::string& bin);
+// The game this program starts next shows no crash box of its own when `watching` (MW3_LAUNCHER_WATCHES=1: the
+// launcher shows it); else the variable is gone from this program's environment, so the game shows its own.
+void tell_game_watched(bool watching);
 
 // Ours (2026-11-24, docs/launcher.md, Copies installed without the launcher): a game of ours installed by its own
 // Setup, disk image or AppImage is found and linked, and a player can link one by hand (a panel's gear).

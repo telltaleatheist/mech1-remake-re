@@ -14,6 +14,10 @@
 #ifndef Dist
   #error Give /DDist=<the package folder> (package.cmd does).
 #endif
+#ifndef FileVersion
+  ; the file name's version: the tag without its pm- (package.cmd's /DFileVersion; 2026-11-28, Mech3-PM-Setup-v1.4.3.exe)
+  #define FileVersion AppVersion
+#endif
 
 [Setup]
 ; The same AppId every version: a new installer upgrades the old install in place.
@@ -38,7 +42,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=mw3.ico
 UninstallDisplayIcon={app}\mw3pm.exe
 UninstallDisplayName=Pirate's Moon Rebuild
-OutputBaseFilename=PM-Rebuild-Setup-{#AppVersion}
+OutputBaseFilename=Mech3-PM-Setup-{#FileVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

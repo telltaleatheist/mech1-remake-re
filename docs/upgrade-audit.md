@@ -1,0 +1,93 @@
+# Upgrade audit: a player's data and old copies (2026-11-28)
+
+The release gate: an upgrade never loses a save, never leaves one where the new
+copy doesn't look, and leaves no old copy of ours behind. It never deletes a
+folder that isn't ours. When in doubt, the data is kept. This is Pirate's
+Moon's. MechWarrior 3's is the same file on `main` (the shared code's fixes
+arrive by merge). The kit's side is its DESIGN.md (Where a game lives, Existing
+installs).
+
+## 1. Where a player's own data has lived
+
+**The user folder** is `SDL_GetPrefPath(org, "Pirate's Moon")`:
+
+| Releases | Windows | Mac | Linux |
+|---|---|---|---|
+| pm-v0.9.0 to pm-v1.2.4 | `%APPDATA%\MicroProse\Pirate's Moon` | `~/Library/Application Support/MicroProse/Pirate's Moon` | `~/.local/share/MicroProse/Pirate's Moon` |
+| pm-v1.2.5 on | `...\BattleTech\Pirate's Moon` | `.../BattleTech/Pirate's Moon` | `.../BattleTech/Pirate's Moon` |
+| Started by Windows launchers up to 1.3.1 | `<MechWarrior 3's folder>\Pirate's Moon` (a path bug) | | |
+
+The Mac app was named "Pirate's Moon.app" in every release.
+
+A player's moved DATA FOLDER is found through the `data-folder.txt` pointer.
+
+What it holds:
+- `pilots/` (saves and pilots)
+- `mw3.cfg` and `mw3pm.cfg` (settings)
+- `settings.reg` ("MechWarrior 3 EP1")
+- `configs/` (saved controls)
+- `keys`
+- `mods/` and `campaigns/` (mods)
+- `music/` and `video/`
+- the logs
+
+**The original game's files:**
+- Up to pm-v1.4.2, the user folder's `install/`.
+- From pm-v1.4.3, `L/install`.
+- A player's own installed copy is read where it is and never written: ADD
+  FROM MY DISC writes music to the media folder and `soundsH` to the user
+  folder.
+
+## 2. Install kinds and what this release does to each
+
+| From | Where the new copy lands | Old copy of ours removed | Data carried |
+|---|---|---|---|
+| Setup, `{autopf}\Pirate's Moon Rebuild` (every PM Setup so far, all users) | in place, for now (see gap 4) | in place (same AppId) | the user folder isn't touched |
+| Setup, a picked folder | the same folder | in place | as above |
+| Windows zip | stays (its folder is L when it holds only the package's files) | swapped in place (`stay` kept) | as above |
+| Mac app in /Applications or ~/Applications | moved once into `<root>/Pirate's Moon/` | a rename: no second copy | as above |
+| Mac app anywhere else | stays (the player's pick) | the .app replaced in place | as above |
+| AppImage | stays; L is `~/BattleTech/Pirate's Moon` | `$APPIMAGE` replaced in place | as above |
+| A launcher-installed copy (`games/pm`) | stays (its folder is L) | the launcher updates it in place | as above |
+
+For every kind, the data moves the same way:
+- **MicroProse → BattleTech:** renamed once, with a pointer left behind
+  (`family_move`).
+- **The nested folder:** what the right folder lacks moves into it, never over
+  a file (`adopt_nested`; test
+  `data_folder_adopts_pirates_moons_nested_folder`).
+- **The user folder's `install/` → `L/install`:** renamed, or copied, checked
+  and then removed. Only when it's ours and `mw3.cfg` names it.
+
+## 3. Gaps, and what was done
+
+1. **Movies converted again and the old ones orphaned; music likewise.**
+   - The shared settle step, fixed on `main`: `video/` and `music/` follow
+     `install/` into L by the same move.
+   - It arrives here by merge.
+2. **Update backups missed the controls and `mw3pm.cfg`.**
+   - The backup took `pilots`, `settings.reg`, `mw3.cfg` and `keys`.
+   - It now also takes `configs` and `mw3pm.cfg`.
+   - This isn't a loss path: an update never writes the user folder.
+3. **Not ours to delete:** a player's own unzip, an app dragged elsewhere, or a
+   second AppImage. The notes say where their pilots are and that the old
+   folder can go.
+4. **The old-default Setup copy (`Program Files\Pirate's Moon Rebuild`).**
+   - This branch's Setup has no `[Code]` that removes an old-default copy.
+     So an update told to install into `<root>\Pirate's Moon` (`old_defaults`)
+     would leave the old program files there, unregistered.
+   - Until PM's Setup port lands, `old_defaults` is empty: the update
+     installs in place, which is safe and leaves no clutter.
+   - The port brings back both the move and the removal by the old install's
+     own uninstaller.
+
+## 4. Tests
+
+The same as MechWarrior 3's (main's `docs/upgrade-audit.md`, section 4), with
+PM's folders. Plus the nested-folder adoption, already covered by
+`data_folder_adopts_pirates_moons_nested_folder`.
+
+**Follow-up (2026-11-28):** on mw3pm's own find screen, a copy picked through
+FIND THE GAME is still copied into the user folder's `install/`, where
+MechWarrior 3 now plays it where it is. It's safe (a copy; nothing written into
+the pick), but it isn't the same as MechWarrior 3 yet.

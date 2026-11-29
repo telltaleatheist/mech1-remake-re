@@ -1,13 +1,15 @@
 @echo off
 rem Builds the package for other players (docs/windows.md, Packaging):
-rem On the branch `pm`: build-win\dist\mw3pm-<git describe>-win64\ and its .zip, with mw3pm.exe (no launcher,
+rem On the branch `pm`: build-win\dist\Mech3-PM-<version>-win64\ and its .zip, with mw3pm.exe (no launcher,
 rem no movie helpers: PM has no movies). The rest of this note is from MW3's: the
 rem 32-bit Indeo helper mw3indeo.exe (the movies through the install's own
 rem codec), mw3import.exe (the movies converted when the helper cannot play
 rem them, and the disc image's music), every DLL they load (SDL3, SDL3_ttf,
 rem SDL3_sound, FFmpeg's, the Visual C++ runtime), README.txt,
 rem THIRD-PARTY.txt and the libraries' licence files, and the installer
-rem PM-Rebuild-Setup-<git describe>.exe (Inno Setup, tools\windows\installer.iss).
+rem Mech3-PM-Setup-<version>.exe (Inno Setup, tools\windows\installer.iss); <version> is the pm-vX.Y.Z tag without
+rem its pm- (2026-11-28: Mech3-PM-v1.4.3-win64.zip), the old names (mw3pm-<tag>-win64.zip, PM-Rebuild-Setup-<tag>.exe)
+rem the release's byte copies (tools\package\old_names.txt on main; docs/release.md, Old names).
 rem Nothing from the game. Its own build tree, build-win-pkg,
 rem configured with MW3_PACKAGE (no development copy of the game in the exes).
 rem Usage: tools\windows\package.cmd
@@ -40,7 +42,8 @@ cmd /c tools\windows\build_indeo.cmd build-win-pkg || exit /b 1
 
 for /f "usebackq delims=" %%v in (`git describe --tags --match "pm-v[0-9]*" --always --dirty 2^>nul`) do set VER=%%v
 if not defined VER set VER=dev
-set NAME=mw3pm-%VER%-win64
+set V=%VER:pm-=%
+set NAME=Mech3-PM-%V%-win64
 set DIST=build-win\dist\%NAME%
 if exist "%DIST%" rmdir /s /q "%DIST%"
 if exist "build-win\dist\%NAME%.zip" del "build-win\dist\%NAME%.zip"
@@ -116,7 +119,7 @@ findstr /l /c:"  setup-kit-settings.json" "%DIST%\rebuild-files.sha256" >nul || 
 findstr /l /c:"  badge_pm.png" "%DIST%\rebuild-files.sha256" >nul || (echo the record does not list badge_pm.png & exit /b 1)
 tar -a -c -f "build-win\dist\%NAME%.zip" -C build-win\dist "%NAME%" || exit /b 1
 
-rem The installer, PM-Rebuild-Setup-<version>.exe (tools\windows\installer.iss),
+rem The installer, Mech3-PM-Setup-<version>.exe (tools\windows\installer.iss),
 rem with Inno Setup's compiler: iscc on the PATH (scoop's shim), else its usual folders.
 set ISCC=
 for %%i in (iscc.exe) do if not "%%~$PATH:i"=="" set "ISCC=%%~$PATH:i"
@@ -127,8 +130,8 @@ if not defined ISCC (
   echo Warning: Inno Setup's ISCC.exe not found, so no installer was made ^(docs/windows.md, Packaging^).
   goto :done
 )
-"%ISCC%" /Qp "/DAppVersion=%VER%" "/DDist=%CD%\%DIST%" "/O%CD%\build-win\dist" tools\windows\installer.iss || exit /b 1
-echo Setup:   build-win\dist\PM-Rebuild-Setup-%VER%.exe
+"%ISCC%" /Qp "/DAppVersion=%VER%" "/DFileVersion=%V%" "/DDist=%CD%\%DIST%" "/O%CD%\build-win\dist" tools\windows\installer.iss || exit /b 1
+echo Setup:   build-win\dist\Mech3-PM-Setup-%V%.exe
 
 :done
 echo Package: %DIST%

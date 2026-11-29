@@ -91,15 +91,31 @@ bool start_detached(const std::string& program);
 // build that is not a player's package (MW3_PACKAGE off) is a development one. MW3_INSTALL_KIND names one in checks.
 rekit::InstallKind install_kind();
 // The release file an install of this kind updates from (the in-game menu's UPDATES, rekit/sdl/update.h's
-// UpdateRecipe::file, "{tag}" for the tag): on `pm`, Pirate's Moon's own release files, as its packaging names them
-// (PM-Rebuild-*, mw3pm-*-win64.zip; the launcher's catalog names the same). Windows' Setup installs take the new
-// Setup, an unpacked Windows folder the zip, the Mac the disk image, Linux
+// UpdateRecipe::file, "{version}" for the tag's X.Y.Z): on `pm`, Pirate's Moon's own release files, as its packaging
+// names them (2026-11-28, one pattern for every game: Mech3-PM-v1.4.3-win64.zip; the signed catalog's pm "files" the
+// same strings; the old names, mw3pm-<tag>-win64.zip and PM-Rebuild-<tag>-*, ride on the release as copies for released
+// copies). Windows' Setup installs take the new Setup, an unpacked Windows folder the zip, the Mac the disk image, Linux
 // the AppImage (it has no folder package: an unpacked Linux folder is offered the AppImage's release page).
 std::string update_file(rekit::InstallKind kind);
+// Those names, every platform's (the packaging check, sdl_pm_update_files_are_what_packaging_makes).
+struct ReleaseFiles {
+  const char* setup;  // Windows' Setup
+  const char* zip;    // an unpacked Windows folder
+  const char* mac;    // the disk image
+  const char* linux_appimage;
+};
+inline constexpr ReleaseFiles kReleaseFiles = {"Mech3-PM-Setup-v{version}.exe", "Mech3-PM-v{version}-win64.zip",
+                                               "Mech3-PM-v{version}-mac.dmg", "Mech3-PM-v{version}-x86_64.AppImage"};
 // Where this program's package keeps its rebuild-files.sha256 (tools/files_manifest.py at packaging), the folder it
 // covers: the Mac app's Contents/Resources (the app's signature seals the rest), the AppImage's mounted folder
 // ($APPDIR), else the program's own folder. "" when unknown.
 std::string program_dir();
+// Linux: the AppImage this program runs from, $APPIMAGE only when the program itself (`self_exe`, /proc/self/exe) is
+// inside its mount ($APPDIR); "" otherwise, so a copy started by the launcher's AppImage, which inherits both
+// variables, is never taken for one (2026-11-28; the kit's self_path, the same rule). The install kind, the in-game
+// UPDATE's target, program_dir and in_own_mount all ask it.
+std::string own_appimage(const std::string& self_exe, const char* appimage, const char* appdir);
+std::string own_appimage();
 
 // A program run to its end, its arguments as an array: its exit code (-1 not
 // started or past `seconds`), its output and errors in `said`.

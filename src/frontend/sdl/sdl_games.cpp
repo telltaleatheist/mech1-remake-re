@@ -88,7 +88,7 @@ bool own_root(const std::string& root, std::string* error) {
 bool clear_ours(const fs::path& p, const char* mark, std::string* error) {
   std::error_code ec;
   if (!fs::exists(fs::symlink_status(p, ec))) return true;
-  if (!fs::is_directory(fs::symlink_status(p, ec)) || !fs::exists(p / mark, ec))
+  if (is_link(p) || !fs::is_directory(fs::symlink_status(p, ec)) || !fs::exists(p / mark, ec))
     return *error = p.string() + " is in the way and is not the launcher's: move it and try again", false;
   fs::remove_all(p, ec);
   if (ec) return *error = "an earlier try's " + p.string() + " could not be removed (" + ec.message() + ")", false;
@@ -269,7 +269,7 @@ bool put_in_place(const std::string& root, u::Game g, const fs::path& staged, st
     return *error = "the new copy could not be put in place (" + why + ")" + (had ? "; the installed one is kept" : ""), false;
   }
   fs::remove(to / kStagingMark, ec);
-  if (had) fs::remove_all(old, ec);  // a failure leaves a stale .old, cleared by the next install
+  if (had && !is_link(old)) fs::remove_all(old, ec);  // a failure leaves a stale .old, cleared by the next install
   return true;
 }
 
@@ -596,11 +596,28 @@ bool kit_setup(const std::string& bin, const std::vector<std::string>& args, int
 }
 
 bool in_own_mount(const std::string& bin) {
-  const char* appdir = std::getenv("APPDIR");
-  if (!std::getenv("APPIMAGE")) return false;
-  if (!appdir || !*appdir) return true;  // an AppImage that does not say where it is mounted: as before, watched
-  const std::string base = appdir;
+  // Only this program's own AppImage (own_appimage): an APPDIR inherited from the launcher's is not this one's mount.
+  if (own_appimage().empty()) return false;
+  const std::string base = std::getenv("APPDIR");
   return bin.rfind(base, 0) == 0;
+}
+
+bool is_link(const fs::path& p) {
+  std::error_code ec;
+  if (fs::is_symlink(fs::symlink_status(p, ec))) return true;
+#if defined(_WIN32)
+  const DWORD a = GetFileAttributesW(p.wstring().c_str());
+  return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+  return false;
+#endif
+}
+
+void tell_game_watched(bool watching) {
+  // FIX (bug): an empty value was set when not watching; the game's getenv saw it as set and showed no box, while the
+  // launcher shows its box only for a mount's game, so a crash showed none (every launcher since 1.3.0).
+  if (watching) SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "MW3_LAUNCHER_WATCHES", "1", true);
+  else SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "MW3_LAUNCHER_WATCHES");
 }
 
 
@@ -751,7 +768,7 @@ bool uninstall(const std::string& root, u::Game g, std::string* error) {
   const fs::path dir = fs::path(root) / u::game_info(g).key, old = fs::path(root) / ("." + std::string(u::game_info(g).key) + ".old");
   u::InstalledGame rec;
   if (root.empty() || !fs::is_regular_file(dir / u::kInstalledName, ec) || !u::parse_installed(read_text(dir / u::kInstalledName), &rec) ||
-      rec.game != u::game_info(g).key)
+      rec.game != u::game_info(g).key || is_link(dir))
     return *error = dir.string() + " is not a game the launcher installed", false;
   if (!clear_ours(old, u::kInstalledName, error)) return false;
   fs::rename(dir, old, ec);  // aside first: a running game keeps its folder whole

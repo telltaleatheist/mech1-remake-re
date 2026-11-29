@@ -91,6 +91,8 @@ if ! grep -q '  badge_pm.png$' "$APPDIR/rebuild-files.sha256"; then
   echo "the record does not list badge_pm.png" >&2; exit 1
 fi
 mkdir -p build-linux-pkg/dist
-OUT="build-linux-pkg/dist/PM-Rebuild-$VER-x86_64.AppImage"
+# Mech3-PM-<version> (the tag without its pm-, 2026-11-28); the old name, PM-Rebuild-<tag>, is the release's byte copy
+# (tools/package/old_names.txt on main; docs/release.md, Old names).
+OUT="build-linux-pkg/dist/Mech3-PM-${VER#pm-}-x86_64.AppImage"
 ARCH=x86_64 "$TOOLS/appimagetool-x86_64.AppImage" --runtime-file "$TOOLS/runtime-x86_64" "$APPDIR" "$OUT"
 echo "$OUT"

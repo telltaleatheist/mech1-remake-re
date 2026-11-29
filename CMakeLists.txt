@@ -1369,6 +1369,7 @@ if(SDL3_FOUND)
       target_include_directories(mw3pmsdltests PRIVATE extern/re-setup-kit/tests extern/re-setup-kit/third_party)  # the kit's test keys
       target_compile_definitions(mw3pmsdltests PRIVATE MW3_PM_SUITE=1 MW3_GAME_DIR="${MW3PM_GAME_DIR}"
                                                        MW3_TEST_TMP_ROOT="${CMAKE_BINARY_DIR}"
+                                                       MW3_SOURCE_DIR="${CMAKE_SOURCE_DIR}"  # the packaging check
                                                        MW3_BIN="$<TARGET_FILE:mw3pm>"
                                                        MW3PM_BIN="$<TARGET_FILE:mw3pm>"  # b6: mw3pm's own find screen's tests
                                                        MW3_LAUNCHER_BIN=""

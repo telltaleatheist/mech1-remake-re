@@ -182,14 +182,15 @@ constexpr int kDiscFilesCount = 3;
 
 // The find screen's words (2026-11-02): what the game needs, and that
 // nothing of the player's is changed.
+// Both games' since 2026-11-28: an installed copy played where it is; no "we" in public words (2026-11-27).
 const char* const kFindWords =
-    "MechWarrior 3 needs your own copy of the game. Show us your disc, a disc image or download (.iso, .cue, .zip), "
-    "or a folder where it's installed. We copy what the game needs into your user folder; your disc and any "
-    "installed copy are left untouched.";
+    "MechWarrior 3 needs your own copy of the game: your disc, a disc image or download (.iso, .cue, .zip), or the "
+    "folder where it's installed. An installed copy is played where it is and never changed; a disc, image or "
+    "download is copied into the game's folder.";
 const char* const kFindWordsPm =
-    "Pirate's Moon needs your own copy of the game. Show us its disc, a disc image or download (.iso, .cue, .zip), "
-    "or a folder where it's installed. We copy what the game needs into its own user folder; your disc and any "
-    "installed copy are left untouched.";
+    "Pirate's Moon needs your own copy of the game: its disc, a disc image or download (.iso, .cue, .zip), or the "
+    "folder where it's installed. An installed copy is played where it is and never changed; a disc, image or "
+    "download is copied into the game's folder.";
 
 // The menu's sounds, the launcher's own (b6, 2026-11-26; assets/launcher/README.md): hover.wav on a rollover at 0.7
 // and click.wav on a select, the gains of the main menu's (sounds.zrd's MAINMENU set). Before b6 they were the game's
@@ -472,6 +473,9 @@ class Launcher {
   int frames_ = 0;                    // frames shown, and their draw and present times (the log)
   bool vsync_ = false;
   int quit_after_ = SDL_getenv("MW3_LAUNCHER_FRAMES") ? std::atoi(SDL_getenv("MW3_LAUNCHER_FRAMES")) : 0;
+  // checks: MW3_LAUNCHER_FRAMES_HOLD=checks holds that quit while the launcher's own check, the games check or the work
+  // they started still runs (a loaded machine answered after the frames ran out); unset, the frames end it as before.
+  const bool hold_checks_ = SDL_getenv("MW3_LAUNCHER_FRAMES_HOLD") && std::strcmp(SDL_getenv("MW3_LAUNCHER_FRAMES_HOLD"), "checks") == 0;
   double draw_ms_ = 0, present_ms_ = 0;
   Install install_;
   std::string pm_dir_;  // Pirate's Moon's folder, kept as pm_install= in mw3.cfg
@@ -743,6 +747,7 @@ void Launcher::find_install_older() {
   if (place.empty() && !o_.write_dir.empty())  // the start's lookup comes before resolve_games
     place = cfg_path(o_.write_dir, std::string("games_") + upgrades::update::game_info(upgrades::update::game_at(0)).key);
   const std::string own = place.empty() ? std::string() : (fs::path(place) / "install").make_preferred().string();
+  if (!o_.game_folder.empty()) tries.push_back((fs::path(o_.game_folder) / "install").make_preferred().string());  // L's
   if (!own.empty()) tries.push_back(own);
   if (!o_.cfg_install.empty()) tries.push_back(o_.cfg_install);
   if (!o_.write_dir.empty()) tries.push_back((fs::path(o_.write_dir) / "install").string());
@@ -1096,7 +1101,7 @@ void Launcher::uninstall_go(bool files) {
       f(own::Progress{"Removing the game files", 0.5, ""});
       std::error_code ec;
       const fs::path old = fs::path(fdir).parent_path() / ".install.removing";
-      if (!fs::is_regular_file(fs::path(fdir) / "mw3-install.txt", ec) || fs::exists(old, ec))  // asked again at the removal
+      if (sdlfe::games::is_link(fdir) || !fs::is_regular_file(fs::path(fdir) / "mw3-install.txt", ec) || fs::exists(old, ec))  // asked again at the removal
         return res.summary = "The game was removed; its game files were left alone: " + fdir, res;
       fs::rename(fdir, old, ec);
       if (!ec) fs::remove_all(old, ec);
@@ -1382,7 +1387,8 @@ void Launcher::find_mw1() {
 
 std::string Launcher::files_out() {
   if (kit_files_ >= 0 && files_into_.empty()) return kit_found_ ? kit_found_->into : "";
-  return (fs::path(files_into_.empty() ? files_wd() : files_into_) / "install").make_preferred().string();
+  const std::string into = !files_into_.empty() ? files_into_ : !files_pm_ && !o_.game_folder.empty() ? o_.game_folder : files_wd();
+  return (fs::path(into) / "install").make_preferred().string();
 }
 
 // "Use these game files?": what was found, and where it goes (its own line, CHANGE FOLDER beside INSTALL).
@@ -1951,7 +1957,7 @@ void Launcher::start_game(bool pm) {
   // program's instead (watch_game), which stays for an AppImage.
   // A game the launcher installed runs from its own folder: nothing to wait for (sdl_games.h).
   watch_mount_ = sdlfe::games::in_own_mount(args.front());
-  SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "MW3_LAUNCHER_WATCHES", watch_mount_ ? "1" : "", true);
+  sdlfe::games::tell_game_watched(watch_mount_);
   game_ = SDL_CreateProcessWithProperties(props);
   SDL_DestroyProperties(props);
   if (!game_) {
@@ -2455,12 +2461,11 @@ void Launcher::layout() {
       if (confirm_go_ == 2) add(kMoveGo, "go", "MOVE");
       else if (confirm_go_ == 1) {  // one plate shows the find; clicking it picks other files (2026-11-21)
         add(kPickOther, "found", found_name_, found_sub_);
-        if (confirm_go_ == 1) {  // ours: CHANGE FOLDER, the game files' own folder (2026-11-22)
-          add_go(kGo, "INSTALL");
-        } else {
-          add(kGo, "go", "INSTALL");
-          add(kBack, "go", "BACK");
-        }
+        // A disc, an image or a download goes into the game's own folder, L/install, with no CHANGE FOLDER; a copy
+        // installed on this computer is read where it is and never comes here (2026-11-28, one location per game).
+        add(kGo, "go", "INSTALL").kind = "amber";
+        first_focus = static_cast<int>(buttons_.size()) - 1;
+        add(kBack, "go", "BACK");
         break;
       } else if (confirm_go_ == 7) {  // a card's first DOWNLOAD: where to (2026-11-22)
         add_go(kPlaceGo, "DOWNLOAD");
@@ -3006,8 +3011,12 @@ void Launcher::use_pm(const std::string& dir, const std::string& summary) {
   std::error_code ec;
   if (!pm_wd().empty() && !before.empty() && fs::equivalent(before, own, ec) && !fs::equivalent(dir, own, ec) &&
       fs::exists(own / "mw3-install.txt", ec)) {
-    std::printf("mw3: launcher: the earlier Pirate's Moon copy in %s is no longer used: removed\n", own.string().c_str());
-    fs::remove_all(own, ec);
+    if (sdlfe::games::is_link(own)) {  // its mark is the target's: never removed through
+      std::printf("mw3: launcher: the earlier Pirate's Moon copy in %s is no longer used: left: it is a link\n", own.string().c_str());
+    } else {
+      std::printf("mw3: launcher: the earlier Pirate's Moon copy in %s is no longer used: removed\n", own.string().c_str());
+      fs::remove_all(own, ec);
+    }
   }
   pm_refresh();
   if (o_.pm) {  // mw3pm's own start: on into the game with these files
@@ -3024,7 +3033,7 @@ void Launcher::use_pm(const std::string& dir, const std::string& summary) {
 
 // GAME FILES' line: the install in use and what it lacks.
 std::string Launcher::in_use() const {
-  std::string s = "Using Pirate's Moon " + install_.version + " at " + install_.dir;
+  std::string s = "Using Pirate's Moon " + install_.version + " at " + fs::path(install_.dir).make_preferred().string();
   if (lacks_movies_ && lacks_music_) s += ". No movies or music.";
   else if (lacks_movies_) s += ". No movies.";
   else if (lacks_music_) s += ". No music.";
@@ -3240,12 +3249,19 @@ void Launcher::use_install(const std::string& dir, const std::string& version, c
   // GAME FILES moved to a copy used where it is: the launcher's own earlier
   // copy (<write dir>/install) is no longer pointed at, so it goes (a disc
   // or archive install replaces it in place, setup::swap_in_folder).
-  const fs::path own = fs::path(o_.write_dir) / "install";
+  // L/install the same (2026-11-28), by the same mark.
   std::error_code ec;
-  if (!o_.write_dir.empty() && !before.empty() && fs::equivalent(before, own, ec) && !fs::equivalent(dir, own, ec) &&
-      fs::exists(own / "mw3-install.txt", ec)) {
-    std::printf("mw3: launcher: the earlier copy in %s is no longer used: removed\n", own.string().c_str());
-    fs::remove_all(own, ec);
+  for (const std::string& base : {o_.write_dir, o_.game_folder}) {
+    if (base.empty()) continue;
+    const fs::path own = fs::path(base) / "install";
+    if (!before.empty() && fs::equivalent(before, own, ec) && !fs::equivalent(dir, own, ec) && fs::exists(own / "mw3-install.txt", ec)) {
+      if (sdlfe::games::is_link(own)) {  // its mark is the target's: never removed through
+        std::printf("mw3: launcher: the earlier copy in %s is no longer used: left: it is a link\n", own.string().c_str());
+        continue;
+      }
+      std::printf("mw3: launcher: the earlier copy in %s is no longer used: removed\n", own.string().c_str());
+      fs::remove_all(own, ec);
+    }
   }
   notes_refresh();
   if (from_files_) {  // GAME FILES: back to the games, the new files in use
@@ -3459,18 +3475,23 @@ void Launcher::search() {
 #endif
   if (catalog_asked_ || !offer_.empty()) {  // a player's own start (o_.offer_download): the question, not the picker
     none_here_ = true;
-    status_ = offer_.empty() ? std::string("No copy of ") + (files_pm_ ? "Pirate's Moon" : "MechWarrior 3") + " was found on this computer."
-                             : download_question();
-    status_good_ = true;
+    status_ = !offer_.empty()    ? download_question()
+              : !o_.gone.empty() ? o_.gone + " Find it, or pick another copy."
+                                 : std::string("No copy of ") + (files_pm_ ? "Pirate's Moon" : "MechWarrior 3") + " was found on this computer.";
+    status_good_ = o_.gone.empty();
     std::printf("mw3: launcher: original: no copy found on this computer\n");
+    if (!o_.gone.empty()) std::printf("mw3: launcher: status %s\n", status_.c_str());
     screen_ = kSetupScreen;
     layout();
     if (!offer_.empty() && SDL_getenv("MW3_LAUNCHER_DOWNLOAD")) auto_ok_ = true, activate(kGetOriginal);  // checks: DOWNLOAD (and the notes' OK) pressed
     return;
   }
-  status_ = std::string(files_pm_ ? "Pirate's Moon was not" : "Not") +
-            " found on this computer or in a disc drive. Pick it: a disc image, a download, or Mech3.exe.";
-  status_good_ = true;
+  // A copy gone since (o_.gone): its words and the way on, short enough for the two lines above the buttons.
+  status_ = !o_.gone.empty() ? o_.gone + " Find it, or pick another copy."
+                             : std::string(files_pm_ ? "Pirate's Moon was not" : "Not") +
+                                   " found on this computer or in a disc drive. Pick it: a disc image, a download, or Mech3.exe.";
+  status_good_ = o_.gone.empty();
+  if (!o_.gone.empty()) std::printf("mw3: launcher: status %s\n", status_.c_str());
   screen_ = kSetupScreen;
   layout();
   ask_file(kPoint, kGameFiles, kGameFilesCount);  // the one picker (an installed copy by any of its files)
@@ -3534,8 +3555,9 @@ std::string Launcher::download_question() const {
   const rekit::OriginalSource& o = offer_.front();
   char mb[32];
   std::snprintf(mb, sizeof mb, "%.0f MB", static_cast<double>(o.size) / 1e6);
-  return std::string("No copy of ") + (files_pm_ ? "Pirate's Moon" : "MechWarrior 3") +
-         " was found on this computer. Download the original game files" + (o.note.empty() ? "" : " from " + o.note) + " (" + mb + ")?";
+  return (o_.gone.empty() ? std::string("No copy of ") + (files_pm_ ? "Pirate's Moon" : "MechWarrior 3") + " was found on this computer."
+                          : o_.gone) +
+         " Download the original game files" + (o.note.empty() ? "" : " from " + o.note) + " (" + mb + ")?";
 }
 
 // DOWNLOAD THE GAME FILES: each source in turn (re-setup-kit's fetch_original: HTTPS, its size and SHA-256 checked),
@@ -3709,7 +3731,8 @@ void Launcher::finish_work() {
       status_ = r.summary, status_good_ = f.cancelled;
       screen_ = kSetupScreen;
     } else if (std::error_code same; f.kind == mech3::source::Found::kInstall && f.on_disk &&
-                                     fs::equivalent(f.path, fs::path(files_wd()) / "install", same)) {  // this folder's own copy
+                                     (files_pm_ ? fs::equivalent(f.path, fs::path(files_wd()) / "install", same)  // its own copy
+                                                : sdlfe::read_in_place(f.path))) {  // MW3: an installed copy, where it is
       const own::Result c = mw3setup::check_install(f.path, files_wd(), files_pm_);
       const std::string dir = c.install_dir.empty() ? f.path : c.install_dir;
       if (c.ok && files_pm_) return use_pm(fs::is_regular_file(dir) ? fs::path(dir).parent_path().string() : dir, c.summary);
@@ -4423,7 +4446,8 @@ LauncherChoice Launcher::run() {
     }
     mouse_steps();
     ++frames_, draw_ms_ += ms(ta, tb), present_ms_ += ms(tb, tc);
-    if (quit_after_ > 0 && frames_ >= quit_after_) done_ = true;  // MW3_LAUNCHER_FRAMES (checks)
+    if (quit_after_ > 0 && frames_ >= quit_after_ && !(hold_checks_ && (self_check_ || games_check_ || work_)))
+      done_ = true;  // MW3_LAUNCHER_FRAMES (checks), held by MW3_LAUNCHER_FRAMES_HOLD=checks
     // No vsync: the rest of a 60th of a second, to the nanosecond. With it, never faster than a little over the display:
     // macOS does not hold a present back for a window not on screen (behind a fullscreen game), and at some 950 frames a
     // second its drawables piled up to tens of gigabytes (2026-11-25, docs/launcher.md, Pacing).

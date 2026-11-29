@@ -456,7 +456,8 @@ downloads each game when you press its DOWNLOAD:
 | Linux | `MW3-Rebuild-<version>-x86_64.AppImage` | Make it executable (`chmod +x`) and run it. |
 
 This repo's [Releases](../../releases) hold Pirate's Moon alone
-(`PM-Rebuild-*`), without the launcher.
+(`Mech3-PM-*`; from 1.4.3, with the same files also under the older
+`PM-Rebuild-*` and `mw3pm-*` names), without the launcher.
 
 **On a Mac:** from 1.6.1 (Pirate's Moon alone from 1.2.12) the app is signed
 and notarized by Apple, so it opens like any other app. An older copy is not
