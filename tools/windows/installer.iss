@@ -69,6 +69,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#Dist}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The files earlier Setups installed, by name and sum, for an old install with no record ([Code], ClearOldInstall).
+Source: "..\package\known-files.txt"; DestDir: "{tmp}"; Flags: dontcopy
 
 [Dirs]
 ; The game files' folder, the converted movies and a disc's music (media_dir): for all users every user's start writes
@@ -106,7 +108,7 @@ UninstalledAll=%1 was removed from your computer.%n%nYour settings, pilots and s
 //   runs first (its files only; its folder goes only when empty, and earlier releases wrote nothing else there), then
 //   this one installs into the family folder, its shortcuts made again and taskbar pins to the old program pointed
 //   here. Those releases carry no list of their files (rebuild-files.sha256 from pm-v1.4.3), so their uninstaller is
-//   the one sure way; a copy with a list and no uninstaller is cleaned by the list instead (RemoveOwnOld).
+//   the one sure way; a copy with a list and no uninstaller is cleaned by the list instead, file by sum (ClearOldInstall).
 const
   OldDefaultName = 'Pirate''s Moon Rebuild';
   GameName = 'Pirate''s Moon';
@@ -471,41 +473,162 @@ begin
   if not Result then Say('skipped a line of rebuild-files.sha256 that leaves its folder: ' + Rel);
 end;
 
-{ The earlier copy in an old default with a list of its files and no uninstaller, once this install is in elsewhere:
-  the files its rebuild-files.sha256 names go, then the folders they leave empty. Nothing else: the game files in
-  install\, anything the player put there. }
-procedure RemoveOwnOld(const Dir: String);
+{ Old installs no uninstaller points to (re-setup-kit docs/plan-old-installs.md; the kit's clear_old_installs at the
+  game's start is the same rule). A folder is cleared only when it is not this install's, not a registered
+  InstallLocation of its AppId, a real folder (never a link or junction), and holds Inno's unins000.dat or .exe: a
+  zip copy, our mark alone or the player's folder never qualifies. Only what we shipped there goes, each file only while
+  its SHA-256 is the one we shipped: the lines of its rebuild-files.sha256, else (a Setup from before the record, MW3
+  before pm-v1.4.0) the known-files table (tools/package/known-files.txt: every name and sum any earlier zip held). Never a
+  file in install\, music\ or video\ (the player's game files, rips and movies). A changed or unknown file stays and is
+  said on the finish page; a folder cleared whole is said in the log only. }
+function IsLinkOrJunction(const Dir: String): Boolean;
 var
-  Text: String;
-  Lines: TStringList;
-  I, Gone: Integer;
-  Rel, Up: String;
+  F: TFindRec;
 begin
-  if not ReadUtf8File(AddBackslash(Dir) + 'rebuild-files.sha256', Text) then begin
-    Note('The earlier Pirate''s Moon in ' + Dir + ' has no list of its files and no uninstaller; it was left there. Delete that folder''s program files by hand.');
-    exit;
+  Result := True;
+  if not FindFirst(RemoveBackslash(Dir), F) then exit;
+  try
+    Result := (F.Attributes and $400) <> 0;  { FILE_ATTRIBUTE_REPARSE_POINT }
+  finally
+    FindClose(F);
   end;
+end;
+
+function IsRegisteredAt(const Dir, KeyName: String): Boolean;
+var
+  Key, Loc: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + KeyName;
+  Result := False;
+  if RegQueryStringValue(HKCU, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+  if RegQueryStringValue(HKLM32, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+  if IsWin64 and RegQueryStringValue(HKLM64, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+end;
+
+{ Proven: the folder this AppId's own registration named before this install (its Setup's, uninstaller or not). }
+function IsOldInstall(const Dir: String; Proven: Boolean): Boolean;
+begin
+  Result := DirExists(Dir) and (CompareText(Dir, RemoveBackslash(ExpandConstant('{app}'))) <> 0) and
+            not IsRegisteredAt(Dir, '{#PmKeyName}') and
+            not IsLinkOrJunction(Dir) and
+            (Proven or FileExists(AddBackslash(Dir) + 'unins000.dat') or FileExists(AddBackslash(Dir) + 'unins000.exe'));
+end;
+
+{ install\, music\, video\: never followed. }
+function PlayersPart(const Rel: String): Boolean;
+var
+  First: String;
+begin
+  First := Rel;
+  if Pos('\', First) > 0 then First := Copy(First, 1, Pos('\', First) - 1);
+  Result := (CompareText(First, 'install') = 0) or (CompareText(First, 'music') = 0) or (CompareText(First, 'video') = 0);
+end;
+
+function SumOf(const Path: String): String;
+begin
+  Result := '';
+  try
+    Result := Lowercase(GetSHA256OfFile(Path));
+  except
+    Result := '';
+  end;
+end;
+
+{ Removes Rel from Dir when its sum is Sum; then the folders it leaves empty. True when removed. }
+function RemoveIfOurs(const Dir, Rel, Sum: String): Boolean;
+var
+  Up: String;
+begin
+  Result := False;
+  if not FileExists(AddBackslash(Dir) + Rel) or (SumOf(AddBackslash(Dir) + Rel) <> Lowercase(Sum)) then exit;
+  Result := DeleteFile(AddBackslash(Dir) + Rel);
+  Up := ExtractFileDir(AddBackslash(Dir) + Rel);
+  while (Length(Up) > Length(Dir)) and RemoveDir(Up) do Up := ExtractFileDir(Up);
+end;
+
+procedure ClearOldInstall(const Dir: String; Proven: Boolean);
+var
+  Text, Rel, Sum, Kept: String;
+  Lines, Done: TStringList;
+  I, Gone, Stayed: Integer;
+  ByTable: Boolean;
+begin
+  if not IsOldInstall(Dir, Proven) then exit;
   Gone := 0;
+  Stayed := 0;
+  Kept := '';
+  ByTable := not ReadUtf8File(AddBackslash(Dir) + 'rebuild-files.sha256', Text);
+  if ByTable then begin
+    ExtractTemporaryFile('known-files.txt');
+    if not ReadUtf8File(ExpandConstant('{tmp}\known-files.txt'), Text) then begin
+      Say('the known-files table could not be read: ' + Dir + ' left there');
+      exit;
+    end;
+  end;
   Lines := TStringList.Create;
+  Done := TStringList.Create;
   try
     Lines.Text := Text;
     for I := 0 to Lines.Count - 1 do begin
+      if (Length(Lines[I]) < 67) or (Lines[I][1] = '#') then continue;
+      Sum := Copy(Lines[I], 1, 64);
       Rel := TrimText(Copy(Lines[I], 66, MaxInt));  { "<64 hex>  <path>" }
-      if Rel = '' then continue;
-      if not SafeRel(Rel) then continue;
-      if DeleteFile(AddBackslash(Dir) + Rel) then Gone := Gone + 1;
-      Up := ExtractFileDir(AddBackslash(Dir) + Rel);
-      while (Length(Up) > Length(Dir)) and RemoveDir(Up) do Up := ExtractFileDir(Up);
+      if (Rel <> '') and (Rel[1] = '*') then Rel := Copy(Rel, 2, MaxInt);
+      if (Rel = '') or not SafeRel(Rel) then continue;
+      if PlayersPart(Rel) then begin
+        Say(Rel + ': in the player''s folders, never removed');
+        continue;
+      end;
+      if Done.IndexOf(Lowercase(Rel)) >= 0 then continue;
+      if RemoveIfOurs(Dir, Rel, Sum) then begin
+        Gone := Gone + 1;
+        Done.Add(Lowercase(Rel));
+      end;
+    end;
+    { What we shipped that is still there (changed since): said. The table lists a name once per sum, so a file is
+      kept only when none of its sums matched. }
+    for I := 0 to Lines.Count - 1 do begin
+      if (Length(Lines[I]) < 67) or (Lines[I][1] = '#') then continue;
+      Rel := TrimText(Copy(Lines[I], 66, MaxInt));
+      if (Rel <> '') and (Rel[1] = '*') then Rel := Copy(Rel, 2, MaxInt);
+      if (Rel = '') or not SafeRel(Rel) or PlayersPart(Rel) or (Done.IndexOf(Lowercase(Rel)) >= 0) then continue;
+      if FileExists(AddBackslash(Dir) + Rel) then begin
+        Done.Add(Lowercase(Rel));
+        Stayed := Stayed + 1;
+        if Stayed <= 5 then begin
+          if Kept <> '' then Kept := Kept + ', ';
+          Kept := Kept + Rel;
+        end;
+      end;
     end;
   finally
     Lines.Free;
+    Done.Free;
   end;
-  DeleteFile(AddBackslash(Dir) + 'rebuild-files.sha256');
+  if not ByTable then DeleteFile(AddBackslash(Dir) + 'rebuild-files.sha256');
+  DeleteFile(AddBackslash(Dir) + 'unins000.exe');
+  DeleteFile(AddBackslash(Dir) + 'unins000.dat');
+  DeleteFile(AddBackslash(Dir) + 'unins000.msg');
   { The mark goes only with the folder: one still holding anything keeps it (the game's start and TidyOldDefault find
     the folder by it; bt dev 2, cases 6 and 9). }
   if not HoldsAnything(Dir) or (OnlyMarkLeft(Dir) and MarkedForUs(Dir) and DeleteFile(AddBackslash(Dir) + Mark)) then RemoveDir(Dir);
-  if DirExists(Dir) then Say(IntToStr(Gone) + ' files of the earlier copy removed from ' + Dir + '; it still holds files that were not the program''s: left there')
-  else Say(IntToStr(Gone) + ' files of the earlier copy removed; ' + Dir + ' is gone');
+  if ByTable then Say(Dir + ': by name and sum, no record');
+  if not DirExists(Dir) then Say('The earlier ' + GameName + ' folder ' + Dir + ' was removed (' + IntToStr(Gone) + ' files).')
+  else if Stayed > 0 then begin
+    if Stayed > 5 then Kept := Kept + ', and ' + IntToStr(Stayed - 5) + ' more';
+    Note('The earlier ' + GameName + ' folder ' + Dir + ' was cleared; these files in it were changed since and stayed: ' + Kept + '.');
+  end else
+    Note('The earlier ' + GameName + ' folder ' + Dir + ' was cleared; what is left in it is yours and stayed.');
+end;
+
+{ The folders an earlier Setup of ours used, both scopes: the old default and the family's. }
+procedure ClearOldInstalls();
+begin
+  ClearOldInstall(ExpandConstant('{commonpf64}\') + OldDefaultName, False);
+  ClearOldInstall(ExpandConstant('{commonpf32}\') + OldDefaultName, False);
+  ClearOldInstall(ExpandConstant('{userpf}\') + OldDefaultName, False);
+  ClearOldInstall(ExpandConstant('{commonpf64}\BattleTech\') + GameName, False);
+  ClearOldInstall(ExpandConstant('{userpf}\BattleTech\') + GameName, False);
 end;
 
 function MarkFolder(const Dir: String): Boolean;
@@ -601,10 +724,11 @@ begin
   if MarkFolder(App) then Say('the game folder marked: ' + App) else Say('the game folder could not be marked: ' + App);
   WriteRoot();
   if (OwnPrev <> '') and IsOldDefault(OwnPrev) and (CompareText(OwnPrev, App) <> 0) then begin
-    if not OldGone and DirExists(OwnPrev) then RemoveOwnOld(OwnPrev);
+    if not OldGone and DirExists(OwnPrev) then ClearOldInstall(OwnPrev, True);
     RepointPins(OwnPrev + '\' + Program_, AddBackslash(App) + Program_);
     Say('the earlier copy moved: ' + OwnPrev + ' -> ' + App);
   end;
+  ClearOldInstalls();
   TidyOldDefaults();
 end;
 
