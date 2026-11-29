@@ -419,7 +419,7 @@ TEST(pm_material_sweep_keeps_what_its_models_use) {
   pm::zcls::zbd_state() = pm::zcls::ZbdState{};
   EXPECT(zgame::game().zcls_read_zbd("zbd/c1/gamez.zbd") == 0);
   ::zmod::material_sweep_reset();
-  ::zmod::Material plain;
+  ::zmod::Material plain{};  // material_init keeps flag bits 3..7: a stray 0x08 (kept) and the sweep never frees it
   ::zmod::material_init(plain);
   plain.r = 12.0f, plain.g = 34.0f, plain.b = 56.0f;
   ::zmod::Material* unused = ::zmod::material_copy(plain);  // nobody's
