@@ -30,7 +30,8 @@ struct Hooks : FieldBaseHooks {
   const float* entity_position(Handle) override { return g_at; }
   const float* dock_point_position(Handle) override { return kPoint; }
   const char* dock_point_name(Handle) override { return "pointname"; }
-  bool mp_repairs() override { return g.mp != 0; }
+  // A network game (the exe's 0x0047b710(0): the game's type 3), as the refit test asks since 304faa621.
+  int32_t game_type() override { return g.mp ? 3 : 0; }
   Handle nearest_enemy(Handle) override { return g.enemy ? &g_ctc : nullptr; }
   Handle contact_vehicle(Handle) override { return &g_veh; }
   float contact_distance(Handle) override { return g.enemy_d2; }
