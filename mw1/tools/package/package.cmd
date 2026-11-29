@@ -37,7 +37,7 @@ if not exist build-mw1-win\build\mw1data\zbd\mw1image.zbd (echo mw1data was not 
 
 for /f "usebackq delims=" %%v in (`git describe --tags --match "mw1-v[0-9]*" --always --dirty 2^>nul`) do set VER=%%v
 if not defined VER set VER=dev
-rem The files carry the version without the tag's mw1- (Mech1-Remake-v1.2.2-win64), as the catalog and the Remake's
+rem The files carry the version without the tag's mw1- (Mech1-Remake-v1.2.1-win64), as the catalog and the Remake's
 rem update ask (mw1_release_files.h); tools/package/old_names.py adds the old names at release.
 set V=%VER:mw1-=%
 set NAME=Mech1-Remake-%V%-win64
