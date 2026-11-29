@@ -12,6 +12,9 @@
 #include "pm/pm_game.h"
 #include "rekit/family_folder.h"
 #include "rekit/family_root.h"
+#include "rekit/game_folder.h"
+#include "rekit/game_location.h"
+#include "mw1_game_files.h"
 
 namespace fs = std::filesystem;
 
@@ -313,11 +316,55 @@ std::vector<std::string> moved_install_places(const std::string& saved) {
   return out;
 }
 
+namespace {
+// The install= of `user`'s mw3.cfg (MechWarrior 3's or Pirate's Moon's user folder), or "".
+std::string cfg_install(const fs::path& user) {
+  std::ifstream f(user / "mw3.cfg");
+  for (std::string line; std::getline(f, line);) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    if (line.rfind("install=", 0) == 0 && line.size() > 8) return zutl::path_from_config(line.substr(8));
+  }
+  return {};
+}
+}  // namespace
+
 std::string follow_install(const std::string& dir, bool (*holds)(const std::string&)) {
   if (dir.empty() || holds(dir)) return dir;
-  for (const std::string& place : moved_install_places(dir))
-    if (holds(place)) return place;
+  std::vector<std::string> places = moved_install_places(dir);
+  places.insert(places.begin(), dir);
+  for (const std::string& place : places) {
+    if (place != dir && holds(place)) return place;
+    // The game's own install/ moved into its game folder by its own start: its mw3.cfg says where.
+    const fs::path p = fs::path(place).lexically_normal();
+    if (p.filename() == "install" || (p.filename().empty() && p.parent_path().filename() == "install"))
+      if (const std::string now = cfg_install((p.filename().empty() ? p.parent_path() : p).parent_path()); !now.empty() && holds(now))
+        return now;
+  }
   return dir;
+}
+
+GameFolderSettle settle_game_folder(const std::string& folder, const std::string& write_dir, const std::string& program) {
+  GameFolderSettle out;
+  if (folder.empty() || write_dir.empty()) return out;
+  std::error_code ec;
+  if (!fs::is_regular_file(fs::path(folder) / rekit::kGameFolderMark, ec)) {
+    std::string error;
+    if (rekit::mark_game_folder(folder, kGameKey, {"install", "music", "video", rekit::kGameFolderMark, "rebuild-games.txt"}, &error, program))
+      out.said.push_back("game folder marked: " + folder);
+    else
+      out.said.push_back("game folder not marked: " + error);
+  }
+  const fs::path from = (fs::path(write_dir) / files::kOldUnpacked).lexically_normal(), to = fs::path(folder) / "install";
+  // Nothing to move, unless a stopped move's mark in L/install is left to clear (the kit finishes it).
+  if (!fs::exists(from, ec) && !fs::exists(to / rekit::kMovePartMark, ec)) return out;
+  Installs saved = read_cfg(write_dir);
+  const rekit::InstallMove m = rekit::move_user_install(from.string(), to.string(), files::is_ours, saved.mw1);
+  out.said.push_back("MechWarrior (1989): " + m.why);
+  if (!m.moved) return out;
+  saved.mw1 = to.lexically_normal().make_preferred().string();
+  if (write_cfg(write_dir, saved)) out.install = saved.mw1, out.said.push_back("MechWarrior (1989) " + saved.mw1 + " saved to " + kCfg);
+  fs::remove(from.parent_path(), ec);  // the write dir's mw1/, only when nothing else is in it
+  return out;
 }
 
 bool is_pm_install(const std::string& dir) { return !dir.empty() && pm::install_kind(dir) == pm::Install::kPm; }

@@ -15,6 +15,18 @@ QUIT there) and goes on into the game in the same window once one is
 found or installed. The launcher below is its own program, `mw3launcher`
 (the launcher split, 2026-11-01; The two programs, below):
 
+- **The game's folder L** (2026-11-28; the kit's DESIGN.md, Where a game
+  lives): `mw3_game_location` asks `rekit::game_location` (a Setup's folder,
+  a tarball's or zip's own folder holding only its files, an AppImage's
+  `<family root>/MechWarrior 3`; a development build, a folder holding other
+  files or a Mac app not yet moved has none). With one, a disc, image or
+  download goes into `L/install` (the setup verbs' `default_out`,
+  `--install-from`, the find screen), and each start (`settle_game_folder`)
+  marks L and moves `<write dir>/install` into `L/install` once when it is
+  MechWarrior 3's own copy (`mw3-install.txt` or the kit's manifest;
+  `rekit::move_user_install`), mw3.cfg's `install=` following. Only while mw3.cfg names it or nothing
+  (the kit's `remembered`): a copy the player chose since stays as it is. The finder looks in `L/install` first (`own_game_files`).
+
 1. SDL, the write dir, mw3.log (as now).
 2. The window, made once and kept for the game: fullscreen at the desktop
    size, its 854x480 frame (16:9 since 2026-11-08: it opened 4:3)
@@ -1275,6 +1287,16 @@ program files are replaced.
    never opening anything by itself, pressed: the UPDATE screen and its notes,
    nothing downloaded; the same version and a failed check: the footer kept,
    the verdict in the log; a hidden run: nothing asked).
+   `MW3_LAUNCHER_FRAMES_HOLD=checks` (checks, 2026-11-28; the hub's launcher
+   reads the same name): once `MW3_LAUNCHER_FRAMES` is reached, the run does
+   not end while the launcher's own update check, the games check or the work
+   they started (a download, its question) still runs; unset, the frames end
+   it as before. A loaded machine answered after the frames ran out (the
+   "newer" sitting of `sdl_program_launcher_checks_for_updates` failed under
+   120 busy loops), so the tests that read a check's answer set it
+   (`..._checks_for_updates`, `..._offers_its_own_update_at_start`,
+   `..._rechecks_while_open`); `..._quits_without_waiting_on_the_network`
+   relies on the plain quit and does not.
    **CHECK FOR UPDATES (2026-11-24: for a launcher left open for days; was UPDATES):** asks again for the launcher
    and for every game, in place (`recheck`, collected by `recheck_done`; the main screen stays). Games with a newer
    release get their UPDATE beside PLAY and are named on the status line ("Ready to update: Pirate's Moon 1.2.5.");
@@ -1579,12 +1601,23 @@ the movies again, once, there.
   INSTALL FROM A DOWNLOADED FILE still installs into the games folder and forgets a picked
   one (its unpacking is staged inside the games folder, and a rename does not
   cross drives).
-- **"Use these game files?"** has CHANGE FOLDER beside INSTALL, in the
-  launcher and in each game's own setup (`mw3 --setup`, `mw3pm`). The game
-  files go into `<folder>/install` (mw3.cfg `install=`, `pm_install=` as
-  before), the default being the folder its card's DOWNLOAD picked, else the
-  user folder's `install`. The line under the find says where, fitted to one
-  line.
+- **"Use these game files?"** (a disc, an image, a download, or an older
+  rebuild's copy) puts the game files into `<folder>/install` (mw3.cfg
+  `install=`, `pm_install=` as before), the folder its card's DOWNLOAD picked,
+  else the user folder's `install`; the line under the find says where. Its
+  CHANGE FOLDER went on 2026-11-28 (one place per game, picked at the card's
+  DOWNLOAD). `MW3_LAUNCHER_FILES_TO` stays for checks, standing in for that
+  folder.
+- **A player's installed copy is read where it is** (MW3, 2026-11-28; the
+  kit's DESIGN.md, A player's own copy is read where it is). The find screen,
+  GAME FILES' pick, a plain start's search and `--setup --look` (answering
+  `in_place: true`) all take an installed copy as it is: mw3.cfg `install=`
+  names it, nothing is copied or written into it, its converted movies go to
+  the user folder (`media_dir`) and the 1.2 patch is built in. One rule,
+  `sdlfe::read_in_place`: any installed folder except one a rebuild's copying
+  made (its `mw3-install.txt`), which is copied into the game's folder as
+  before (issue #10). Pirate's Moon keeps its own rule until its branch
+  takes this.
 - **The game folder's own files first** (issue #10, 2026-11-23). A player put 1.3 on E: while an older
   rebuild's copy of the game files stayed on C:, named by mw3.cfg's `install=`; the launcher used C:. The
   lookup now tries `<the card's folder>/install` (`games_mw3=`) before `install=`; when the files are only

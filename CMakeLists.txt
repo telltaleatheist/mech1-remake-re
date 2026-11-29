@@ -1206,7 +1206,12 @@ if(SDL3_FOUND)
     add_custom_command(OUTPUT ${MW3_KIT_SETTINGS_OUT}
                        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/setup-kit-settings.json ${MW3_KIT_SETTINGS_OUT}
                        DEPENDS ${CMAKE_SOURCE_DIR}/assets/setup-kit-settings.json)
-    add_custom_target(mw3_kit_settings DEPENDS ${MW3_KIT_SETTINGS_OUT})
+    # The game's badge for the menu's header (menu_theme), beside mw3 as in every package.
+    set(MW3_BADGE_OUT ${CMAKE_BINARY_DIR}/badge_mw3.png)
+    add_custom_command(OUTPUT ${MW3_BADGE_OUT}
+                       COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/launcher/badge_mw3.png ${MW3_BADGE_OUT}
+                       DEPENDS ${CMAKE_SOURCE_DIR}/assets/launcher/badge_mw3.png)
+    add_custom_target(mw3_kit_settings DEPENDS ${MW3_KIT_SETTINGS_OUT} ${MW3_BADGE_OUT})
     add_dependencies(mw3 mw3_kit_settings)
     # The launcher (docs/launcher.md, The two programs; games-layout.md): the
     # main icon, its own program; MECHWARRIOR 3 starts mw3 beside it.
@@ -1321,7 +1326,12 @@ if(SDL3_FOUND)
       add_custom_command(OUTPUT ${MW3PM_KIT_SETTINGS_OUT}
                          COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/setup-kit-settings.json ${MW3PM_KIT_SETTINGS_OUT}
                          DEPENDS ${CMAKE_SOURCE_DIR}/assets/setup-kit-settings.json)
-      add_custom_target(mw3pm_kit_settings DEPENDS ${MW3PM_KIT_SETTINGS_OUT})
+      # Pirate's Moon's badge for the menu's header (menu_theme), beside mw3pm as in every package.
+      set(MW3PM_BADGE_OUT ${CMAKE_BINARY_DIR}/badge_pm.png)
+      add_custom_command(OUTPUT ${MW3PM_BADGE_OUT}
+                         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/launcher/badge_pm.png ${MW3PM_BADGE_OUT}
+                         DEPENDS ${CMAKE_SOURCE_DIR}/assets/launcher/badge_pm.png)
+      add_custom_target(mw3pm_kit_settings DEPENDS ${MW3PM_KIT_SETTINGS_OUT} ${MW3PM_BADGE_OUT})
       add_dependencies(mw3pm mw3pm_kit_settings)
     endif()
     # The Indeo helper's stand-in for the tests (tools/indeo; the real
@@ -1370,6 +1380,7 @@ if(SDL3_FOUND)
       target_include_directories(mw3pmsdltests PRIVATE extern/re-setup-kit/tests extern/re-setup-kit/third_party)  # the kit's test keys
       target_compile_definitions(mw3pmsdltests PRIVATE MW3_PM_SUITE=1 MW3_GAME_DIR="${MW3PM_GAME_DIR}"
                                                        MW3_TEST_TMP_ROOT="${PROJECT_BINARY_DIR}"
+                                                       MW3_SOURCE_DIR="${PROJECT_SOURCE_DIR}"  # the packaging check
                                                        MW3_BIN="$<TARGET_FILE:mw3pm>"
                                                        MW3PM_BIN="$<TARGET_FILE:mw3pm>"  # b6: mw3pm's own find screen's tests
                                                        MW3_LAUNCHER_BIN=""

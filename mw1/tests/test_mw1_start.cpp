@@ -1,6 +1,8 @@
 // mw1's start (src/mw1_start.h): its own flags apart from the game's,
 // mw1.cfg, which installs win, and the argv handed to PM's game main.
 #include "check.h"
+#include "mw1_game_files.h"
+#include "mw1_release_files.h"
 #include "mw1_start.h"
 #include "upgrades/update/games.h"
 
@@ -433,5 +435,119 @@ TEST(mw1_status_ready_and_missing) {
     EXPECT(s.state == rekit::Status::kReady && s.missing.empty() && s.where == dos.string());
   } else {
     std::printf("status: no game/pm or game/mw3: ready not tested\n");
+  }
+}
+
+// The family folder (docs/upgrade-audit.md, 1 and 6): a 1.2.1 user folder, its copy of MechWarrior (1989) in mw1/game
+// (ours: the marker) and named by mw1.cfg, a save planted; the Remake's L a package's folder. The copy moves into
+// L/install, mw1.cfg follows, the save and the other settings stay where they were, and L carries the Remake's mark.
+TEST(mw1_game_folder_takes_the_user_folders_copy) {
+  const fs::path d = fresh("mw1_game_folder_settle"), l = d / "MechWarrior 1 Remake", wd = d / "user";
+  auto put = [](const fs::path& p, const std::string& t) { fs::create_directories(p.parent_path()), std::ofstream(p, std::ios::binary) << t; };
+  auto text = [](const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  };
+  const fs::path old = wd / "mw1" / "game";
+  put(old / "BTECH.EXE", "btech"), put(old / "mw3-launcher-unpacked.txt", "ours\n");
+  put(wd / "mw1save1.txt", "the company"), put(wd / "mw3.cfg", "widemenus=1\n");
+  mw1::Installs saved;
+  saved.mw1 = old.string(), saved.pm = (d / "pm").string(), saved.save_slot = 2;
+  EXPECT(mw1::write_cfg(wd.string(), saved));
+  put(l / "mw1", "program");
+  const mw1::GameFolderSettle g = mw1::settle_game_folder(l.string(), wd.string(), "");
+  for (const std::string& line : g.said) std::printf("  %s\n", line.c_str());
+  EXPECT(text(l / "rebuild-game-folder.txt").find("game=mw1\n") != std::string::npos);
+  EXPECT(text(l / "install" / "BTECH.EXE") == "btech" && !fs::exists(old) && !fs::exists(wd / "mw1"));
+  const mw1::Installs now = mw1::read_cfg(wd.string());
+  EXPECT(fs::equivalent(now.mw1, l / "install") && g.install == now.mw1 && now.pm == saved.pm && now.save_slot == 2);
+  EXPECT(text(wd / "mw1save1.txt") == "the company" && text(wd / "mw3.cfg") == "widemenus=1\n");
+  // From now the Remake's own copy is L/install (files::unpacked_dir), and back with no game folder.
+  mw1::files::set_game_folder(l.string());
+  EXPECT(fs::path(mw1::files::unpacked_dir(wd.string())) == l / "install");
+  mw1::files::set_game_folder("");
+  EXPECT(fs::path(mw1::files::unpacked_dir(wd.string())) == old);
+  // A second start: nothing left to move, nothing changed.
+  EXPECT(mw1::settle_game_folder(l.string(), wd.string(), "").install.empty() && text(l / "install" / "BTECH.EXE") == "btech");
+}
+
+// What is not ours to move stays and is read where it is: a copy without our marker (the player's own), a copy
+// mw1.cfg does not name (the player chose another since), and any copy when L/install already holds files.
+TEST(mw1_game_folder_leaves_what_is_not_ours) {
+  const fs::path d = fresh("mw1_game_folder_leaves");
+  auto put = [](const fs::path& p, const std::string& t) { fs::create_directories(p.parent_path()), std::ofstream(p, std::ios::binary) << t; };
+  struct Case { const char* name; bool marker, named, l_full; } cases[] = {
+      {"unmarked", false, true, false}, {"not named", true, false, false}, {"L full", true, true, true}};
+  for (const Case& c : cases) {
+    const fs::path base = d / c.name, l = base / "L", wd = base / "user", old = wd / "mw1" / "game";
+    put(l / "mw1", "program"), put(old / "BTECH.EXE", "btech");
+    if (c.marker) put(old / "mw3-launcher-unpacked.txt", "ours\n");
+    if (c.l_full) put(l / "install" / "BTECH.EXE", "another");
+    mw1::Installs saved;
+    saved.mw1 = c.named ? old.string() : (base / "elsewhere").string();
+    EXPECT(mw1::write_cfg(wd.string(), saved));
+    const mw1::GameFolderSettle g = mw1::settle_game_folder(l.string(), wd.string(), "");
+    std::printf("  %s: %s\n", c.name, g.said.empty() ? "" : g.said.back().c_str());
+    EXPECT(g.install.empty() && fs::is_regular_file(old / "BTECH.EXE") && mw1::read_cfg(wd.string()).mw1 == saved.mw1);
+    if (c.l_full) {
+      std::ifstream f(l / "install" / "BTECH.EXE");
+      std::string s;
+      std::getline(f, s);
+      EXPECT(s == "another");
+    }
+  }
+}
+
+// A need's files moved by that game's own start (Pirate's Moon from pm-v1.4.3: its user folder's install/ into its game
+// folder, install= repointed): mw1.cfg's old path is followed to where that game's mw3.cfg says it is now, never got
+// again (docs/upgrade-audit.md, 1).
+TEST(mw1_follow_install_reads_a_games_own_cfg) {
+  const fs::path d = fresh("mw1_follow_own_cfg"), user = d / "Pirate's Moon", l = d / "PM folder";
+  fs::create_directories(user);
+  fs::create_directories(l / "install");
+  std::ofstream(l / "install" / "pm-here") << "x";
+  std::ofstream(user / "mw3.cfg") << "widemenus=1\r\ninstall=" << (l / "install").string() << "\r\n";
+  bool (*holds)(const std::string&) = [](const std::string& dir) { return fs::exists(fs::path(dir) / "pm-here"); };
+  EXPECT(fs::path(mw1::follow_install((user / "install").string(), holds)) == l / "install");
+  EXPECT(fs::path(mw1::follow_install((user / "install").string() + "/", holds)) == l / "install");
+  // Its mw3.cfg naming a folder without the game, or no mw3.cfg: the path as it was.
+  std::ofstream(user / "mw3.cfg", std::ios::trunc) << "install=" << (d / "gone").string() << "\n";
+  EXPECT(mw1::follow_install((user / "install").string(), holds) == (user / "install").string());
+  fs::remove(user / "mw3.cfg");
+  EXPECT(mw1::follow_install((user / "install").string(), holds) == (user / "install").string());
+}
+
+// The names the update asks for are the names packaging makes (mw1_release_files.h; the catalog's rev 13).
+TEST(mw1_update_files_are_what_packaging_makes) {
+  const auto read = [](const char* rel) {
+    std::ifstream f(fs::path(MW3_SOURCE_DIR) / rel, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  };
+  const auto with = [](std::string s, const std::string& v) {
+    const std::string k = "v{version}";
+    const size_t at = s.find(k);
+    return at == std::string::npos ? std::string() : s.replace(at, k.size(), v);
+  };
+  const mw1::ReleaseFiles& f = mw1::kReleaseFiles;
+  EXPECT(std::string(f.setup) == "Mech1-Remake-Setup-v{version}.exe" && std::string(f.zip) == "Mech1-Remake-v{version}-win64.zip" &&
+         std::string(f.mac) == "Mech1-Remake-v{version}-mac.dmg" && std::string(f.linux_appimage) == "Mech1-Remake-v{version}-x86_64.AppImage");
+  const std::string mac = read("mw1/tools/package/make_app.sh"), linux_sh = read("mw1/tools/package/make_appimage.sh"),
+                    cmd = read("mw1/tools/package/package.cmd"), iss = read("mw1/tools/package/installer.iss");
+  EXPECT(mac.find("V=\"${VER#mw1-}\"") != std::string::npos && cmd.find("set V=%VER:mw1-=%") != std::string::npos);
+  EXPECT(cmd.find("\"/DFileVersion=%V%\"") != std::string::npos);
+  std::string zip = with(f.zip, "%V%");
+  zip = zip.substr(0, zip.size() - 4);  // the folder's name; the zip adds .zip
+  const std::string setup = with(f.setup, "{#FileVersion}");
+  const struct { const char* what; const std::string& text; std::string made; } k[] = {
+      {"make_app.sh", mac, "\"$OUT/" + with(f.mac, "$V") + "\" folder"},
+      {"make_app.sh (old)", mac, "\"$OUT/MW1-Remake-$VER-mac.dmg\" flat"},
+      {"make_appimage.sh", linux_sh, "build-mw1-linux/dist/" + with(f.linux_appimage, "${VER#mw1-}")},
+      {"package.cmd", cmd, "set NAME=" + zip},
+      {"installer.iss", iss, "OutputBaseFilename=" + setup.substr(0, setup.size() - 4)},
+  };
+  for (const auto& c : k) {
+    const bool found = !c.made.empty() && c.text.find(c.made) != std::string::npos;
+    std::printf("  %s: %s %s\n", c.what, c.made.c_str(), found ? "found" : "MISSING");
+    EXPECT(found);
   }
 }

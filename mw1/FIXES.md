@@ -5,6 +5,26 @@ Tick an item when it is merged into `main`.
 
 **How this file works (the owner, 2026-11-17):** every bug and feature the owner raises goes here, numbered, the moment he raises it. mw1 dev 1 works through the open items until all are done. The order is set by the lead at the bottom ("Order"). Each item is ticked `[x]`, with its branch, when it's merged into `mw1`. `[-]` means superseded.
 
+## 153. [ ] The Remake's game folder, its release names and the upgrade audit *(branch mac5/remake-family)*
+- **What (the battletech lead, 2026-11-28):** the family folder as MechWarrior 3 and Pirate's Moon have it, the catalog's
+  rev 13 names, and the upgrade audit's six points (`docs/upgrade-audit.md`).
+- **Done:**
+  - The game folder L (the kit's `game_location`, key `mw1`): MechWarrior (1989)'s files go into `L/install`
+    (`files::unpacked_dir`). The first start moves the user folder's `mw1/game` there: only our marked copy, only the
+    one `mw1.cfg` names, only into a missing or empty folder. `mw1.cfg` follows (`settle_game_folder`).
+  - A Mac app in Applications is moved into `BattleTech/MechWarrior 1 Remake`.
+  - Pirate's Moon's main gets the Remake's folder name (`sdlfe::game_folder_name`).
+  - A saved MechWarrior 3 or Pirate's Moon path that its game has since moved is followed through that game's own
+    `mw3.cfg`, and the family is searched after a saved path that no longer holds its game. Before, the game was set
+    up again.
+  - The all-users Setup gives `{app}\install` to every user. A Setup run the other way while installed one way is
+    refused.
+  - The pre-1.0.2 save is backed up before an update.
+  - The files are `Mech1-Remake-v<v>-*` (`mw1_release_files.h`), the Mac image the app in its folder. The old names
+    are copies at release (mech3-re's `old_names.txt`), the Mac one its own flat image.
+- **Test:** `mw1tests` (`mw1_game_folder_takes_the_user_folders_copy`, `mw1_game_folder_leaves_what_is_not_ours`,
+  `mw1_follow_install_reads_a_games_own_cfg`, `mw1_update_files_are_what_packaging_makes`); the Setup on the PC.
+
 ## 151. [ ] The download's NEV_UNIV.EXE came in with the game *(branch dev2/remake-original)*
 - **What (the mw3 lead, 2026-11-27):** the download of MechWarrior (1989) carries `NEV_UNIV.EXE` beside `BTECH.EXE`, a
   tool that is not the game's (nothing in the game names it; `research/original-rebuild-scoping.md`, the exes). Unpacking

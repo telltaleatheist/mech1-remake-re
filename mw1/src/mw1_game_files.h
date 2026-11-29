@@ -20,8 +20,15 @@ bool has_main(const std::string& dir);
 // down at most, that is (shallowest first, names sorted); "" when none.
 std::string game_in(const std::string& dir, int depth = 2);
 
-// The folder our unpacking makes: <write dir>/mw1/game.
+// The folder our unpacking makes: <game folder>/install once set_game_folder named one (the Remake's folder L, kit
+// DESIGN.md, Where a game lives: from 1.2.2), else <write dir>/mw1/game (every release before; kOldUnpacked).
 std::string unpacked_dir(const std::string& write_dir);
+inline constexpr const char* kOldUnpacked = "mw1/game";  // under the write dir
+// The Remake's folder L for this run, set once at the start (mw1_main.cpp); "" (the default) the write dir's.
+void set_game_folder(const std::string& folder);
+const std::string& game_folder();
+// Whether `dir` carries our marker: unpacked or copied by us, or a copy the kit made there (own_unpacked).
+bool is_ours(const std::string& dir);
 // A download of the game unpacked into unpacked_dir: the archive's folder
 // that holds BTECH.EXE, with everything under it. A folder there that we did
 // not make (no marker) is never replaced. "" and `error` (plain words) on failure.

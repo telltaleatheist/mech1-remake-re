@@ -217,6 +217,7 @@ struct Args {
   std::string cfg_joystick, cfg_joystick_axes;  // mw3.cfg's joystick=, joystick_axes= (ours, W54: sdl_input.h)
   int raw_mouse = -1, cfg_raw_mouse = -1;   // --raw-mouse / --no-raw-mouse, mw3.cfg's rawmouse= (rawmouse_mac= on the Mac; ours, issue #15)
   int wide_menus = -1, cfg_wide_menus = -1;  // --wide-menus / --no-wide-menus, mw3.cfg's widemenus= (ours)
+  int precise_mouse = -1, cfg_precise_mouse = -1;  // --precise-mouse / --no-precise-mouse, mw3.cfg's precisemouse= (ours)
   int cfg_rumble = -1;  // mw3.cfg's rumble= (ours, issue #22: upgrades/settings/rumble.h)
   bool debug_camera = false;  // --debug-camera (ours, docs/editor.md S4): the game editor anywhere; developers only
   std::vector<std::string> assets;
@@ -523,11 +524,16 @@ bool parse(int argc, char** argv, Args& a) {
         i += with;
         if (next(2) && std::strcmp(argv[i + 1], "--folder") == 0) a.setup_ask.push_back(argv[i + 1]), a.setup_ask.push_back(argv[i + 2]), i += 2;
       }
+      // Any other first word the kit takes for a verb (a newer launcher's, e.g. --shared) is the kit's to refuse
+      // ("not a setup this game answers"), never this game's find screen opening (2026-11-28).
+      else if (!with && rekit::sdl::serves_setup({verb})) a.setup_ask.push_back(verb), ++i;
     }
     else if (s == "--ready-file" && next(1)) a.ready_file = argv[++i];
     else if (s == "--other-write-dir" && next(1)) a.other_write_dir = argv[++i];
     else if (s == "--other-install" && next(1)) a.other_install = argv[++i];
     else if (s == "--wide-menus") a.wide_menus = 1;
+    else if (s == "--precise-mouse") a.precise_mouse = 1;
+    else if (s == "--no-precise-mouse") a.precise_mouse = 0;
     else if (s == "--debug-camera") a.debug_camera = true;
     else if (s == "--no-wide-menus") a.wide_menus = 0;
     else if (s == "--raw-mouse") a.raw_mouse = 1;
@@ -591,6 +597,8 @@ void read_config(const std::string& dir, Args& a) {
     }
     else if (line == "widemenus=0") a.cfg_wide_menus = 0;
     else if (line == "widemenus=1") a.cfg_wide_menus = 1;
+    else if (line == "precisemouse=0") a.cfg_precise_mouse = 0;
+    else if (line == "precisemouse=1") a.cfg_precise_mouse = 1;
     else if (zfix::raw_mouse_of_line(line) >= 0) a.cfg_raw_mouse = zfix::raw_mouse_of_line(line);  // the Mac's own key
     else if (upgrades::rumble::of_line(line) >= 0) a.cfg_rumble = upgrades::rumble::of_line(line);
     else if (line == "throttle_reverse=0") a.cfg_throttle_reverse = 0;
@@ -645,11 +653,20 @@ void net_say(const std::string& text) {
   znet::send(m.data(), size, false, 0);
 }
 
+// The game's folder L marked and the user folder's install/ moved into it once (ours, 2026-11-28: mw3_recipe.h), on a
+// start that names no --install; mw3.cfg's install= follows the move.
+void settle_game_folder(Args& a) {
+  if (a.write_dir.empty() || !a.install.empty()) return;
+  const sdlfe::GameFolderSettle g = sdlfe::mw3_settle_game_folder(a.write_dir, a.cfg_install);
+  for (const std::string& line : g.log) std::printf("mw3: %s\n", line.c_str());
+  if (!g.install.empty()) a.cfg_install = g.install;
+}
+
 // --install-from (ours, disc_install.h): the disc's files into a folder of
 // our own, no Windows installer run, the patch with it when given (then not
 // the overlay), the folder saved as mw3.cfg's install=. False: reported.
 bool install_from_disc(Args& a) {
-  const std::string out = !a.install_to.empty() ? a.install_to : a.write_dir.empty() ? std::string() : a.write_dir + "/install";
+  const std::string out = !a.install_to.empty() ? a.install_to : sdlfe::mw3_default_out(a.write_dir);  // L/install
   mech3::setup::Result r;
   if (out.empty()) {
     r.summary = "There is no settings folder: give --install-to DIR.";
@@ -794,17 +811,6 @@ std::string flat(const std::string& s) {
   return out;
 }
 
-// The install's Indeo 5 codec, any case.
-std::string codec_path(const std::string& install) {
-  std::error_code ec;
-  for (const auto& e : std::filesystem::directory_iterator(install, ec)) {
-    std::string n = e.path().filename().string();
-    for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (n == "ir50_32.dll") return e.path().string();
-  }
-  return {};
-}
-
 }  // namespace
 
 namespace {
@@ -873,6 +879,9 @@ int print_status(Args& a) {
         break;
       }
   }
+  // mw3.cfg's copy uninstalled or moved since (2026-11-28): said, for the launcher's panel.
+  if (a.install.empty() && st.state != rekit::Status::kReady)
+    if (const std::string g = sdlfe::mw3_install_gone(a.cfg_install, a.write_dir); !g.empty()) st.note = g;
   st.user = a.write_dir;
   st.play = rekit::kPlayOptions;  // --windowed, --window, --nosound, --hidden, --write-dir, --ready-file: mw3's own
   std::fflush(stdout);
@@ -899,8 +908,9 @@ int serve_setup_ask(Args& a) {
   }
   while (a.write_dir.size() > 1 && a.write_dir.back() == '/') a.write_dir.pop_back();
   read_config(a.write_dir, a);
+  settle_game_folder(a);
   rekit::sdl::SetupOptions o;
-  o.user_folder = a.write_dir, o.default_out = (std::filesystem::path(a.write_dir) / "install").make_preferred().string();
+  o.user_folder = a.write_dir, o.default_out = sdlfe::mw3_default_out(a.write_dir);  // L/install (DESIGN.md, Where a game lives)
   o.in_use = a.cfg_install;
   o.program_dir = sdlfe::program_dir();  // as the in-game menu's: the AppImage's $APPDIR, where setup-kit-settings.json is
   o.log_prefix = "mw3: setup: ";
@@ -1017,6 +1027,15 @@ int program(int argc, char** argv) {
   // program on this main (sdlfe::program_name) records itself, as its own game (MW1: mw1_main.cpp).
   if (!a.hidden && named.id.empty()) sdlfe::games::record_self(a.write_dir, upgrades::update::Game::kPm, MW3_VERSION);
   if (!a.write_dir.empty()) read_config(a.write_dir, a);
+  // A Mac app dragged straight into Applications (every Mac install before 1.4.3): moved into BattleTech/Pirate's Moon
+  // and started again from there (the kit's move_loose_mac_app_at_start). Only a player's plain start: the restart
+  // through `open` takes no arguments, and a run no player is at never moves anything.
+  if (argc == 1 && !a.hidden && !platform::pointer_hands_off() &&
+      rekit::sdl::move_loose_mac_app_at_start(sdlfe::game_folder_name().key, sdlfe::game_folder_name().name, [](const std::string& line) { std::printf("mw3: %s\n", line.c_str()); })) {
+    SDL_Quit();
+    return 0;  // started again from its game folder
+  }
+  settle_game_folder(a);
   // Ours (docs/mods-campaigns-plan.md): a plain start mounts no mods, the main menu plays the original;
   // mw3.cfg's mod= lines are only moved to the campaign entries (entries_migrate), mods mount for --entry
   // (and --mod NAME, for checks and modders).
@@ -1116,6 +1135,8 @@ int program(int argc, char** argv) {
   // The menus' 16:9 (a display choice, kept by --original): the command
   // line's, else mw3.cfg's widemenus=, else on.
   zfix::options().wide_menus = a.wide_menus >= 0 ? a.wide_menus != 0 : a.cfg_wide_menus != 0;
+  // PRECISE MOUSE (issue #10, the Upgrades page): the command line's, else mw3.cfg's precisemouse=, else off.
+  zfix::options().precise_mouse = a.precise_mouse >= 0 ? a.precise_mouse != 0 : a.cfg_precise_mouse == 1;
   zfix::options().raw_mouse = a.raw_mouse >= 0 ? a.raw_mouse != 0
                              : a.cfg_raw_mouse >= 0 ? a.cfg_raw_mouse != 0
                                                     : zfix::kRawMouseDefault;  // the same (issue #15)
@@ -1142,6 +1163,7 @@ int program(int argc, char** argv) {
   bool setup_only = a.setup || !a.launcher_shot.empty();  // a shot of the find screen: drawn once, then quit
   std::string look_first;  // a find to copy in (below)
   bool offer_download = false;  // no install found at a player's start: the find screen may offer the download
+  std::string gone;             // with it: mw3.cfg's copy gone or no longer whole (mw3_install_gone)
   if (!a.ready_file.empty()) sdlfe::set_ready_file(a.ready_file);
   mech3::mods_other_game() = {a.other_write_dir, a.other_install};  // W15: a mod for the other game goes there
   // Shift held at the start (ours, 2026-11-21): the find screen, to choose other game files without a terminal.
@@ -1152,11 +1174,17 @@ int program(int argc, char** argv) {
                 a.choose_files ? "the setup menu's CHANGE (--choose-files)" : "Shift held at the start");
   }
   if (player_start && !a.no_launcher && !a.setup && !choose_again) {
-    // The copy the launcher's panel shows (mw3_status_find, as find_install). Offered by the status (a find of the
-    // installer's places, or any other while the game's own folder is set): the find screen offers to copy it in
-    // first (2026-11-21: once found, the original may be deleted). Others go straight in.
+    // The copy the launcher's panel shows (mw3_status_find, as find_install). Offered by the status (an older
+    // rebuild's copy found while the game's own folder is set, issue #10): the find screen offers to copy it in.
+    // Others, a player's installed copy among them, go straight in where they are (2026-11-28).
     const sdlfe::StatusFind f = sdlfe::mw3_status_find(recipe_places(a));
-    if (f.ok && f.offered) {
+    // mw3.cfg's copy, a player's read in place, uninstalled or moved since (2026-11-28): said in plain words on the
+    // find screen, never a missing file mid-load; another whole copy (the game's own folder's) is taken instead.
+    if (const std::string g = sdlfe::mw3_install_gone(a.cfg_install, a.write_dir);
+        !g.empty() && (!f.ok || same_folder(f.dir, a.cfg_install))) {
+      setup_only = offer_download = true, gone = g;
+      std::printf("mw3: %s The find screen.\n", g.c_str());
+    } else if (f.ok && f.offered) {
       setup_only = true, look_first = f.dir;
       std::printf("mw3: found %s: the find screen offers to copy it in\n", f.dir.c_str());
     } else if (!f.dir.empty()) {
@@ -1175,7 +1203,7 @@ int program(int argc, char** argv) {
     lo.setup_only = setup_only;
     lo.shot = a.launcher_shot, lo.screen = a.launcher_screen;
     lo.look_first = look_first;
-    lo.offer_download = offer_download;
+    lo.offer_download = offer_download, lo.gone = gone, lo.game_folder = sdlfe::mw3_game_location().folder;
     lo.choose_again = choose_again;
     lo.pm = true;  // this branch's program is mw3pm: the find screen is Pirate's Moon's (issue #13: never MW3's)
     lo.write_dir_fixed = write_dir_given;
@@ -1272,7 +1300,11 @@ int program(int argc, char** argv) {
   // 5 codec in the 32-bit helper (ours, FIX (A): sdl_vfw.h); the importer's
   // files only when it is missing or fails.
   std::unique_ptr<sdlfe::SdlVfwHelper> vfw;
-  const std::string helper = vfw_helper_path(a.vfw_helper), codec = codec_path(a.install);
+  // The codec through safe_codec (2026-11-28): a private copy, and an unknown build never from a folder every user writes.
+  const std::string helper = vfw_helper_path(a.vfw_helper);
+  std::string codec_why;
+  const std::string codec = helper.empty() ? std::string() : sdlfe::safe_codec(a.install, a.write_dir, sdlfe::shared_family_roots(), &codec_why);
+  if (!codec_why.empty()) std::printf("mw3: movies: %s\n", codec_why.c_str());
   if (!helper.empty() && !codec.empty()) {
     vfw = std::make_unique<sdlfe::SdlVfwHelper>(helper, codec);
     const bool up = vfw->ready();
@@ -1383,16 +1415,20 @@ struct MenuPause {
 rekit::sdl::Theme menu_theme() {
   rekit::sdl::Theme t;
   t.header = "PIRATE'S MOON";
-  // Another program on this main (sdlfe::program_name): its own title in capitals, and its medallion beside it.
+  // Another program on this main (sdlfe::program_name): its own title in capitals, and its medallion beside it; else
+  // Pirate's Moon's (2026-11-28: every game's menu its launcher medallion), shipped in program_dir as
+  // setup-kit-settings.json is; without it the kit draws the header alone.
   const sdlfe::ProgramName& named = sdlfe::program_name();
   if (!named.id.empty()) {
     t.header = named.title;
     for (char& c : t.header) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   }
+  const std::string badge_name = named.id.empty() ? std::string("badge_pm.png") : named.badge;
   std::error_code ec;
-  if (const std::filesystem::path b = std::filesystem::path(sdlfe::program_dir()) / named.badge;
-      !named.badge.empty() && std::filesystem::is_regular_file(b, ec))
+  if (const std::filesystem::path b = std::filesystem::path(sdlfe::program_dir()) / badge_name;
+      !badge_name.empty() && std::filesystem::is_regular_file(b, ec))
     t.badge = b.string();
+  std::printf("mw3: menu: badge %s\n", t.badge.empty() ? (badge_name + " missing (not beside the program)").c_str() : badge_name.c_str());
   return t;
 }
 
@@ -1527,20 +1563,27 @@ rekit::sdl::MenuHooks menu_hooks(const Args& a, mech3::Mech3App& app, mech3::Gam
                          setup && !named.update_file_setup.empty() ? named.update_file_setup : named.update_file, h.install};
     }
   }
+  // The family folder (kit DESIGN.md, Where a game lives): a Setup copy in the old default folder moves into
+  // <family root>\<game> at its update; any other folder is the player's pick and stays.
+  // No old_defaults yet (docs/upgrade-audit.md): this branch's Setup has no [Code] that removes the old-default copy,
+  // so a /DIR into the family folder would leave the old folder's files behind, unregistered.
+  h.update.game_name = sdlfe::game_folder_name().name;
   // The catalogs: a fallback too, for a copy without the settings file (it wins; never with MW3_UPDATE_WORLD's file://).
   h.update.catalogs = {"https://reverse-engineered.com/launcher/catalog.json",
                        "https://raw.githubusercontent.com/telltaleatheist/mw3-re/main/catalog/games.json",
                        "https://git.owenmorgan.com/telltaleatheist/mw3-re/raw/branch/main/catalog/games.json"};
   h.update.keys = {"4e2d26a76ab9f92876ca86aa915b9d61de1ed93b854610be07c70179136bfced"};
   if (!a.write_dir.empty()) {
-    for (const char* p : {"pilots", "settings.reg", "mw3.cfg", "keys"})
+    for (const char* p : {"pilots", "settings.reg", "mw3.cfg", "mw3pm.cfg", "keys", "configs"})  // configs: saved controls
       h.update.keep.push_back((std::filesystem::path(a.write_dir) / p).string());
     for (const std::string& p : named.keep) h.update.keep.push_back((std::filesystem::path(a.write_dir) / p).string());
   }
   h.update.restart_args = sdlfe::restart_args(g_start_args, sdlfe::RestartTo{});
   if (world && *world) {
     const std::filesystem::path w(world);
-    h.update.catalogs = {"file://" + (w / "catalog.json").generic_string()};
+    // file:/// with a drive path too (file:///E:/...): the kit's fetch takes only file:/// (2026-11-28).
+    const std::string cat = (w / "catalog.json").generic_string();
+    h.update.catalogs = {"file://" + std::string(cat.rfind('/', 0) == 0 ? "" : "/") + cat};
     const char* key = SDL_getenv("MW3_UPDATE_KEY");
     h.update.keys = {key ? key : ""};
     h.update.temp = (w / "temp").string();

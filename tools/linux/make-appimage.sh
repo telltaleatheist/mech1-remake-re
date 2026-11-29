@@ -77,6 +77,8 @@ grep -qx 'Exec=mw3pm' "$APPDIR"/*.desktop || { echo "the AppImage does not start
 # The setup kit's settings file (rekit/settings.h) in the game's program_dir, the AppDir's top ($APPDIR, where the
 # menu reads it and the record is), so the record lists it.
 cp assets/setup-kit-settings.json "$APPDIR/setup-kit-settings.json"
+# Pirate's Moon's badge for the menu's header (menu_theme in mw3_main.cpp), beside the settings file.
+cp assets/launcher/badge_pm.png "$APPDIR/badge_pm.png"
 # No local path or user name in anything shipped (release.md, Privacy).
 python3 -I tools/deps/check_paths.py "$APPDIR" || exit 1
 # The record of the AppDir's files for the in-game menu's CHECK MY FILES (the kit's tools/files_manifest.py; the
@@ -85,7 +87,12 @@ python3 -I extern/re-setup-kit/tools/files_manifest.py "$APPDIR" || exit 1
 if ! grep -q '  setup-kit-settings.json$' "$APPDIR/rebuild-files.sha256"; then
   echo "the record does not list setup-kit-settings.json" >&2; exit 1
 fi
+if ! grep -q '  badge_pm.png$' "$APPDIR/rebuild-files.sha256"; then
+  echo "the record does not list badge_pm.png" >&2; exit 1
+fi
 mkdir -p build-linux-pkg/dist
-OUT="build-linux-pkg/dist/PM-Rebuild-$VER-x86_64.AppImage"
+# Mech3-PM-<version> (the tag without its pm-, 2026-11-28); the old name, PM-Rebuild-<tag>, is the release's byte copy
+# (tools/package/old_names.txt on main; docs/release.md, Old names).
+OUT="build-linux-pkg/dist/Mech3-PM-${VER#pm-}-x86_64.AppImage"
 ARCH=x86_64 "$TOOLS/appimagetool-x86_64.AppImage" --runtime-file "$TOOLS/runtime-x86_64" "$APPDIR" "$OUT"
 echo "$OUT"

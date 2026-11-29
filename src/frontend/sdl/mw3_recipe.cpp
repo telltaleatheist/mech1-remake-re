@@ -1,5 +1,7 @@
 #include "frontend/sdl/mw3_recipe.h"
 
+#include <SDL3/SDL_filesystem.h>
+
 #include <atomic>
 #include <filesystem>
 #include <stdexcept>
@@ -8,6 +10,9 @@
 #include "frontend/sdl/launcher_notes.h"
 #include "frontend/sdl/movie_import.h"
 #include "frontend/sdl/sdl_install.h"
+#include "frontend/sdl/sdl_update.h"
+#include "rekit/game_folder.h"
+#include "rekit/manifest.h"
 #include "gamez/zutil/zutl_path.h"
 #include "mech3/game_setup.h"
 #include "mech3/source_map.h"
@@ -107,6 +112,17 @@ std::vector<std::string> mw3_lacks(const std::string& install, const std::string
   return lacks_words(install, mech3::setup::check_install(install, write_dir, true).warnings, lacks(install, write_dir), write_dir);
 }
 
+std::string mw3_install_gone(const std::string& cfg_install, const std::string& write_dir) {
+  if (cfg_install.empty()) return {};
+  std::error_code ec;
+  const std::string shown = fs::path(cfg_install).make_preferred().string();
+  if (!fs::is_directory(cfg_install, ec)) return "Pirate's Moon's game files are gone from " + shown + ".";
+  if (!read_in_place(cfg_install)) return {};
+  const mech3::setup::Result r = mech3::setup::check_install(cfg_install, write_dir);
+  if (r.ok) return {};
+  return "Pirate's Moon's game files in " + shown + " are no longer complete" + (r.summary.empty() ? "." : ": " + r.summary);
+}
+
 StatusFind mw3_status_find(const RecipePlaces& at) {
   StatusFind out;
   // pm: the launcher's order for Pirate's Moon (its find_pm before b2): the game's own copies (the card's folder, the
@@ -116,6 +132,7 @@ StatusFind mw3_status_find(const RecipePlaces& at) {
   if (!at.games_place.empty()) tries.push_back((fs::path(at.games_place) / "install").make_preferred().string());
   if (const std::string mine = own_game_files("pm"); !mine.empty()) tries.push_back(mine);
   const size_t own_count = tries.size();  // the game's own folders (the card's, this program's): never saved as mw3.cfg's
+  const bool has_own = own_count > 0;
   if (!at.write_dir.empty()) tries.push_back((fs::path(at.write_dir) / "install").string());
   if (!at.cfg_install.empty()) tries.push_back(at.cfg_install);
   const size_t searched_from = tries.size();
@@ -131,7 +148,10 @@ StatusFind mw3_status_find(const RecipePlaces& at) {
       continue;
     }
     out.ok = true, out.dir = r.install_dir.empty() ? d : r.install_dir, out.version = r.version, out.summary = r.summary;
-    out.offered = i >= searched_from && i < searched_to;
+    // Offered, not taken: a find of the search, or any other copy while the game's own folder is set; but a player's
+    // installed copy is read where it is (read_in_place, 2026-11-28), only a rebuild's own copy is copied in.
+    out.offered = ((i >= searched_from && i < searched_to) || (has_own && i >= own_count && i < searched_to)) &&
+                  !read_in_place(out.dir);
     out.own = i < own_count;
     return out;
   }
@@ -171,7 +191,14 @@ rekit::sdl::Game mw3_recipe(const RecipePlaces& at) {
                                     : std::string();
   };
   g.install = [write_dir](const rekit::Found& k, const std::string& out, const std::string& media, const rekit::sdl::ProgressFn& p) {
-    return from(mech3::setup::install_from_source(ours(k), out, "", (fs::path(media) / "music").string(), write_dir, to_ours(p)));
+    return from(mech3::setup::install_from_source(ours(k), out, "", disc_music_dir(media, write_dir), write_dir, to_ours(p)));
+  };
+  // A player's installed copy is read where it is (read_in_place): never written, its movies converted into the user
+  // folder (media_dir), ADD FROM MY DISC's music and full sounds there too. A disc, an image or an archive is copied.
+  g.in_place = [](const rekit::Found& k) {
+    const src::Found f = ours(k);
+    return f.kind == src::Found::kInstall && f.on_disk && f.game != src::Found::kMw3 && read_in_place(f.path) ? f.path
+                                                                                                         : std::string();
   };
   // GAME FILES' list (the launcher's find_copies for Pirate's Moon): every copy where the start and the launcher look,
   // each once, the one in use first, with what the game would lack with it: the music, the full sounds.
@@ -254,6 +281,78 @@ rekit::sdl::Game mw3_recipe(const RecipePlaces& at) {
     return r;
   };
   return g;
+}
+
+GameFolderName& game_folder_name() {
+  static GameFolderName n;
+  return n;
+}
+
+rekit::GameLocation mw3_game_location(const std::string& program) {
+  std::string self = program;
+  if (self.empty()) self = own_appimage();  // the AppImage file, never one inherited from the launcher's
+  if (self.empty())
+    if (const char* base = SDL_GetBasePath()) self = base;  // the program's folder; inside a Mac app, the app is found
+  rekit::GameLocation l = self.empty() ? rekit::GameLocation{} : rekit::game_location(self, game_folder_name().key, game_folder_name().name, install_kind(),
+                                                                                      install_kind() == rekit::InstallKind::kWindowsSetupMachine);
+  if (self.empty()) l.why = "the program's place is unknown: the user folder is used";
+  if (l.move_mac_app) l.folder.clear(), l.why += " (not moved yet: the user folder is used)";  // the Mac move is its own step
+  return l;
+}
+
+std::string mw3_default_out(const std::string& write_dir, const std::string& program) {
+  const std::string l = mw3_game_location(program).folder;
+  if (!l.empty()) return (fs::path(l) / "install").make_preferred().string();
+  return write_dir.empty() ? std::string() : (fs::path(write_dir) / "install").make_preferred().string();
+}
+
+GameFolderSettle mw3_settle_game_folder(const std::string& write_dir, const std::string& cfg_install, const std::string& program) {
+  GameFolderSettle out;
+  const rekit::GameLocation l = mw3_game_location(program);
+  out.log.push_back("game folder: " + (l.folder.empty() ? std::string("the user folder") : l.folder) + " (" + l.why + ")");
+  if (l.folder.empty() || write_dir.empty()) return out;
+  out.folder = l.folder;
+  std::error_code ec;
+  if (!fs::is_regular_file(fs::path(l.folder) / rekit::kGameFolderMark, ec)) {
+    std::string error;
+    if (rekit::mark_game_folder(l.folder, game_folder_name().key, {"install", "music", "video", "rebuild-game-folder.txt", "rebuild-games.txt"}, &error, program))
+      out.log.push_back("game folder marked: " + l.folder);
+    else
+      out.log.push_back("game folder not marked: " + error);
+  }
+  const fs::path from = fs::path(write_dir) / "install", to = fs::path(l.folder) / "install";
+  // Nothing to move, unless a stopped move's mark in L/install is left to clear (the kit finishes it).
+  bool in_l = !cfg_install.empty() && fs::equivalent(cfg_install, to, ec);
+  if (fs::exists(from, ec) || fs::exists(to / rekit::kMovePartMark, ec)) {
+    // Moved only while mw3.cfg names it (or nothing): a copy the player chose since stays theirs.
+    const rekit::InstallMove m = rekit::move_user_install(from.string(), to.string(), [](const std::string& d) {
+      std::error_code e;
+      return fs::is_regular_file(fs::path(d) / "mw3-install.txt", e) || fs::is_regular_file(fs::path(d) / rekit::kFilesManifest, e);
+    }, cfg_install);
+    out.log.push_back(m.why);
+    if (m.moved && save_install(write_dir, fs::path(to).make_preferred().string())) {
+      out.install = fs::path(to).make_preferred().string();
+      out.log.push_back("install " + out.install + " saved to mw3.cfg");
+    }
+    in_l = in_l || m.moved;
+  }
+  // The game's files in L: its converted movies are looked for there now (media_dir), so the user folder's follow
+  // them, by the same move (a rename, or copied, checked and then removed), only into a missing or empty folder; else
+  // both stay and are read where they are (docs/upgrade-audit.md, gap 1: every movie made again, the old ones left
+  // behind). The user folder's music/ never moves: it is where players put their own rips (read before L's).
+  if (in_l) {
+    const fs::path mf = fs::path(write_dir) / "video", mt = fs::path(l.folder) / "video";
+    if (fs::exists(mf, ec) || fs::exists(mt / rekit::kMovePartMark, ec)) {
+      const rekit::InstallMove mm = rekit::move_user_install(mf.string(), mt.string(), [](const std::string&) { return true; }, "");
+      out.log.push_back("video: " + mm.why);
+    }
+  }
+  return out;
+}
+
+std::string disc_music_dir(const std::string& media, const std::string& write_dir) {
+  if (!write_dir.empty() && have_music({(fs::path(write_dir) / "music").string()})) return {};
+  return (fs::path(media.empty() ? write_dir : media) / "music").string();
 }
 
 }  // namespace sdlfe

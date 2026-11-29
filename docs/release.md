@@ -200,11 +200,33 @@ branch) go beside `mw1.exe`, in the .app's Resources and in the AppImage's
 
 | Platform | Combined (the updater's) | MechWarrior 3 alone | Pirate's Moon alone |
 |---|---|---|---|
-| Windows | `MW3-Rebuild-Setup-<v>.exe`, `MW3-Rebuild-<v>-win64.zip` | `MW3-alone-Setup-<v>.exe`, `MW3-alone-<v>-win64.zip` | `PM-Rebuild-Setup-<pm v>.exe`, `mw3pm-<pm v>-win64.zip` |
-| Mac | `MW3-Rebuild-<v>-mac.dmg` | `MW3-alone-<v>-mac.dmg` | `PM-Rebuild-<pm v>-mac.dmg` |
-| Linux | `MW3-Rebuild-<v>-x86_64.AppImage` | `MW3-alone-<v>-x86_64.AppImage` | `PM-Rebuild-<pm v>-x86_64.AppImage` |
+| Windows | `MW3-Rebuild-Setup-<v>.exe`, `MW3-Rebuild-<v>-win64.zip` | `Mech3-Setup-<v>.exe`, `Mech3-<v>-win64.zip` | `Mech3-PM-Setup-<pm v>.exe`, `Mech3-PM-<pm v>-win64.zip` |
+| Mac | `MW3-Rebuild-<v>-mac.dmg` | `Mech3-<v>-mac.dmg` | `Mech3-PM-<pm v>-mac.dmg` |
+| Linux | `MW3-Rebuild-<v>-x86_64.AppImage` | `Mech3-<v>-x86_64.AppImage` | `Mech3-PM-<pm v>-x86_64.AppImage` |
 
-The combined and MW3-alone Windows installers share 1.0's AppId, so either
+**Old names (2026-11-28).** MechWarrior 3 alone was `MW3-alone-*` up to
+1.8.2, and every released copy asks its update for that exact name. So each
+release also carries byte copies of its files under the old names:
+`tools/package/old_names.txt` lists them (`Mech3- MW3-alone-`),
+`old_names.py` makes the copies before `sums.py`, and `old_names.py --check`
+after it fails the build unless every new name has its same-bytes old copy,
+both in SHA256SUMS. The Mac image is the exception: from 1.8.3 `Mech3-*-mac.dmg`
+holds the game's folder (`MechWarrior 3/MechWarrior 3.app`), which released
+kits' updates can't take (they want an app at the image's root), so
+`make_app.sh` builds `MW3-alone-*-mac.dmg` as its own flat image of the same
+signed app; `old_names.py` keeps it (no copy) and the check asks only that it
+is there and listed. The line goes when the download counts show the old names
+are no longer fetched. From 1.8.3 a copy reads its file name from the signed
+catalog's `files` first (the setup kit's DESIGN.md, Release file names), so a
+later rename needs no copies. Pirate's Moon alone did the same at pm-v1.4.3: `<pm v>` in its new names is the tag
+without its `pm-` (`Mech3-PM-v1.4.3-win64.zip`, `Mech3-PM-Setup-v1.4.3.exe`), and its old names are
+`mw3pm-<tag>-win64.zip`, `PM-Rebuild-Setup-<tag>.exe` and `PM-Rebuild-<tag>-mac.dmg` / `-x86_64.AppImage`
+(`PM-Rebuild-pm-v1.4.3-…`): one old_names.txt line per kind of file (a line may end with the suffix it is for), the
+longest matching new prefix taken, so `Mech3- MW3-alone-` never copies a `Mech3-PM-` file. Its old-name Mac image is
+its own flat build too (pm's `make_app.sh`). The names it updates from: `sdlfe::kReleaseFiles`, checked against the
+packaging scripts by `sdl_pm_update_files_are_what_packaging_makes`.
+
+The combined and MechWarrior 3 alone Windows installers share 1.0's AppId, so either
 upgrades an existing install in place (MW3 alone removes a combined install's
 `mw3pm.exe`, and MW1's `mw1.exe` and `mw1data\`); PM alone has its own. The Mac apps are "MechWarrior 3.app"
 (combined and MW3 alone, one bundle id, replacing 1.0's) and "Pirate's

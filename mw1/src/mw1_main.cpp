@@ -54,6 +54,7 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "platform/pointer_hands_off.h"
 #include "gamez/zutil/zutl_path.h"
 #include "frontend/sdl/crash_report.h"
+#include "frontend/sdl/mw3_recipe.h"
 #include "frontend/sdl/sdl_games.h"
 #include "frontend/sdl/sdl_platform.h"
 #include "frontend/sdl/sdl_twod_host.h"
@@ -69,12 +70,14 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "mw1_pilots.h"
 #include "mw1_game_files.h"
 #include "mw1_recipe.h"
+#include "mw1_release_files.h"
 #include "rekit/sdl/setup_screen.h"
 #include "mw1_save.h"
 #include "mw1_music.h"
 #include "mw1_start.h"
 #include "mw1_worlds.h"
 #include "rekit/sdl/setup_serve.h"
+#include "rekit/sdl/update.h"
 #include "pm/pm_game.h"
 
 int mw3_game_main(int argc, char** argv);
@@ -238,16 +241,17 @@ int main(int argc, char** argv) {
   sdlfe::program_name().update_key = "mw1", sdlfe::program_name().update_repo = "mech1-remake-re";
   sdlfe::program_name().update_tag_prefix = "mw1-v";
 #if defined(_WIN32)
-  sdlfe::program_name().update_file = "MW1-Remake-{tag}-win64.zip";
-  sdlfe::program_name().update_file_setup = "MW1-Remake-Setup-{tag}.exe";
+  sdlfe::program_name().update_file = mw1::kReleaseFiles.zip;
+  sdlfe::program_name().update_file_setup = mw1::kReleaseFiles.setup;
 #elif defined(__APPLE__)
-  sdlfe::program_name().update_file = "MW1-Remake-{tag}-mac.dmg";
+  sdlfe::program_name().update_file = mw1::kReleaseFiles.mac;
 #else
-  sdlfe::program_name().update_file = "MW1-Remake-{tag}-x86_64.AppImage";
+  sdlfe::program_name().update_file = mw1::kReleaseFiles.linux_appimage;
 #endif
   sdlfe::program_name().change_files = false;
+  // FIXES 125's slots, and the one save before 1.0.2 (moved to slot 1 at the start: kept until then).
   sdlfe::program_name().keep = {mw1::kCfg, "mw1save1.txt", "mw1save1.prev", "mw1save2.txt", "mw1save2.prev",
-                                "mw1save3.txt", "mw1save3.prev"};  // FIXES 125's slots
+                                "mw1save3.txt", "mw1save3.prev", "mw1save.txt", "mw1save.prev"};
   sdlfe::program_name().files_note = "To use other game files, change them in the BattleTech launcher.";
   sdlfe::program_name().upgrades_reachable = mw1::game_loop_menu_upgrades_reachable;
   sdlfe::program_name().upgrades_open = mw1::game_loop_menu_open_enhancements;  // MW1's SETTINGS, not PM's page
@@ -266,6 +270,17 @@ int main(int argc, char** argv) {
       return 0;
     }
   mw1::Args a = mw1::parse(argc, argv);
+  // The Remake's game folder L (kit DESIGN.md, Where a game lives): the Setup's folder, the package's, or the family
+  // folder's MechWarrior 1 Remake; MechWarrior (1989)'s files go into L/install from 1.2.2 (files::unpacked_dir). None
+  // (a development build, a folder holding other files): the user folder's mw1/game, as before. Found, never made here.
+  sdlfe::game_folder_name() = {mw1::kGameKey, mw1::kTitle};
+  const rekit::GameLocation where = sdlfe::mw3_game_location();
+  mw1::files::set_game_folder(where.folder);
+  auto settle_folder = [&where](const std::string& write_dir, bool to_stderr) {
+    if (where.folder.empty()) return;
+    for (const std::string& line : mw1::settle_game_folder(where.folder, write_dir, "").said)
+      std::fprintf(to_stderr ? stderr : stdout, "mw1: %s\n", line.c_str());
+  };
   // --setup with a launcher's ask (the kit contract, rekit/sdl/setup_serve.h; 2026-11-26): MechWarrior (1989)'s files,
   // found and copied by the Remake's recipe (mw1_recipe.h), before anything else; never PM's (mw3_game_main's) setup.
   bool folder_dropped = false;
@@ -280,6 +295,8 @@ int main(int argc, char** argv) {
     }
     while (folder.size() > 1 && folder.back() == '/') folder.pop_back();
     if (folder_dropped) std::fprintf(stderr, "mw1: setup: --folder left out: MechWarrior (1989) goes into the user folder\n");
+    // An ask that writes: the user folder's copy moved into L first, as a start would (settle_game_folder).
+    if (ask[0] == "--install" || ask[0] == "--add" || ask[0] == "--first-run") settle_folder(folder, true);
     rekit::sdl::SetupOptions o;
     o.user_folder = folder, o.default_out = mw1::files::unpacked_dir(folder);
     mw1::Installs saved = mw1::read_cfg(folder);
@@ -309,11 +326,19 @@ int main(int argc, char** argv) {
     std::printf("%s\n", rekit::status_json(st).c_str());
     return std::fflush(stdout) == 0 ? 0 : 1;
   }
+  // A Mac app dragged straight into Applications (every Remake before 1.2.2): moved into BattleTech/MechWarrior 1
+  // Remake and started again from there (the kit's move_loose_mac_app_at_start), as Pirate's Moon's. Only a player's
+  // plain start: the restart through `open` takes no arguments, and a run no player is at never moves anything.
+  if (argc == 1 && !platform::pointer_hands_off() && rekit::sdl::move_loose_mac_app_at_start(mw1::kGameKey, mw1::kTitle, [](const std::string& line) {
+        std::printf("mw1: %s\n", line.c_str());
+      }))
+    return 0;  // started again from its game folder
   if (a.write_dir.empty()) a.write_dir = usual_write_dir();
   if (!a.write_dir.empty()) {
     std::error_code ec;
     std::filesystem::create_directories(a.write_dir, ec);
   }
+  settle_folder(a.write_dir, false);
   // Where this program is, for the launcher (its rebuild-program.txt in the user folder, after the folder has moved):
   // a copy installed without it is found and linked. A released build's only, never the launcher's own copy.
   if (mw1::records_program(a.rest)) sdlfe::games::record_self(a.write_dir, upgrades::update::Game::kMw1, version);
@@ -329,12 +354,6 @@ int main(int argc, char** argv) {
   follow(use.pm, "Pirate's Moon", mw1::is_pm_install);
   follow(use.mw3, "MechWarrior 3", mw1::is_mw3_install);
   follow(use.mw1, "MechWarrior (1989)", mw1::is_mw1_install);
-  // MechWarrior 3 and Pirate's Moon not given nor saved (2026-11-28): looked for where the family keeps them, read there.
-  if (use.mw3.empty() || use.pm.empty()) {
-    const mw1::Installs nearby = mw1::find_other_games();
-    if (use.mw3.empty() && !nearby.mw3.empty()) use.mw3 = nearby.mw3, std::printf("mw1: MechWarrior 3 found at %s\n", nearby.mw3.c_str());
-    if (use.pm.empty() && !nearby.pm.empty()) use.pm = nearby.pm, std::printf("mw1: Pirate's Moon found at %s\n", nearby.pm.c_str());
-  }
   // A folder that is not the game it is given for is said and not used (nor saved).
   if (!use.pm.empty() && pm::install_kind(use.pm) != pm::Install::kPm) {
     std::fprintf(stderr, "mw1: %s is %s: not used for Pirate's Moon\n", use.pm.c_str(), pm::install_words(pm::install_kind(use.pm)));
@@ -347,6 +366,13 @@ int main(int argc, char** argv) {
   if (!use.mw1.empty() && !mw1::is_mw1_install(use.mw1)) {
     std::fprintf(stderr, "mw1: %s has no BTECH.EXE: not used for MechWarrior (1989)\n", use.mw1.c_str());
     use.mw1.clear();
+  }
+  // MechWarrior 3 and Pirate's Moon not given nor saved, or not there any more (2026-11-28): looked for where the family
+  // keeps them, read there (a saved path that no longer holds the game is not a reason to get it again).
+  if (use.mw3.empty() || use.pm.empty()) {
+    const mw1::Installs nearby = mw1::find_other_games();
+    if (use.mw3.empty() && !nearby.mw3.empty()) use.mw3 = nearby.mw3, std::printf("mw1: MechWarrior 3 found at %s\n", nearby.mw3.c_str());
+    if (use.pm.empty() && !nearby.pm.empty()) use.pm = nearby.pm, std::printf("mw1: Pirate's Moon found at %s\n", nearby.pm.c_str());
   }
   const bool changed = use.pm != saved.pm || use.mw3 != saved.mw3 || use.mw1 != saved.mw1;
   if (changed && !a.write_dir.empty() && mw1::write_cfg(a.write_dir, use))

@@ -23,7 +23,8 @@
 #   --identity "<IDENTITY>" is RE_SIGN_IDENTITY given on the command line.
 #
 # Out: build-mac/dist/Pirate's Moon.app and
-#      build-mac/dist/PM-Rebuild-<git describe>-mac.dmg
+#      build-mac/dist/Mech3-PM-<version>-mac.dmg (the game's folder) and PM-Rebuild-<git describe>-mac.dmg (its old
+#      name, a flat image for released updaters; docs/release.md, Old names)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SIGNER=extern/re-setup-kit/tools/macos/sign_notarize.sh
@@ -43,9 +44,10 @@ NOTARIZE=0; [ "$MODE" = notarize ] && NOTARIZE=1
 if [ -z "$DEPS" ]; then
   echo "note: Homebrew's libraries (this Mac's macOS, arm64 only); THIRD-PARTY.txt describes the --deps build: not for release" >&2
 fi
-NAME="Pirate's Moon"  # the app as installed (CFBundleName, the display name); the DMG is PM-Rebuild-
+NAME="Pirate's Moon"  # the app as installed (CFBundleName, the display name); the DMG is Mech3-PM-
 BUNDLE_ID="com.owenmorgan.mw3pmrebuild"  # its own, so it does not replace MW3's
 VER="$(git describe --tags --match 'pm-v[0-9]*' --always --dirty)"
+V="${VER#pm-}"  # the new names' version, without the tag's prefix (pm-v1.4.3: v1.4.3)
 OUT=build-mac/dist
 APP="$OUT/$NAME.app"
 
@@ -246,6 +248,8 @@ cp tools/macos/THIRD-PARTY.txt "$APP/Contents/Resources/THIRD-PARTY.txt"
 # The setup kit's settings file (rekit/settings.h), in the game's program_dir (Contents/Resources), so the record
 # below lists it.
 cp assets/setup-kit-settings.json "$APP/Contents/Resources/setup-kit-settings.json"
+# Pirate's Moon's badge for the menu's header (menu_theme in mw3_main.cpp), beside the settings file.
+cp assets/launcher/badge_pm.png "$APP/Contents/Resources/badge_pm.png"
 # libarchive, zlib and liblzma: linked in with --deps (build_deps.sh keeps
 # their licences in the prefix); Homebrew's libarchive is a dylib, its
 # licences copied with it above.
@@ -273,23 +277,33 @@ python3 -I extern/re-setup-kit/tools/files_manifest.py "$APP/Contents/Resources"
 if ! grep -q '  setup-kit-settings.json$' "$APP/Contents/Resources/rebuild-files.sha256"; then
   echo "the record does not list setup-kit-settings.json" >&2; exit 1
 fi
+if ! grep -q '  badge_pm.png$' "$APP/Contents/Resources/rebuild-files.sha256"; then
+  echo "the record does not list badge_pm.png" >&2; exit 1
+fi
 "$SIGNER" app "$APP" --entitlements tools/macos/mw3.entitlements
 # The package carries mw3pm as the app's executable.
 for p in mw3pm; do [ -x "$APP/Contents/MacOS/$p" ] || { echo "no $p in the app" >&2; exit 1; }; done
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = mw3pm ] || { echo "the app does not start the launcher" >&2; exit 1; }
 
-# The DMG: the app and a link to Applications, compressed, signed.
-DMG="$OUT/PM-Rebuild-$VER-mac.dmg"
-STAGE="build-mac/dmg"
-rm -rf "$STAGE" "$DMG" && mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-cp build-mac/README.txt "$STAGE/Read me.txt"
-# No local path or user name in anything shipped (release.md, Privacy).
-python3 -I tools/deps/check_paths.py "$STAGE" || exit 1
-hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
-# The DMG signed; when notarizing, its ticket stapled to it and to the app here, Gatekeeper's verdict on both, and
-# a rejection stops the build with Apple's log (the kit's script).
-"$SIGNER" dmg "$DMG" "$APP"
+# The DMG: the app and a link to Applications, compressed, signed. Mech3-PM (2026-11-28; the kit's DESIGN.md, Release
+# file names) ships the game's folder, "Pirate's Moon/Pirate's Moon.app", so the folder dragged to Applications is the
+# game's (Where a game lives); Read me.txt and the Applications link stay at the image's root. Released kits' updates
+# take only an app at the root, so the old-name copy (PM-Rebuild-, tools/package/old_names.txt on main) is its own
+# flat image of the same signed app, never a byte copy of the new one.
+make_dmg() {  # <dmg> folder|flat
+  local dmg="$1" layout="$2" stage="build-mac/dmg"
+  rm -rf "$stage" "$dmg" && mkdir -p "$stage"
+  if [ "$layout" = folder ]; then mkdir -p "$stage/$NAME" && cp -R "$APP" "$stage/$NAME/"; else cp -R "$APP" "$stage/"; fi
+  ln -s /Applications "$stage/Applications"
+  cp build-mac/README.txt "$stage/Read me.txt"
+  # No local path or user name in anything shipped (release.md, Privacy).
+  python3 -I tools/deps/check_paths.py "$stage" || exit 1
+  hdiutil create -volname "$NAME" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
+  # The DMG signed; when notarizing, its ticket stapled to it and to the app here, Gatekeeper's verdict on both, and
+  # a rejection stops the build with Apple's log (the kit's script).
+  "$SIGNER" dmg "$dmg" "$APP"
+  echo "DMG: $dmg"
+}
+make_dmg "$OUT/Mech3-PM-$V-mac.dmg" folder
+make_dmg "$OUT/PM-Rebuild-$VER-mac.dmg" flat  # the old name, for released updaters
 echo "App: $APP"
-echo "DMG: $DMG"

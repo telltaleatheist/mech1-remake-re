@@ -16,7 +16,10 @@
 # unset: ad hoc), RE_NOTARY_PROFILE (a notarytool keychain profile), RE_ALLOW_UNSIGNED=1 for a build that will not be
 # notarized (refused without it, so an unnotarized DMG never reaches a release). The MW3_ names are read too.
 #
-# Out: build-mw1-mac/dist/MechWarrior 1 Remake.app and build-mw1-mac/dist/MW1-Remake-<mw1-vX.Y.Z>-mac.dmg
+# Out: build-mw1-mac/dist/MechWarrior 1 Remake.app, build-mw1-mac/dist/Mech1-Remake-<vX.Y.Z>-mac.dmg (the app inside a
+# "MechWarrior 1 Remake" folder: dragged anywhere, that folder is the game's folder L, kit DESIGN.md, Where a game
+# lives) and MW1-Remake-<mw1-vX.Y.Z>-mac.dmg (the same signed app, flat: the old name released copies' updates ask for,
+# which they can only take flat; tools/package/old_names.py on mech3-re keeps it as it is)
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 SIGNER=extern/re-setup-kit/tools/macos/sign_notarize.sh
@@ -38,6 +41,7 @@ fi
 NAME="MechWarrior 1 Remake"
 BUNDLE_ID="com.owenmorgan.mw1remake"  # its own, so it never replaces MW3's or Pirate's Moon's
 VER="$(git describe --tags --match 'mw1-v[0-9]*' --always --dirty)"
+V="${VER#mw1-}"  # the new names' version (mw1_release_files.h)
 OUT=build-mw1-mac/dist
 APP="$OUT/$NAME.app"
 
@@ -239,18 +243,21 @@ fi
 [ -f "$APP/Contents/Resources/mw1data/zbd/mw1image.zbd" ] || { echo "no mw1data in the app" >&2; exit 1; }
 case "$VER" in *-dirty) echo "warning: $VER: a dirty tree, not for release" >&2 ;; esac
 
-# The DMG: the app and a link to Applications.
-DMG="$OUT/MW1-Remake-$VER-mac.dmg"
-STAGE="build-mw1-mac/dmg"
-rm -rf "$STAGE" "$DMG" && mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-cp mw1/dist/README-MW1.txt "$STAGE/Read me.txt"
-# No local path or user name in anything shipped.
-python3 -I tools/deps/check_paths.py "$STAGE" || exit 1
-hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
-# The DMG signed; when notarizing, its ticket stapled to it and to the app here, Gatekeeper's verdict on both, and a
-# rejection stops the build with Apple's log (the kit's script).
-"$SIGNER" dmg "$DMG" "$APP"
+# The DMGs: the app (in its folder, or flat for the old name) and a link to Applications.
+make_dmg() {  # <dmg> folder|flat
+  local dmg="$1" layout="$2" stage="build-mw1-mac/dmg"
+  rm -rf "$stage" "$dmg" && mkdir -p "$stage"
+  if [ "$layout" = folder ]; then mkdir -p "$stage/$NAME" && cp -R "$APP" "$stage/$NAME/"; else cp -R "$APP" "$stage/"; fi
+  ln -s /Applications "$stage/Applications"
+  cp mw1/dist/README-MW1.txt "$stage/Read me.txt"
+  # No local path or user name in anything shipped.
+  python3 -I tools/deps/check_paths.py "$stage" || exit 1
+  hdiutil create -volname "$NAME" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
+  # The DMG signed; when notarizing, its ticket stapled to it and to the app here, Gatekeeper's verdict on both, and
+  # a rejection stops the build with Apple's log (the kit's script).
+  "$SIGNER" dmg "$dmg" "$APP"
+  echo "DMG: $dmg"
+}
+make_dmg "$OUT/Mech1-Remake-$V-mac.dmg" folder
+make_dmg "$OUT/MW1-Remake-$VER-mac.dmg" flat  # the old name, for released updaters
 echo "App: $APP"
-echo "DMG: $DMG"

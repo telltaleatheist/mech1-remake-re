@@ -119,8 +119,22 @@ UserFolder settle_user_folder(const std::string& usual, bool move = true);
 // install); none for a path inside no MicroProse folder.
 std::vector<std::string> moved_install_places(const std::string& saved);
 
-// The first of moved_install_places(`dir`) that `holds` the game; `dir` itself when it holds it or none does.
+// The first of moved_install_places(`dir`) that `holds` the game; then, for a `dir` that was a game's user folder's
+// install/, the folder that game's own mw3.cfg names now (install=: MechWarrior 3 from 1.8.3 and Pirate's Moon from
+// pm-v1.4.3 move it into their game folder L and repoint it); `dir` itself when it holds it or none does.
 std::string follow_install(const std::string& dir, bool (*holds)(const std::string&));
+
+// The Remake's game folder L (kit DESIGN.md, Where a game lives; `folder` from rekit::game_location for kGameKey and
+// kTitle, "" when there is none) marked once, and the user folder's copy of MechWarrior (1989) (kOldUnpacked, every
+// release before 1.2.2) moved into L/install by the kit's move (a rename, or copied, checked and then removed): only
+// our own copy (its marker), only the one mw1.cfg names, only into a missing or empty folder; else it stays and is
+// read where it is. mw1.cfg's mw1_game= follows the move. `program` for the mark's record.
+inline constexpr const char* kGameKey = "mw1";  // the catalog's, and the game folder's mark
+struct GameFolderSettle {
+  std::string install;            // the moved copy, now mw1.cfg's; "" when nothing moved
+  std::vector<std::string> said;  // the log's lines
+};
+GameFolderSettle settle_game_folder(const std::string& folder, const std::string& write_dir, const std::string& program);
 bool is_pm_install(const std::string& dir);  // pm::install_kind's Pirate's Moon
 // MechWarrior 3's and Pirate's Moon's files where the family keeps them (2026-11-28): each game folder in the family
 // root (the recorded one, then the defaults), its install/, then each user folder in the family settings root, its

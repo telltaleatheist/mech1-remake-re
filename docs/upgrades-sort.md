@@ -54,7 +54,9 @@ switches on or off, then dropped; `--original` turns every switch off for that
 run. The UPGRADES page (which today holds BUG FIXES and the wide menus) gets a
 line per switch, and Small fixes a button that shows its list. (Since: the five
 and WIDE MENUS. RAW MOUSE, 2026-11-21 to 11-25 the page's seventh row, is on the
-game options under MOUSE SENSITIVITY: a mouse setting, not an upgrade.)
+game options under MOUSE SENSITIVITY: a mouse setting, not an upgrade. PRECISE
+MOUSE, 2026-11-28, issue #10, is the seventh row now: off by default, a local
+preference like WIDE MENUS, never in the host's word; input.md section 15.)
 
 ### Small fixes, as the in-game list would show them
 
@@ -103,7 +105,10 @@ Pirate's Moon).
 21. A weapon's looped sound (the machine gun's) stops when firing stops, though the fire mode changed while the trigger was held (WeaponGroup::release, weapon.cpp; MW1's FIXES 107). On Pirate's Moon's list, as "A weapon's loop sound stops when firing stops."
 22. Torso auto return keeps the torso within its twist limit with the mouse on twist and pitch (issue #10 item 2; Torso::update, 0x00464e80).
 23. The pause, salvage, debriefing and briefing buttons have sounds (issue #19; `src/upgrades/sounds`, menus.md section 16).
-24. The mouse wheel scrolls the menus' lists under the pointer as their arrows do, and steps the controls screen's commands as NEXT and PREV (issue #20, 2026-11-25; `platform/list_wheel.h`, `mech3::list_wheel_on`; MW1's Remake has it always on, its FIXES 102).
+
+The mouse wheel in the menus' lists (issue #20, 2026-11-25, item 24 here until 2026-11-28) left the list: always on,
+no switch, a menu convenience as the HUD and text rows are (`mech3::list_wheel_on` reads `fixed`, off only on the
+probes' original path; `platform/list_wheel.h`; MW1's Remake has it always on, its FIXES 102).
 
 ## The answers (2026-11-10)
 

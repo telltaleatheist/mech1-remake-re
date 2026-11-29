@@ -1,14 +1,14 @@
 @echo off
 rem MechWarrior 1 Remake alone, for Windows: the zip the launcher's INSTALL / UPDATE downloads from this repo's
-rem Releases (DEPLOY.md). One top folder, MW1-Remake-<mw1-vX.Y.Z>-win64\, holding mw1.exe, the DLLs it loads, the
+rem Releases (DEPLOY.md). One top folder, Mech1-Remake-<vX.Y.Z>-win64\, holding mw1.exe, the DLLs it loads, the
 rem Visual C++ runtime, mw1data\ beside it (its own data), the engine's stand-in fonts in assets\fonts, the read-me
-rem and the notices. Then the installer for players who download MW1 alone, MW1-Remake-Setup-<mw1-vX.Y.Z>.exe
+rem and the notices. Then the installer for players who download MW1 alone, Mech1-Remake-Setup-<vX.Y.Z>.exe
 rem (Inno Setup, mw1\tools\package\installer.iss), from the same folder, so it holds the zip's files; the launcher
 rem takes the zip, never the Setup. A package build (MW3_PACKAGE: no development game paths). Nothing from any game.
 rem PM's own tools\windows\package.cmd and installer.iss are left as they are, so merges from mech3-pm-re never meet
 rem this file.
 rem Usage: mw1\tools\package\package.cmd   (from the repo root; deps\ as tools\windows\package.cmd wants it)
-rem Out:   build-mw1-win\dist\MW1-Remake-<mw1-vX.Y.Z>-win64\, its .zip and MW1-Remake-Setup-<mw1-vX.Y.Z>.exe
+rem Out:   build-mw1-win\dist\Mech1-Remake-<vX.Y.Z>-win64\, its .zip and Mech1-Remake-Setup-<vX.Y.Z>.exe
 setlocal
 cd /d "%~dp0\..\..\.."
 for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
@@ -37,7 +37,10 @@ if not exist build-mw1-win\build\mw1data\zbd\mw1image.zbd (echo mw1data was not 
 
 for /f "usebackq delims=" %%v in (`git describe --tags --match "mw1-v[0-9]*" --always --dirty 2^>nul`) do set VER=%%v
 if not defined VER set VER=dev
-set NAME=MW1-Remake-%VER%-win64
+rem The files carry the version without the tag's mw1- (Mech1-Remake-v1.2.2-win64), as the catalog and the Remake's
+rem update ask (mw1_release_files.h); tools/package/old_names.py adds the old names at release.
+set V=%VER:mw1-=%
+set NAME=Mech1-Remake-%V%-win64
 set DIST=build-mw1-win\dist\%NAME%
 mkdir "%DIST%\licenses" || exit /b 1
 
@@ -117,5 +120,5 @@ for %%d in ("%LOCALAPPDATA%\Programs\Inno Setup 7" "%LOCALAPPDATA%\Programs\Inno
   if not defined ISCC if exist "%%~d\ISCC.exe" set "ISCC=%%~d\ISCC.exe"
 )
 if not defined ISCC (echo Warning: Inno Setup's ISCC.exe not found, so no installer was made. & exit /b 0)
-"%ISCC%" /Qp "/DAppVersion=%VER%" "/DDist=%CD%\%DIST%" "/O%CD%\build-mw1-win\dist" mw1\tools\package\installer.iss || exit /b 1
-echo Setup:   build-mw1-win\dist\MW1-Remake-Setup-%VER%.exe
+"%ISCC%" /Qp "/DAppVersion=%VER%" "/DFileVersion=%V%" "/DDist=%CD%\%DIST%" "/O%CD%\build-mw1-win\dist" mw1\tools\package\installer.iss || exit /b 1
+echo Setup:   build-mw1-win\dist\Mech1-Remake-Setup-%V%.exe

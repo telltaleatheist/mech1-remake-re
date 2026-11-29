@@ -9,7 +9,8 @@
 #   PREFIX: tools/deps/build_deps.sh linux's prefix (default ../prefix);
 #   TOOLS: the folder whose appimage-tools/ holds the AppImage tools, pinned and fetched by
 #   tools/linux/get_appimage_tools.sh (default ../deps).
-# Out: build-mw1-linux/dist/MW1-Remake-<mw1-vX.Y.Z>-x86_64.AppImage
+# Out: build-mw1-linux/dist/Mech1-Remake-<vX.Y.Z>-x86_64.AppImage (released copies ask for MW1-Remake-<mw1-vX.Y.Z>-...: a
+# byte copy under that name rides on the release, mech3-re's tools/package/old_names.txt)
 set -e
 cd "$(dirname "$0")/../../.."
 PREFIX=$(cd "${1:-../prefix}" && pwd)
@@ -85,6 +86,6 @@ if ! grep -q '  setup-kit-settings.json$' "$APPDIR/rebuild-files.sha256"; then
   echo "the record does not list setup-kit-settings.json" >&2; exit 1
 fi
 mkdir -p build-mw1-linux/dist
-OUT="build-mw1-linux/dist/MW1-Remake-$VER-x86_64.AppImage"
+OUT="build-mw1-linux/dist/Mech1-Remake-${VER#mw1-}-x86_64.AppImage"
 ARCH=x86_64 "$TOOLS/appimagetool-x86_64.AppImage" --runtime-file "$TOOLS/runtime-x86_64" "$APPDIR" "$OUT"
 echo "$OUT"

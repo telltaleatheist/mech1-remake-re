@@ -80,8 +80,9 @@ Pirate's Moon's (branch `pm`, `mw3_main.cpp` being mw3pm's there) differ in thes
 The rest are the same: its log is `mw3.log` in its write dir, its settings the same three, and RESET SETTINGS the
 same code (Pirate's Moon's settings loader is MechWarrior 3's; its `settings.reg` key is its own, "MechWarrior 3 EP1").
 UPDATES (the second merge from `main`): Pirate's Moon's own `UpdateSource`, its recipe `{"pm", "mech3-pm-re", "pm-v",
-MW3_VERSION, update_file}` (the catalog's key "pm"; the counts' game=), its release files PM-Rebuild-Setup-{tag}.exe,
-mw3pm-{tag}-win64.zip, PM-Rebuild-{tag}-mac.dmg and PM-Rebuild-{tag}-x86_64.AppImage (`sdlfe::update_file`), the same
+MW3_VERSION, update_file}` (the catalog's key "pm"; the counts' game=), its release files Mech3-PM-Setup-v{version}.exe,
+Mech3-PM-v{version}-win64.zip, -mac.dmg and -x86_64.AppImage (`sdlfe::update_file`, since pm-v1.4.3; PM-Rebuild-{tag}-*
+and mw3pm-{tag}-win64.zip before, the old names its releases still carry as copies), the same
 catalogs and key (its releases' SHA256SUMS are signed with the catalog's key), and the stand-in world's install marked by
 `mw3pm`. The tests' stand-in world on this branch is Pirate's Moon's (pm-v9.9.0 on mech3-pm-re).
 
@@ -138,6 +139,15 @@ corrected.
   (mech3-pm-re's issues) and the same three catalogs; CMake's `mw3pm_kit_settings`
   puts it beside `build/mw3pm`, and PM's packages place it as above, beside
   `mw3pm.exe` on Windows (PM's package has no launcher, so it is always there).
+- **The badge** (kit 8dc2e1b: one look in every game, a game's theme gives only its
+  header and badge): `menu_theme` sets `Theme::badge` to the badge file in the same
+  program folder, the launcher's medallion (`badge_mw3.png` in MechWarrior 3,
+  `badge_pm.png` in Pirate's Moon, from `assets/launcher/`). CMake copies it beside
+  the program; every package ships it beside the settings file and refuses a record
+  without it (check_dist too on Windows). The log says `mw3: menu: badge <file>`, or
+  `missing` when it is not there, and the header is then drawn without it.
+  `sdl_menu_in_game_main_menu_reset_settings` checks the line and the shot (the title
+  moved right of the badge).
 
 ## Packaging: the record of the files
 
@@ -167,7 +177,8 @@ the kit's DESIGN.md, Updates). MechWarrior 3 fills `MenuHooks::update`:
 - **Its releases:** the recipe is `mw3`, repository `mech3-re`, tags `v<version>`,
   this copy `MW3_VERSION`. The release file by install kind is
   `sdlfe::update_file` (sdl_update.h). Windows' Setup installs take
-  `MW3-alone-Setup-<tag>.exe` and an unpacked Windows folder the `-win64.zip`. The
+  `Mech3-Setup-<tag>.exe` and an unpacked Windows folder the `-win64.zip` (1.8.2 and
+  earlier: `MW3-alone-*`, which releases keep as copies; release.md, Old names). The
   Mac takes the `-mac.dmg` and Linux the `-x86_64.AppImage`. These are MechWarrior
   3's own downloads, the same the launcher's catalog names.
 - **Where to look:** the signed catalog at the three addresses the launcher asks

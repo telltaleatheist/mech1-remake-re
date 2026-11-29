@@ -124,7 +124,22 @@ std::string game_in(const std::string& dir, int depth) {
   return "";
 }
 
-std::string unpacked_dir(const std::string& write_dir) { return (fs::path(write_dir) / "mw1" / "game").string(); }
+namespace {
+std::string g_game_folder;
+}  // namespace
+
+void set_game_folder(const std::string& folder) { g_game_folder = folder; }
+const std::string& game_folder() { return g_game_folder; }
+
+std::string unpacked_dir(const std::string& write_dir) {
+  if (!g_game_folder.empty()) return (fs::path(g_game_folder) / "install").string();
+  return (fs::path(write_dir) / kOldUnpacked).lexically_normal().string();
+}
+
+bool is_ours(const std::string& dir) {
+  std::error_code ec;
+  return !dir.empty() && fs::is_regular_file(fs::path(dir) / kMarker, ec);
+}
 
 std::string unpack(const std::string& archive, const std::string& write_dir, std::string* error) {
   using mech3::source::ArchiveReader;

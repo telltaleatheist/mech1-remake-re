@@ -1,5 +1,5 @@
 // The setup kit's in-game menu in mw1 (mw1_main.cpp's sdlfe::program_name; docs/in-game-menu.md): the Remake's name,
-// its report page, its own releases (mech1-remake-re's mw1-v tags and MW1-Remake files) and no CHANGE, and the menu
+// its report page, its own releases (mech1-remake-re's mw1-v tags and Mech1-Remake files) and no CHANGE, and the menu
 // seen over the mech bay's first-run pass. Built into mw3pmsdltests (mw1/CMakeLists.txt), on its in-game menu helpers.
 #include <algorithm>
 #include <cstdio>
@@ -43,11 +43,11 @@ std::string make_mw1_world(const std::string& root) {
                           url(r / "github" / "{repo}.json") + "\", \"order\": 1}], \"games\": []}";
   put(r / "catalog.json", cat), put(r / "catalog.json.sig", test_keys::sign(cat, 1));
 #if defined(_WIN32)
-  const std::string named = "MW1-Remake-mw1-v9.9.0-win64.zip";
+  const std::string named = "Mech1-Remake-v9.9.0-win64.zip";
 #elif defined(__APPLE__)
-  const std::string named = "MW1-Remake-mw1-v9.9.0-mac.dmg";
+  const std::string named = "Mech1-Remake-v9.9.0-mac.dmg";
 #else
-  const std::string named = "MW1-Remake-mw1-v9.9.0-x86_64.AppImage";
+  const std::string named = "Mech1-Remake-v9.9.0-x86_64.AppImage";
 #endif
   const std::string payload = "the new Remake",
                     sums = rekit::sha256_hex(reinterpret_cast<const uint8_t*>(payload.data()), payload.size()) + "  " + named + "\n";

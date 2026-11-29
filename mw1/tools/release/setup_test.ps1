@@ -48,8 +48,8 @@ function Uninstall($AppDir, $What) {
 }
 
 Say "start"
-$Mw1Setup = Get-ChildItem "$DistRoot\MW1-Remake-Setup-*.exe" | Select-Object -First 1
-$Mw1Folder = Get-ChildItem $DistRoot -Directory | Where-Object { $_.Name -like 'MW1-Remake-*-win64' } | Select-Object -First 1
+$Mw1Setup = Get-ChildItem "$DistRoot\Mech1-Remake-Setup-*.exe" | Select-Object -First 1
+$Mw1Folder = Get-ChildItem $DistRoot -Directory | Where-Object { $_.Name -like 'Mech1-Remake-*-win64' } | Select-Object -First 1
 if (-not $Mw1Setup -or -not $Mw1Folder) { Say "FAIL no Setup or package folder in $DistRoot"; exit 1 }
 Say "Setup $($Mw1Setup.Name) ($([math]::Round($Mw1Setup.Length / 1MB, 1)) MB), package folder $($Mw1Folder.Name)"
 if (Test-Path -LiteralPath $Mw1Key) { Say "FAIL a per-user MW1 Remake install already exists: not touching it"; exit 1 }
