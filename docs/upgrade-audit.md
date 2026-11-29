@@ -125,6 +125,12 @@ those games' own folders.
    - On the PC (game_setup_cases): the 1.2.0 Setup for all users, then this
      one. A standard user's start writes `{app}\install`, the saves are read,
      and one Apps entry remains.
+7. **The shared settle's later fixes (pm main 9e73ec332, merged 2026-11-29).**
+   A move's leftover recorded and retried at each start, never a folder moved
+   into or out of one holding it, and an earlier game folder's files followed
+   into L. In the Remake these act only on folders marked `game=mw1`
+   (`game_folder_name()`'s key), never on Pirate's Moon's own folders, whose
+   files the Remake reads where Pirate's Moon keeps them.
 
 ## 4. Release names
 

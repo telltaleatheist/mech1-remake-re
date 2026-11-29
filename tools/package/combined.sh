@@ -1,10 +1,10 @@
 #!/bin/bash
-# A release's packages for this platform (docs/release.md): MechWarrior 3 and the launcher from a vX.Y.Z tag on
-# main, Pirate's Moon from a pm-vX.Y.Z tag on pm, MechWarrior 1 Remake from an mw1-vX.Y.Z tag on mw1, each built in a
-# clean worktree of its own, all in build-pkg/dist/<platform>/:
-#   MW3-Rebuild-<v>-mac.dmg / -x86_64.AppImage   the launcher alone (what the launcher's updater takes); it downloads
-#                                               each game from the game's own release (2026-11-22;
-#                                               docs/launcher.md, Games on demand)
+# An older copy of main's: Pirate's Moon's release is built by its own tools/macos/make_app.sh,
+# tools/linux/make-appimage.sh and tools/windows/package.cmd (docs/release.md). No launcher (2026-11-29): only the hub's
+# release carries launchers.
+# A release's packages for this platform: MechWarrior 3 from a vX.Y.Z tag on main, Pirate's Moon from a pm-vX.Y.Z tag
+# on pm, MechWarrior 1 Remake from an mw1-vX.Y.Z tag on mw1, each built in a clean worktree of its own, all in
+# build-pkg/dist/<platform>/:
 #   MW3-alone-<v>-...                           the launcher and mw3: MechWarrior 3's own download
 #   PM-Rebuild-<pm v>-...                       mw3pm alone (branch pm's own package)
 #   MW1-Remake-<mw1 v>-...                      mw1 and its data (branch mw1's mw1/tools/package), with --mw1
@@ -61,11 +61,9 @@ if [ "$PLATFORM" = mac ]; then
   # Pirate's Moon alone (pm's own script).
   (cd "$W/pm" && tools/macos/make_app.sh ${EXTRA[@]+"${EXTRA[@]}"})
   cp "$W"/pm/build-mac/dist/PM-Rebuild-*-mac.dmg "$OUT/"
-  # MechWarrior 3 alone, then the launcher alone from the same build.
+  # MechWarrior 3 alone.
   (cd "$W/main" && MW3_PKG_STEM=MW3-alone tools/macos/make_app.sh ${EXTRA[@]+"${EXTRA[@]}"})
   cp "$W"/main/build-mac/dist/MW3-alone-*-mac.dmg "$OUT/"
-  (cd "$W/main" && MW3_PKG_KEEP_BUILD=1 MW3_PKG_LAUNCHER_ONLY=1 tools/macos/make_app.sh ${EXTRA[@]+"${EXTRA[@]}"})
-  cp "$W"/main/build-mac/dist/MW3-Rebuild-*-mac.dmg "$OUT/"
   if [ -n "$MW1_REF" ]; then  # its own script (on mw1, beside pm's untouched ones), with the release's libraries
     MW1_ARGS=()
     [[ " ${EXTRA[*]-} " == *" --deps "* ]] && MW1_ARGS=(--deps "$ROOT/build-deps/mac/prefix")
@@ -77,8 +75,6 @@ else
   cp "$W"/pm/build-linux-pkg/dist/PM-Rebuild-*-x86_64.AppImage "$OUT/"
   (cd "$W/main" && MW3_PKG_STEM=MW3-alone tools/linux/make-appimage.sh ${EXTRA[@]+"${EXTRA[@]}"})
   cp "$W"/main/build-linux-pkg/dist/MW3-alone-*-x86_64.AppImage "$OUT/"
-  (cd "$W/main" && MW3_PKG_KEEP_BUILD=1 MW3_PKG_LAUNCHER_ONLY=1 tools/linux/make-appimage.sh ${EXTRA[@]+"${EXTRA[@]}"})
-  cp "$W"/main/build-linux-pkg/dist/MW3-Rebuild-*-x86_64.AppImage "$OUT/"
   if [ -n "$MW1_REF" ]; then
     (cd "$W/mw1" && mw1/tools/package/make_appimage.sh "${EXTRA[0]}" "${EXTRA[1]}")
     cp "$W"/mw1/build-mw1-linux/dist/MW1-Remake-*-x86_64.AppImage "$OUT/"
