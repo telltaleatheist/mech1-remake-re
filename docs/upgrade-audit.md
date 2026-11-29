@@ -86,6 +86,14 @@ those games' own folders.
    movies and writes nothing in any game folder.
    - **Fix:** `[Dirs]` `{app}\install`, users-modify for all users, removed
      at uninstall only when empty.
+   - **Also (1.2.2):** the copy and the unpack staged beside it
+     (`install.copying`, `install.unpacking`), in `{app}`, which only an
+     administrator may write, and an elevated run replaced `install\` and lost
+     its rights. Now they are put together inside it and put in place there
+     (the kit's `stage_folder`/`put_in_folder`). And the Setup writes the game
+     folder's mark (`rebuild-game-folder.txt`, `game=mw1`), which a player's
+     start could not write in `{app}`. Test:
+     `mw1_game_files_fill_a_setups_install_folder_in_place`.
 3. **The update backup (found, fixed).** It took Pirate's Moon's set (`pilots`,
    `settings.reg`, `mw3.cfg`, `mw3pm.cfg`, `keys`, `configs`), plus `mw1.cfg`
    and the three slots with their `.prev`.

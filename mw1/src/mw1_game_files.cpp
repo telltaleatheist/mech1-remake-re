@@ -170,7 +170,10 @@ std::string unpack(const std::string& archive, const std::string& write_dir, std
   }
   if (!found) return fail("That download has no BTECH.EXE: it is not MechWarrior (1989).");
 
-  const fs::path dest = unpacked_dir(write_dir), tmp = dest.string() + ".unpacking";
+  // Put together inside L/install when it is there (an all-users Setup's: the only part of {app} every user may write,
+  // its rights kept), else beside it (rekit/files.h, A folder filled in place; 2026-11-29). A stopped run's stage is
+  // cleared first, a stopped put in place finished.
+  const fs::path dest = unpacked_dir(write_dir), tmp = rekit::stage_folder(dest.string());
   std::error_code ec;
   if (!clearable(dest)) return fail("The folder " + dest.string() + " is not one the launcher made: move it away first.");
   if (!clearable(tmp)) return fail("The folder " + tmp.string() + " is not one the launcher made: move it away first.");
@@ -213,9 +216,7 @@ std::string unpack(const std::string& archive, const std::string& write_dir, std
     fs::remove_all(tmp, ec);  // ours: made above with the marker
     return fail(bad ? why : "That download has no BTECH.EXE: it is not MechWarrior (1989).");
   }
-  fs::remove_all(dest, ec);  // clearable: absent, empty or ours
-  fs::rename(tmp, dest, ec);
-  if (ec) {
+  if (!rekit::put_in_folder(tmp.string(), dest.string(), kMarker, ec)) {  // clearable: absent, empty or ours
     fs::remove_all(tmp, ec);
     return fail("Could not move the unpacked game into " + dest.string() + ".");
   }
@@ -249,7 +250,7 @@ std::string copy_in(const std::string& game, const std::string& write_dir, std::
   if (larger_than(game, max_bytes))
     return fail("The folder " + game + " holds far more than MechWarrior (1989), which is about 1 MB: nothing was copied. "
                 "Put the game's files in a folder of their own and pick that.");
-  const fs::path dest = unpacked_dir(write_dir), tmp = dest.string() + ".copying";
+  const fs::path dest = unpacked_dir(write_dir), tmp = rekit::stage_folder(dest.string());  // inside L/install, as unpack's
   std::error_code ec;
   if (!clearable(dest)) return fail("The folder " + dest.string() + " is not one the launcher made: move it away first.");
   if (!clearable(tmp)) return fail("The folder " + tmp.string() + " is not one the launcher made: move it away first.");
@@ -267,7 +268,7 @@ std::string copy_in(const std::string& game, const std::string& write_dir, std::
     fs::remove_all(tmp, ec);
     return fail("The copy of " + game + " has no BTECH.EXE: nothing was changed.");
   }
-  if (!rekit::swap_in_folder(tmp.string(), dest.string(), kMarker, ec)) {
+  if (!rekit::put_in_folder(tmp.string(), dest.string(), kMarker, ec)) {
     const std::string why = ec.message();
     fs::remove_all(tmp, ec);
     return fail("Could not put the copy in " + dest.string() + " (" + why + "): nothing was changed.");

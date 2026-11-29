@@ -10,6 +10,7 @@
 
 #include "check.h"
 #include "mw1_game_files.h"
+#include "rekit/files.h"
 
 #if MW3_HAVE_LIBARCHIVE
 #if defined(_WIN32) && !defined(NOMINMAX)
@@ -120,7 +121,7 @@ TEST(mw1_game_files_unpacks_a_download_into_the_write_dir) {
   EXPECT(!fs::exists(fs::path(game) / "readme.txt"));                       // only the game's folder
   EXPECT(!fs::exists(fs::path(d) / "escape.txt") && !fs::exists(fs::path(wd) / "escape.txt") &&
          !fs::exists(fs::path(wd) / "mw1" / "escape.txt"));                 // nothing climbs out
-  EXPECT(!fs::exists(game + ".unpacking"));
+  EXPECT(!fs::exists(game + ".new"));
 
   // Another download replaces our own copy.
   const std::string zip2 = d + "/flat.zip";
@@ -153,9 +154,59 @@ TEST(mw1_game_files_refuses_a_damaged_download) {
   std::ofstream(zip, std::ios::binary | std::ios::trunc) << bytes;
   std::string why;
   EXPECT(mf::unpack(zip, wd, &why).empty() && !why.empty());
-  EXPECT(!fs::exists(mf::unpacked_dir(wd)) && !fs::exists(mf::unpacked_dir(wd) + ".unpacking"));
+  EXPECT(!fs::exists(mf::unpacked_dir(wd)) && !fs::exists(mf::unpacked_dir(wd) + ".new"));
 }
 #endif
+// An all-users Setup's L (2026-11-29): L/install there, made with its own rights, in an {app} no player may write. A
+// picked folder and a download are put together inside it and put in place there (rekit/files.h, A folder filled in
+// place): the folder kept (its mode here, the ACL on Windows), nothing made beside it, again over our own copy.
+TEST(mw1_game_files_fill_a_setups_install_folder_in_place) {
+  const std::string d = fresh("setup_fill"), wd = d + "/wd", game = d + "/dos/MECHWAR";
+  const fs::path app = fs::path(d) / "app", install = app / "install";
+  put(fs::path(game) / "BTECH.EXE", "first");
+  put(fs::path(game) / "MW_MAIN.EXE", "main");
+  fs::create_directories(install);
+  const fs::perms own = fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec;
+  fs::permissions(install, own);
+  mf::set_game_folder(app.string());
+  auto locked = [&](bool on) {
+#if !defined(_WIN32)
+    fs::permissions(app, on ? fs::perms::owner_read | fs::perms::owner_exec : fs::perms::owner_all);
+#else
+    (void)on;
+#endif
+  };
+  auto alone = [&] {
+    std::vector<std::string> names;
+    for (const auto& e : fs::directory_iterator(app)) names.push_back(e.path().filename().string());
+    return names == std::vector<std::string>{"install"};
+  };
+  std::string why;
+  locked(true);
+  const std::string out = mf::copy_in(game, wd, &why);
+  locked(false);
+  EXPECT(out == install.string() && why.empty() && read(install / "BTECH.EXE") == "first" && alone());
+  const std::string other = d + "/other/MW";
+  put(fs::path(other) / "BTECH.EXE", "second");
+  locked(true);
+  EXPECT(mf::copy_in(other, wd, &why) == out);
+  locked(false);
+  EXPECT(read(install / "BTECH.EXE") == "second" && !fs::exists(install / "MW_MAIN.EXE") && alone());
+#if MW3_HAVE_LIBARCHIVE
+  const std::string zip = d + "/mw.zip";
+  write_zip(zip, {{"MW/BTECH.EXE", "third"}});
+  locked(true);
+  EXPECT(mf::unpack(zip, wd, &why) == out);
+  locked(false);
+  EXPECT(read(install / "BTECH.EXE") == "third" && alone());
+#endif
+  for (const char* k : {rekit::kFillStage, rekit::kFillOld, rekit::kFillMark}) EXPECT(!fs::exists(install / k));
+#if !defined(_WIN32)
+  EXPECT((fs::status(install).permissions() & fs::perms::all) == own);
+#endif
+  mf::set_game_folder("");
+}
+
 
 // A picked or offered folder copied into the write dir's mw1/game (the kit's copy_folder, then swapped in), so the
 // player's own may be deleted afterwards: the copy plays on without it; a second pick replaces our copy; our copy
@@ -173,14 +224,14 @@ TEST(mw1_game_files_copies_a_picked_folder_into_the_write_dir) {
   EXPECT(!fs::exists(fs::path(out) / "nev_univ.exe") && fs::exists(fs::path(out) / "MW_MAIN.EXE"));  // the tool left out
   EXPECT(read(fs::path(out) / "BTECH.EXE") == "first" && read(fs::path(out) / "SOUNDS" / "A.VOC") == "voc");
   EXPECT(mf::in_unpacked(out, wd) && mf::in_unpacked((fs::path(out) / "SOUNDS").string(), wd) && !mf::in_unpacked(game, wd));
-  EXPECT(!fs::exists(out + ".copying") && !fs::exists(out + ".old"));
+  EXPECT(!fs::exists(out + ".new") && !fs::exists(out + ".old"));
   std::error_code ec;
   fs::remove_all(d + "/dos", ec);  // the original deleted: the copy is whole on its own
   EXPECT(mf::game_valid(out) && mf::has_main(out));
   // Our copy picked again (it, or a file in it): used where it is, nothing copied.
   const auto before = fs::last_write_time(fs::path(out) / "BTECH.EXE");
   EXPECT(mf::copy_in(mf::game_of_pick((fs::path(out) / "BTECH.EXE").string(), wd, &why), wd, &why) == out);
-  EXPECT(fs::last_write_time(fs::path(out) / "BTECH.EXE") == before && !fs::exists(out + ".copying"));
+  EXPECT(fs::last_write_time(fs::path(out) / "BTECH.EXE") == before && !fs::exists(out + ".new"));
   // Another folder picked: replaces our copy.
   const std::string other = d + "/other/MW";
   put(fs::path(other) / "BTECH.EXE", "second");
@@ -194,12 +245,12 @@ TEST(mw1_game_files_copies_a_picked_folder_into_the_write_dir) {
   int calls = 0;
   EXPECT(mf::copy_in(third, wd, &why, [&](uint64_t, uint64_t, const std::string&) { return ++calls < 2; }, &cancelled).empty());
   EXPECT(cancelled && calls >= 2 && !why.empty());
-  EXPECT(read(fs::path(out) / "BTECH.EXE") == "second" && !fs::exists(out + ".copying"));
+  EXPECT(read(fs::path(out) / "BTECH.EXE") == "second" && !fs::exists(out + ".new"));
   // A folder there that we did not make: never replaced, nothing copied.
   const std::string wd2 = d + "/wd2";
   put(fs::path(mf::unpacked_dir(wd2)) / "mine.txt", "the player's");
   EXPECT(mf::copy_in(other, wd2, &why).empty() && why.find("not one the launcher made") != std::string::npos);
-  EXPECT(read(fs::path(mf::unpacked_dir(wd2)) / "mine.txt") == "the player's" && !fs::exists(mf::unpacked_dir(wd2) + ".copying"));
+  EXPECT(read(fs::path(mf::unpacked_dir(wd2)) / "mine.txt") == "the player's" && !fs::exists(mf::unpacked_dir(wd2) + ".new"));
   // Not the game: refused before anything is copied.
   EXPECT(mf::copy_in(d + "/third", wd, &why).empty() && why.find("no BTECH.EXE") != std::string::npos);
   // A folder far bigger than the game (a Games folder or a drive's root holding BTECH.EXE): refused before anything
@@ -211,7 +262,7 @@ TEST(mw1_game_files_copies_a_picked_folder_into_the_write_dir) {
   calls = 0;
   const auto count = [&](uint64_t, uint64_t, const std::string&) { ++calls; return true; };
   EXPECT(mf::copy_in(big, wd, &why, count, nullptr, 4096).empty() && why.find("far more than MechWarrior") != std::string::npos);
-  EXPECT(calls == 0 && read(fs::path(out) / "BTECH.EXE") == "second" && !fs::exists(out + ".copying"));
+  EXPECT(calls == 0 && read(fs::path(out) / "BTECH.EXE") == "second" && !fs::exists(out + ".new"));
   // The same folder under the limit copies as before.
   EXPECT(mf::copy_in(big, wd, &why, nullptr, nullptr, 65536) == out && read(fs::path(out) / "OtherGame" / "DATA.BIN").size() == 8192);
   EXPECT(mf::kMaxCopyBytes == uint64_t(512) << 20);

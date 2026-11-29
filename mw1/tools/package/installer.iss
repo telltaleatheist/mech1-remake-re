@@ -124,3 +124,49 @@ function InitializeSetup(): Boolean;
 begin
   Result := not RefuseOtherScope('MechWarrior 1 Remake', '{C33F5AC5-1EFA-4952-81EA-A76A9A48AF28}_is1');
 end;
+
+{ The game folder's mark (the kit's game_location, key mw1), as MechWarrior 3's Setup writes its own (2026-11-29): in an
+  install for everyone {app} is the administrators', so a player's first start could not write it there, only log
+  "game folder not marked" at every start. }
+const
+  GameKey = 'mw1';
+  Mark = 'rebuild-game-folder.txt';
+  MarkWords = '# A game''s folder, made by a rebuild''s launcher or the game''s setup: its program and its game files.';
+
+function MarkFolder(const Dir: String): Boolean;
+var
+  Lines: TArrayOfString;
+begin
+  SetArrayLength(Lines, 2);
+  Lines[0] := MarkWords;
+  Lines[1] := 'game=' + GameKey;
+  Result := SaveStringsToUTF8FileWithoutBOM(AddBackslash(Dir) + Mark, Lines, False);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  App: String;
+begin
+  if CurStep <> ssPostInstall then exit;
+  App := RemoveBackslash(ExpandConstant('{app}'));
+  if not FileExists(AddBackslash(App) + 'mw1.exe') then begin
+    Log('MechWarrior 1 Remake Setup: no mw1.exe in ' + App + ': the game folder not marked');
+    exit;
+  end;
+  if MarkFolder(App) then Log('MechWarrior 1 Remake Setup: the game folder marked: ' + App)
+  else Log('MechWarrior 1 Remake Setup: the game folder could not be marked: ' + App);
+end;
+
+{ The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
+  and its mark stay, still this game's. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  App: String;
+begin
+  if CurUninstallStep <> usPostUninstall then exit;
+  App := RemoveBackslash(ExpandConstant('{app}'));
+  if not DirExists(App) or not FileExists(AddBackslash(App) + Mark) then exit;
+  if not DeleteFile(AddBackslash(App) + Mark) then exit;
+  if RemoveDir(App) then exit;
+  MarkFolder(App);
+end;

@@ -239,6 +239,9 @@ fi
 # Signing (the kit's script): every Mach-O inside first (the libraries), then the app, whose own executable, mw1, is
 # signed with it. tools/macos/mw3.entitlements grants nothing.
 "$SIGNER" app "$APP" --entitlements tools/macos/mw3.entitlements
+# Notarized and stapled before any image is made of it, so the folder image's app carries its ticket too
+# (2026-11-29: it shipped unstapled when the app was stapled only after the first image's notarization).
+"$SIGNER" notarize "$APP"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = mw1 ] || { echo "the app does not start mw1" >&2; exit 1; }
 [ -f "$APP/Contents/Resources/mw1data/zbd/mw1image.zbd" ] || { echo "no mw1data in the app" >&2; exit 1; }
 case "$VER" in *-dirty) echo "warning: $VER: a dirty tree, not for release" >&2 ;; esac

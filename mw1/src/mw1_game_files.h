@@ -41,9 +41,10 @@ bool in_unpacked(const std::string& dir, const std::string& write_dir);
 void own_unpacked(const std::string& dir, const std::string& write_dir);
 
 // A MechWarrior (1989) folder copied into unpacked_dir, so the player's own may be deleted afterwards (a project
-// decision, 2026-11-21): the kit's copy_folder into <unpacked_dir>.copying (room checked, links followed, a failure
-// or a cancel leaving nothing), marked as ours, then swapped in (rekit::swap_in_folder: a folder there that we did
-// not make is never replaced; the old copy kept until the new one is in). A folder already in_unpacked is used where
+// decision, 2026-11-21): the kit's copy_folder into a stage (room checked, links followed, a failure
+// or a cancel leaving nothing; inside unpacked_dir when it is there, rekit::stage_folder), marked as ours, then put in
+// place (rekit::put_in_folder: a folder there that we did not make is never replaced; the old copy kept until the new
+// one is in; an all-users Setup's install\ keeps its rights). A folder already in_unpacked is used where
 // it is, never copied onto itself. A folder holding more than `max_bytes` (the game is about 1 MB; a pick of a
 // Games folder or a drive's root that happens to hold BTECH.EXE is far more) is refused before anything is copied.
 // The folder now holding the game, or "" with `error` (plain words) and `*cancelled` set when `progress` said stop.
