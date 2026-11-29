@@ -14584,6 +14584,76 @@ TEST(sdl_pm_game_folder_never_clears_or_moves_a_folder_into_itself) {
   fs::remove_all(dir, ec);
 }
 
+// The Remake's process (game_folder_name() = mw1, as mw1_main sets it) runs the shared settle on its own folders only
+// (review, 2026-11-29: pm's literal "pm" key would have let it act on Pirate's Moon's). Three Pirate's Moon folders,
+// marked game=pm, no program in them: one that mw3.cfg's install= names (an earlier game folder), one a record line
+// names (its install\ matching the Remake's L/install file for file), and one the record line would empty and tidy.
+// The Remake's start leaves all three whole; the lines are dropped as not its own.
+TEST(sdl_remake_game_folder_leaves_pirates_moons_folders) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::path(MW3_TEST_TMP) / "remake_leaves_pm_folders";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  auto put = [](const fs::path& p, const std::string& t) { fs::create_directories(p.parent_path()), std::ofstream(p, std::ios::binary) << t; };
+  auto text = [](const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  };
+  const sdlfe::GameFolderName was = sdlfe::game_folder_name();
+  sdlfe::game_folder_name() = {"mw1", "MechWarrior 1 Remake"};
+  setenv("MW3_INSTALL_KIND", "folder", 1);
+  auto remake_l = [&](const fs::path& l) {
+    put(l / "mw1", "program");
+    put(l / "rebuild-files.sha256", rekit::sha256_path_hex(l / "mw1") + "  mw1\n");
+    put(l / "rebuild-game-folder.txt", "game=mw1\n"), fs::create_directories(l / "install");
+  };
+  auto pm_folder = [&](const fs::path& x, bool video) {
+    put(x / "rebuild-game-folder.txt", "game=pm\n");
+    put(x / "install" / "mw3-install.txt", "ours\n"), put(x / "install" / "zbd" / "reader.zbd", "z");
+    if (video) put(x / "video" / "intro.fmv", "converted");
+  };
+  auto whole = [&](const fs::path& x) {
+    return text(x / "rebuild-game-folder.txt") == "game=pm\n" && text(x / "install" / "mw3-install.txt") == "ours\n" &&
+           text(x / "install" / "zbd" / "reader.zbd") == "z";
+  };
+  auto settle = [&](const char* tag, const fs::path& wd, const fs::path& install, const fs::path& l) {
+    const sdlfe::GameFolderSettle g = sdlfe::mw3_settle_game_folder(wd.string(), install.string(), l.string());
+    for (const std::string& line : g.log) std::printf("  %s: %s\n", tag, line.c_str());
+    return g;
+  };
+  {  // 1. An earlier game folder: mw3.cfg names Pirate's Moon's old default's install\ (the Remake reads PM's files there).
+    const fs::path top = dir / "earlier", x = top / "Pirate's Moon Rebuild", l = top / "BattleTech" / "MechWarrior 1 Remake",
+                   wd = top / "user";
+    pm_folder(x, true), remake_l(l), fs::create_directories(wd);
+    EXPECT(sdlfe::save_install(wd.string(), (x / "install").string()));
+    const sdlfe::GameFolderSettle g = settle("earlier", wd, x / "install", l);
+    EXPECT(g.folder == l.string());
+    EXPECT(g.install.empty() && whole(x) && text(x / "video" / "intro.fmv") == "converted");
+    EXPECT(fs::is_empty(l / "install") && !fs::exists(l / "video"));
+    EXPECT(text(wd / "mw3.cfg").find("install=" + (x / "install").string()) != std::string::npos);
+  }
+  {  // 2 and 3. Record lines naming two Pirate's Moon folders' install folders, each matching L/install: one also
+     // holds video (its files would go), one only its mark (it would go whole).
+    const fs::path top = dir / "record", xb = top / "Pirate's Moon Rebuild", xc = top / "Pirate's Moon Old",
+                   l = top / "BattleTech" / "MechWarrior 1 Remake", wd = top / "user";
+    pm_folder(xb, true), pm_folder(xc, false), remake_l(l);
+    put(l / "install" / "mw3-install.txt", "ours\n"), put(l / "install" / "zbd" / "reader.zbd", "z");
+    put(wd / "mw3.cfg", "install=" + (l / "install").string() + "\n");
+    put(wd / "install-left-behind.txt", (xb / "install").string() + "\t" + (l / "install").string() + "\n" +
+                                            (xc / "install").string() + "\t" + (l / "install").string() + "\n");
+    const sdlfe::GameFolderSettle g = settle("record", wd, l / "install", l);
+    int dropped = 0;
+    for (const std::string& line : g.log) dropped += line.find("not for this game's places, dropped (nothing removed)") != std::string::npos;
+    EXPECT(dropped == 2);
+    EXPECT(whole(xb) && text(xb / "video" / "intro.fmv") == "converted");
+    EXPECT(whole(xc));
+    EXPECT(text(l / "install" / "zbd" / "reader.zbd") == "z" && !fs::exists(wd / "install-left-behind.txt"));
+  }
+  unsetenv("MW3_INSTALL_KIND");
+  sdlfe::game_folder_name() = was;
+  fs::remove_all(dir, ec);
+}
+
 // Pirate's Moon's (main's, with PM's names). A second user of an all-users install (docs/upgrade-audit.md): the first user's start filled L's install/ and video/;
 // the second user's has nothing of its own to move, reads L's copy in place (the game folder's own, ahead of anything
 // else) and its converted movies, and nothing is imported or written to mw3.cfg.
