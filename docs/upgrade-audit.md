@@ -108,6 +108,21 @@ For every kind, the data moves the same way:
      old defaults (`TidyOldDefaults`): a user can't remove an all-users
      folder.
    - Test: `sdl_pm_game_folder_takes_an_earlier_game_folders_install`.
+   - The Setup keeps X's mark while X holds anything (`OnlyMarkLeft`, bt dev
+     2's case 9): `RemoveOwnOld` deleted the mark from a folder it then
+     couldn't remove, and neither the start nor `TidyOldDefault` would touch
+     an unmarked folder.
+6. **A move whose source could not all be removed (2026-11-29, fixed).**
+   Main's fix, merged: `install=` names L's checked copy at once; the
+   leftover is recorded in the user folder (`install-left-behind.txt`) and
+   retried at each start, a file removed only when its copy in L matches by
+   SHA-256, and only lines for this game's own places (the user folder's
+   `install/` or `video/`, or inside an earlier game folder marked `game=pm`,
+   into L's) acted on. Test: `sdl_pm_game_folder_retries_what_a_move_left_behind`
+   (the Mac; main has the breaks).
+7. **A second user of an all-users install (2026-11-29, checked).** The
+   second user's start reads L's `install/` and `video/` in place and writes
+   no `install=` (`sdl_pm_game_folder_second_user_reads_l_in_place`).
 
 ## 4. Tests
 
