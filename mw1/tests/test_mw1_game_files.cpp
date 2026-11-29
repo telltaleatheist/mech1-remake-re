@@ -207,6 +207,37 @@ TEST(mw1_game_files_fill_a_setups_install_folder_in_place) {
   mf::set_game_folder("");
 }
 
+// What a stopped unpack or copy of a Remake before 1.2.2 left beside its install (install.unpacking, install.copying):
+// removed when it holds the mark those runs wrote first, or is empty; a folder without it, or a link, is left and
+// said. A copy in clears them first (FIXES 155).
+TEST(mw1_game_files_clear_a_stopped_older_copy_beside_the_install) {
+  const std::string d = fresh("old_stages"), wd = d + "/wd", game = d + "/dos/MECHWAR";
+  const fs::path app = fs::path(d) / "app", install = app / "install";
+  put(fs::path(game) / "BTECH.EXE", "exe");
+  put(app / "install.unpacking" / "mw3-launcher-unpacked.txt", "Unpacked by the MechWarrior 3 Rebuild's launcher");
+  put(app / "install.unpacking" / "BTECH.EXE", "half");
+  put(app / "install.copying" / "notes.txt", "a player's");
+  std::vector<std::string> said = mf::clear_old_stages(install.string());
+  EXPECT(!fs::exists(app / "install.unpacking") && fs::exists(app / "install.copying" / "notes.txt") && said.size() == 2);
+  EXPECT(said.size() == 2 && said[0].find("removed") != std::string::npos && said[1].find(": left") != std::string::npos);
+  fs::remove_all(app / "install.copying");
+  fs::create_directories(app / "install.copying");
+  EXPECT(mf::clear_old_stages(install.string()).size() == 1 && !fs::exists(app / "install.copying"));  // empty: removed
+#if !defined(_WIN32)
+  const fs::path elsewhere = fs::path(d) / "elsewhere";
+  put(elsewhere / "mw3-launcher-unpacked.txt", "x");
+  fs::create_directory_symlink(elsewhere, app / "install.unpacking");
+  EXPECT(mf::clear_old_stages(install.string()).size() == 1 && fs::exists(elsewhere / "mw3-launcher-unpacked.txt") &&
+         fs::is_symlink(fs::symlink_status(app / "install.unpacking")));
+  fs::remove(app / "install.unpacking");
+#endif
+  put(app / "install.copying" / "mw3-launcher-unpacked.txt", "Copied by the launcher");
+  mf::set_game_folder(app.string());
+  std::string why;
+  EXPECT(mf::copy_in(game, wd, &why) == install.string() && why.empty() && !fs::exists(app / "install.copying"));
+  mf::set_game_folder("");
+}
+
 
 // A picked or offered folder copied into the write dir's mw1/game (the kit's copy_folder, then swapped in), so the
 // player's own may be deleted afterwards: the copy plays on without it; a second pick replaces our copy; our copy

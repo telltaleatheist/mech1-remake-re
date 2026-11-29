@@ -23,6 +23,10 @@ std::string game_in(const std::string& dir, int depth = 2);
 // The folder our unpacking makes: <game folder>/install once set_game_folder named one (the Remake's folder L, kit
 // DESIGN.md, Where a game lives: from 1.2.1), else <write dir>/mw1/game (every release before; kOldUnpacked).
 std::string unpacked_dir(const std::string& write_dir);
+// What a stopped unpack or copy of a Remake before 1.2.2 left beside `dest` (dest.unpacking, dest.copying): removed
+// when it is a folder of ours (the mark those runs wrote first) or empty; a link, or one without the mark, is left and
+// said (2026-11-29). The lines say what was done.
+std::vector<std::string> clear_old_stages(const std::string& dest);
 inline constexpr const char* kOldUnpacked = "mw1/game";  // under the write dir
 // The Remake's folder L for this run, set once at the start (mw1_main.cpp); "" (the default) the write dir's.
 void set_game_folder(const std::string& folder);

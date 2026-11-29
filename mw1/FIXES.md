@@ -2936,3 +2936,15 @@ about 6 s with its speed up, moving 0 m, before it walked.
   again.", in the log and in a message box (a player's start, not --hidden or --status), and the start exits 1. MW3's
   and Pirate's Moon's starts say the same (data_folder_at_start).
 - **Tests:** mw1tests' mw1_start_without_a_user_folder_is_refused.
+
+## 155. [x] A stopped copy of the game files from before 1.2.2 stayed beside the install for good *(done: mw1-old-staging)*
+- **What showed:** a Remake before 1.2.2 put MechWarrior (1989) together in install.unpacking or install.copying beside
+  its install folder and cleared it at the next unpack. Since 1.2.2 the stage is inside the install folder
+  (rekit::stage_folder), so a stopped older run's folder was never looked at again: a copy of the game left in the
+  game folder ({app} in an all-users install, where a player cannot remove it) or in the user folder's mw1/.
+- **Fix:** `files::clear_old_stages` (mw1_game_files.h) removes either when it is a folder holding the mark those runs
+  wrote first (mw3-launcher-unpacked.txt), or empty; a link, or one without the mark, is left and said. It runs at each
+  start beside the game folder's install and the user folder's old mw1/game (settle_game_folder), and before each
+  unpack and copy. The Windows Setup clears the same two in {app} after installing and before uninstalling, by the
+  same mark.
+- **Tests:** mw1tests' mw1_game_files_clear_a_stopped_older_copy_beside_the_install.

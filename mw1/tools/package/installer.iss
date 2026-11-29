@@ -143,6 +143,25 @@ begin
   Result := SaveStringsToUTF8FileWithoutBOM(AddBackslash(Dir) + Mark, Lines, False);
 end;
 
+// What a stopped unpack or copy of a Remake before 1.2.2 left beside install\ (install.unpacking, install.copying, in
+// {app} where a player cannot remove it): cleared when it holds the mark those runs wrote first, else left (2026-11-29).
+procedure ClearOldStage(const Dir: String);
+begin
+  if not DirExists(Dir) then exit;
+  if not FileExists(AddBackslash(Dir) + 'mw3-launcher-unpacked.txt') then begin
+    Log('MechWarrior 1 Remake Setup: ' + Dir + ' has no mark of ours: left');
+    exit;
+  end;
+  if DelTree(Dir, True, True, True) then Log('MechWarrior 1 Remake Setup: an earlier stopped copy removed: ' + Dir)
+  else Log('MechWarrior 1 Remake Setup: an earlier stopped copy could not be removed: ' + Dir);
+end;
+
+procedure ClearOldStages(const App: String);
+begin
+  ClearOldStage(AddBackslash(App) + 'install.unpacking');
+  ClearOldStage(AddBackslash(App) + 'install.copying');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   App: String;
@@ -155,6 +174,7 @@ begin
   end;
   if MarkFolder(App) then Log('MechWarrior 1 Remake Setup: the game folder marked: ' + App)
   else Log('MechWarrior 1 Remake Setup: the game folder could not be marked: ' + App);
+  ClearOldStages(App);
 end;
 
 // The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
@@ -166,6 +186,7 @@ begin
   if CurUninstallStep <> usPostUninstall then exit;
   App := RemoveBackslash(ExpandConstant('{app}'));
   if not DirExists(App) or not FileExists(AddBackslash(App) + Mark) then exit;
+  ClearOldStages(App);
   if not DeleteFile(AddBackslash(App) + Mark) then exit;
   if RemoveDir(App) then exit;
   MarkFolder(App);

@@ -398,6 +398,9 @@ GameFolderSettle settle_game_folder(const std::string& folder, const std::string
       out.said.push_back("game folder not marked: " + error);
   }
   const fs::path from = (fs::path(write_dir) / files::kOldUnpacked).lexically_normal(), to = fs::path(folder) / "install";
+  // A stopped unpack's or copy's leftovers of a Remake before 1.2.2, beside either (FIXES 155).
+  for (const fs::path& d : {from, to})
+    for (const std::string& line : files::clear_old_stages(d.string())) out.said.push_back("MechWarrior (1989): " + line);
   // Nothing to move, unless a stopped move's mark in L/install is left to clear (the kit finishes it).
   if (!fs::exists(from, ec) && !fs::exists(to / rekit::kMovePartMark, ec)) return out;
   // The kit refuses one folder into itself and `from` inside a non-empty `to`, not an empty `to` inside `from` (filled,

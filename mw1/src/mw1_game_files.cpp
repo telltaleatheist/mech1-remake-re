@@ -2,6 +2,7 @@
 #include "mw1_game_files.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -136,6 +137,25 @@ std::string unpacked_dir(const std::string& write_dir) {
   return (fs::path(write_dir) / kOldUnpacked).lexically_normal().string();
 }
 
+std::vector<std::string> clear_old_stages(const std::string& dest) {
+  std::vector<std::string> said;
+  if (dest.empty()) return said;
+  for (const char* suffix : {".unpacking", ".copying"}) {
+    const fs::path p = fs::path(dest).lexically_normal().string() + suffix;
+    std::error_code ec;
+    const fs::file_status st = fs::symlink_status(p, ec);
+    if (ec || !fs::exists(st)) continue;
+    if (fs::is_symlink(st) || !fs::is_directory(st) || !(fs::is_regular_file(p / kMarker, ec) || fs::is_empty(p, ec))) {
+      said.push_back(p.string() + " is not a folder the launcher made: left");
+      continue;
+    }
+    fs::remove_all(p, ec);
+    said.push_back(ec ? "an earlier stopped copy " + p.string() + " could not be removed (" + ec.message() + ")"
+                      : "an earlier stopped copy removed: " + p.string());
+  }
+  return said;
+}
+
 bool is_ours(const std::string& dir) {
   std::error_code ec;
   return !dir.empty() && fs::is_regular_file(fs::path(dir) / kMarker, ec);
@@ -174,6 +194,7 @@ std::string unpack(const std::string& archive, const std::string& write_dir, std
   // its rights kept), else beside it (rekit/files.h, A folder filled in place; 2026-11-29). A stopped run's stage is
   // cleared first, a stopped put in place finished.
   const fs::path dest = unpacked_dir(write_dir), tmp = rekit::stage_folder(dest.string());
+  for (const std::string& line : clear_old_stages(dest.string())) std::printf("mw1: %s\n", line.c_str());
   std::error_code ec;
   if (!clearable(dest)) return fail("The folder " + dest.string() + " is not one the launcher made: move it away first.");
   if (!clearable(tmp)) return fail("The folder " + tmp.string() + " is not one the launcher made: move it away first.");
@@ -251,6 +272,7 @@ std::string copy_in(const std::string& game, const std::string& write_dir, std::
     return fail("The folder " + game + " holds far more than MechWarrior (1989), which is about 1 MB: nothing was copied. "
                 "Put the game's files in a folder of their own and pick that.");
   const fs::path dest = unpacked_dir(write_dir), tmp = rekit::stage_folder(dest.string());  // inside L/install, as unpack's
+  for (const std::string& line : clear_old_stages(dest.string())) std::printf("mw1: %s\n", line.c_str());
   std::error_code ec;
   if (!clearable(dest)) return fail("The folder " + dest.string() + " is not one the launcher made: move it away first.");
   if (!clearable(tmp)) return fail("The folder " + tmp.string() + " is not one the launcher made: move it away first.");
