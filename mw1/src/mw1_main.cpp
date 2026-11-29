@@ -271,7 +271,7 @@ int main(int argc, char** argv) {
     }
   mw1::Args a = mw1::parse(argc, argv);
   // The Remake's game folder L (kit DESIGN.md, Where a game lives): the Setup's folder, the package's, or the family
-  // folder's MechWarrior 1 Remake; MechWarrior (1989)'s files go into L/install from 1.2.2 (files::unpacked_dir). None
+  // folder's MechWarrior 1 Remake; MechWarrior (1989)'s files go into L/install from 1.2.1 (files::unpacked_dir). None
   // (a development build, a folder holding other files): the user folder's mw1/game, as before. Found, never made here.
   sdlfe::game_folder_name() = {mw1::kGameKey, mw1::kTitle};
   const rekit::GameLocation where = sdlfe::mw3_game_location();
@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
     std::printf("%s\n", rekit::status_json(st).c_str());
     return std::fflush(stdout) == 0 ? 0 : 1;
   }
-  // A Mac app dragged straight into Applications (every Remake before 1.2.2): moved into BattleTech/MechWarrior 1
+  // A Mac app dragged straight into Applications (every Remake before 1.2.1): moved into BattleTech/MechWarrior 1
   // Remake and started again from there (the kit's move_loose_mac_app_at_start), as Pirate's Moon's. Only a player's
   // plain start: the restart through `open` takes no arguments, and a run no player is at never moves anything.
   if (argc == 1 && !platform::pointer_hands_off() && rekit::sdl::move_loose_mac_app_at_start(mw1::kGameKey, mw1::kTitle, [](const std::string& line) {

@@ -439,7 +439,7 @@ TEST(mw1_status_ready_and_missing) {
   }
 }
 
-// The family folder (docs/upgrade-audit.md, 1 and 6): a 1.2.1 user folder, its copy of MechWarrior (1989) in mw1/game
+// The family folder (docs/upgrade-audit.md, 1 and 6): a 1.2.0 user folder, its copy of MechWarrior (1989) in mw1/game
 // (ours: the marker) and named by mw1.cfg, a save planted; the Remake's L a package's folder. The copy moves into
 // L/install, mw1.cfg follows, the save and the other settings stay where they were, and L carries the Remake's mark.
 TEST(mw1_game_folder_takes_the_user_folders_copy) {

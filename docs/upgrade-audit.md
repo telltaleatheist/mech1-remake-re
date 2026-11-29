@@ -27,9 +27,9 @@ What it holds:
 - the logs
 
 **MechWarrior (1989)'s files:**
-- Up to 1.2.1, the user folder's `mw1/game` (our copy, unpacked from a
+- Up to 1.2.0, the user folder's `mw1/game` (our copy, unpacked from a
   download or copied from a picked folder; marker `mw3-launcher-unpacked.txt`).
-- From 1.2.2, `L/install` in the Remake's game folder L (the kit's
+- From 1.2.1, `L/install` in the Remake's game folder L (the kit's
   `game_location`, key `mw1`, "MechWarrior 1 Remake").
 - A player's own folder is read where it is (`mw1_game=` names it) and never
   written.
@@ -46,7 +46,7 @@ those games' own folders.
 | Setup (`{autopf}\MechWarrior 1 Remake`, every release) | the Setup's folder, wherever it is | upgraded in place (one AppId) |
 | Windows zip | its folder, when it holds only the package's files | the folder update swaps it in place (`stay` kept) |
 | Mac app in /Applications or ~/Applications | moved once into `<root>/MechWarrior 1 Remake/` (`move_loose_mac_app_at_start`) | a rename: no second copy |
-| Mac app elsewhere | its folder, when it holds only the app (the dmg's folder from 1.2.2) | the `.app` replaced in place |
+| Mac app elsewhere | its folder, when it holds only the app (the dmg's folder from 1.2.1) | the `.app` replaced in place |
 | AppImage | `~/BattleTech/MechWarrior 1 Remake` | `$APPIMAGE` replaced in place |
 | A launcher-installed copy | its folder | the launcher updates it in place |
 | None of these (a folder holding other files, a development build) | none: the user folder's `mw1/game`, as before | |
@@ -70,7 +70,7 @@ those games' own folders.
      `mw1/game`, which the kit's shared-originals search doesn't look in (a
      game folder's or a user folder's `install/`). So MechWarrior 1 Rebuild
      could not take the Remake's copy and fetched its own.
-     - **Fix:** from 1.2.2 the copy is `L/install`. The first start moves the
+     - **Fix:** from 1.2.1 the copy is `L/install`. The first start moves the
        user folder's `mw1/game` there by the kit's move (a rename, or copied,
        checked, then removed): only our own copy (the marker), only the one
        `mw1.cfg` names, only into a missing or empty folder. Otherwise it
@@ -81,7 +81,7 @@ those games' own folders.
      - Tests: `mw1_game_folder_takes_the_user_folders_copy` (with a save
        planted), `mw1_game_folder_leaves_what_is_not_ours`.
 2. **users-modify in an all-users Setup (found, fixed).** The Remake writes
-   `{app}\install` (MechWarrior (1989)'s files) from 1.2.2, nothing else in
+   `{app}\install` (MechWarrior (1989)'s files) from 1.2.1, nothing else in
    `{app}`. Pirate's Moon's main, run by the Remake with `-nofmv`, converts no
    movies and writes nothing in any game folder.
    - **Fix:** `[Dirs]` `{app}\install`, users-modify for all users, removed
@@ -109,26 +109,26 @@ those games' own folders.
    - The folder update keeps `install/`.
    - Nothing of the player's is in L.
    - The launcher's UNINSTALL of a copy it installed removes the copy's
-     folder, which is L from 1.2.2. That would take `L/install`: our copy of
+     folder, which is L from 1.2.1. That would take `L/install`: our copy of
      MechWarrior (1989), about 1 MB and fetched again from the catalog, never
      a save. The launcher's own item, as for MechWarrior 3 (mech3-re's audit,
      gap 5).
    - **For the notes:** a copy the player unpacked themselves is theirs to
      delete; their saves and settings are in the user folder and stay there.
-6. **The upgrade from 1.2.1 with a save planted.**
-   - Here: `mw1_game_folder_takes_the_user_folders_copy` (a 1.2.1 user
+6. **The upgrade from 1.2.0 with a save planted.**
+   - Here: `mw1_game_folder_takes_the_user_folders_copy` (a 1.2.0 user
      folder, our copy named by `mw1.cfg`, a save in slot 1, a package-like L).
      Afterwards the copy is in `L/install`, `mw1.cfg` names it, the slot
      setting and the other paths are as they were, the save and Pirate's
      Moon's settings are untouched, L is marked `game=mw1`, and a second
      start changes nothing.
-   - On the PC (game_setup_cases): the 1.2.1 Setup for all users, then this
+   - On the PC (game_setup_cases): the 1.2.0 Setup for all users, then this
      one. A standard user's start writes `{app}\install`, the saves are read,
      and one Apps entry remains.
 
 ## 4. Release names
 
-From 1.2.2 the files are `Mech1-Remake-v<v>-win64.zip`,
+From 1.2.1 the files are `Mech1-Remake-v<v>-win64.zip`,
 `Mech1-Remake-Setup-v<v>.exe`, `Mech1-Remake-v<v>-mac.dmg` (the app in a
 "MechWarrior 1 Remake" folder) and `Mech1-Remake-v<v>-x86_64.AppImage`
 (`mw1_release_files.h`, the catalog's rev 13). Released copies ask for

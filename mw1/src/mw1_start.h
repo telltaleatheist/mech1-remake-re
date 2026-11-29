@@ -126,7 +126,7 @@ std::string follow_install(const std::string& dir, bool (*holds)(const std::stri
 
 // The Remake's game folder L (kit DESIGN.md, Where a game lives; `folder` from rekit::game_location for kGameKey and
 // kTitle, "" when there is none) marked once, and the user folder's copy of MechWarrior (1989) (kOldUnpacked, every
-// release before 1.2.2) moved into L/install by the kit's move (a rename, or copied, checked and then removed): only
+// release before 1.2.1) moved into L/install by the kit's move (a rename, or copied, checked and then removed): only
 // our own copy (its marker), only the one mw1.cfg names, only into a missing or empty folder; else it stays and is
 // read where it is. mw1.cfg's mw1_game= follows the move. `program` for the mark's record.
 inline constexpr const char* kGameKey = "mw1";  // the catalog's, and the game folder's mark

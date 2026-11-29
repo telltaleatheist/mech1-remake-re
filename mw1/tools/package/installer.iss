@@ -3,12 +3,12 @@
 ; files:
 ;   iscc /DAppVersion=<mw1-vX.Y.Z> /DFileVersion=<vX.Y.Z> /DDist=<the package folder> /O<out dir> mw1\tools\package\installer.iss
 ; Out: Mech1-Remake-Setup-<vX.Y.Z>.exe, beside Mech1-Remake-<vX.Y.Z>-win64.zip (the zip stays: the launcher
-; installs MW1 from it, never from the Setup). Releases before 1.2.2 were MW1-Remake-Setup-<mw1-vX.Y.Z>.exe, the name
+; installs MW1 from it, never from the Setup). Releases before 1.2.1 were MW1-Remake-Setup-<mw1-vX.Y.Z>.exe, the name
 ; released copies' updates ask for: a byte copy under it rides on every release (tools/package/old_names.txt).
 ; It installs to Program Files\MechWarrior 1 Remake with a Start-menu shortcut (a desktop one ticked by default) and
 ; an uninstaller. Its own AppId, folder, shortcut names and uninstall entry, none shared with MechWarrior 3
 ; Rebuild's or Pirate's Moon Rebuild's installers, so the three install, upgrade and uninstall apart. The game writes
-; in its folder only install\ (MechWarrior (1989)'s files, from 1.2.2: the Remake's game folder L, kit DESIGN.md,
+; in its folder only install\ (MechWarrior (1989)'s files, from 1.2.1: the Remake's game folder L, kit DESIGN.md,
 ; Where a game lives); the player's settings, saves and the paths to the games live in
 ; %APPDATA%\BattleTech\MechWarrior 1 Remake (MicroProse's before 1.1.0), which the uninstaller leaves alone. No file of any game is in the
 ; installer. PM's own tools\windows\installer.iss is left as it is, so merges from mech3-pm-re never meet this file.
