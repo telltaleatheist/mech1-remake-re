@@ -473,6 +473,34 @@ TEST(mw1_game_folder_takes_the_user_folders_copy) {
   EXPECT(mw1::settle_game_folder(l.string(), wd.string(), "").install.empty() && text(l / "install" / "BTECH.EXE") == "btech");
 }
 
+// Never a folder into itself (review, 2026-11-29): L inside the old copy, its install/ empty (the kit would fill it,
+// then remove the old copy with L in it), and the user folder inside L's install/: nothing moves, nothing goes.
+TEST(mw1_game_folder_never_moves_a_folder_into_itself) {
+  const fs::path d = fresh("mw1_game_folder_into_itself");
+  auto put = [](const fs::path& p, const std::string& t) { fs::create_directories(p.parent_path()), std::ofstream(p, std::ios::binary) << t; };
+  auto text = [](const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  };
+  const auto plant = [&](const fs::path& wd, const fs::path& l) {
+    const fs::path old = wd / "mw1" / "game";
+    put(old / "BTECH.EXE", "btech"), put(old / "mw3-launcher-unpacked.txt", "ours\n");
+    mw1::Installs saved;
+    saved.mw1 = old.string();
+    EXPECT(mw1::write_cfg(wd.string(), saved));
+    put(l / "mw1", "program");
+    put(l / "rebuild-files.sha256", rekit::sha256_path_hex(l / "mw1") + "  mw1\n");
+    fs::create_directories(l / "install");
+    const mw1::GameFolderSettle g = mw1::settle_game_folder(l.string(), wd.string(), "");
+    for (const std::string& line : g.said) std::printf("  %s\n", line.c_str());
+    EXPECT(g.install.empty() && text(old / "BTECH.EXE") == "btech" && text(l / "mw1") == "program");
+  };
+  const fs::path wd = d / "inside" / "user";
+  plant(wd, wd / "mw1" / "game" / "BattleTech" / "MechWarrior 1 Remake");  // L inside the old copy
+  const fs::path l = d / "outside" / "MechWarrior 1 Remake";
+  plant(l / "install" / "user", l);  // the user folder inside L/install
+}
+
 // What is not ours to move stays and is read where it is: a copy without our marker (the player's own), a copy
 // mw1.cfg does not name (the player chose another since), and any copy when L/install already holds files.
 TEST(mw1_game_folder_leaves_what_is_not_ours) {

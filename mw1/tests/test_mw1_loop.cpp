@@ -4865,7 +4865,8 @@ TEST(mw1_menu_new_campaign_plays_the_intro_then_the_hub_headless) {
     for (const std::string& l : menu_later) std::printf(" [%s]", l.c_str());
     std::printf("\n  intro: %.1f s, narration %d, grey %d white %d picture %d; options %d, quit asked %d\n", intro_seconds, narration, grey,
                 white, picture, options_seen, quit_asked);
-    EXPECT(step >= 9 && grey && white && picture && intro_seconds > 30.0f);
+    EXPECT(step >= 9 && picture && intro_seconds > 30.0f);
+    EXPECT((grey && white) == with_mw1);  // the narration's grey then white lines come with MW1's install only
     EXPECT(intro_art);  // FIXES.md item 88
     EXPECT(narration == with_mw1);  // MW1's ten lines with its install; without it, none (black, then the picture)
     EXPECT(r.boxes.size() == 1);  // PM's quit box alone: a first campaign isn't asked about

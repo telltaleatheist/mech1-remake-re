@@ -343,6 +343,40 @@ std::string follow_install(const std::string& dir, bool (*holds)(const std::stri
   return dir;
 }
 
+namespace {
+// Whether `inner` is `outer` or inside it: by the file system's identity at each level up (any spelling, case or
+// link), and by the names of the canonical paths, case-insensitive on Windows and the Mac, where they don't exist
+// (mech3-re's mw3_recipe.cpp, the same).
+bool holds(const fs::path& outer, const fs::path& inner) {
+  std::error_code ec;
+  if (fs::exists(outer, ec))
+    for (fs::path p = inner; !p.empty(); p = p.parent_path()) {
+      std::error_code e;
+      if (fs::exists(p, e) && fs::equivalent(p, outer, e)) return true;
+      if (p == p.parent_path()) break;
+    }
+  const auto norm = [](const fs::path& x) {
+    std::error_code e;
+    fs::path c = fs::weakly_canonical(x, e);
+    if (e) c = fs::absolute(x, e);
+    c = c.lexically_normal();
+    return c.filename().empty() && c.has_relative_path() ? c.parent_path() : c;
+  };
+  const auto same_name = [](std::string a, std::string b) {
+#if defined(_WIN32) || defined(__APPLE__)
+    for (std::string* t : {&a, &b})
+      for (char& ch : *t) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+#endif
+    return a == b;
+  };
+  const fs::path o = norm(outer), i = norm(inner);
+  auto ii = i.begin();
+  for (auto oi = o.begin(); oi != o.end(); ++oi, ++ii)
+    if (ii == i.end() || !same_name(oi->string(), ii->string())) return false;
+  return true;
+}
+}  // namespace
+
 GameFolderSettle settle_game_folder(const std::string& folder, const std::string& write_dir, const std::string& program) {
   GameFolderSettle out;
   if (folder.empty() || write_dir.empty()) return out;
@@ -357,6 +391,12 @@ GameFolderSettle settle_game_folder(const std::string& folder, const std::string
   const fs::path from = (fs::path(write_dir) / files::kOldUnpacked).lexically_normal(), to = fs::path(folder) / "install";
   // Nothing to move, unless a stopped move's mark in L/install is left to clear (the kit finishes it).
   if (!fs::exists(from, ec) && !fs::exists(to / rekit::kMovePartMark, ec)) return out;
+  // The kit refuses one folder into itself and `from` inside a non-empty `to`, not an empty `to` inside `from` (filled,
+  // then `from` removed with it): any overlap refused here (review, 2026-11-29).
+  if (holds(from, to) || holds(to, from)) {
+    out.said.push_back("MechWarrior (1989): " + from.string() + " and " + to.string() + " are one folder, or one holds the other: nothing moved");
+    return out;
+  }
   Installs saved = read_cfg(write_dir);
   const rekit::InstallMove m = rekit::move_user_install(from.string(), to.string(), files::is_ours, saved.mw1);
   out.said.push_back("MechWarrior (1989): " + m.why);
