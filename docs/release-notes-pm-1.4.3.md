@@ -9,8 +9,8 @@ download names. Your pilots, saves, settings and mods stay where they are.
 - **Pirate's Moon lives in the BattleTech folder.** On Windows the Setup
   installs into `BattleTech\Pirate's Moon` (just for you to start with; an
   install for everyone stays one). On the Mac the app moves once from
-  Applications into `BattleTech/Pirate's Moon`; on Linux the game's folder is
-  `~/BattleTech/Pirate's Moon`.
+  Applications into `Applications/BattleTech/Pirate's Moon`; on Linux the
+  game's folder is `~/BattleTech/Pirate's Moon`.
 - **The original game's files go with it.** The copy the game made of your
   Pirate's Moon files, and the movies it converted from them, move into the
   game's folder at its first start, checked file by file before the old copy
