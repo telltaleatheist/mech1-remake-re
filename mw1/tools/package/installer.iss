@@ -23,10 +23,19 @@
   #error Give /DDist=<the package folder> (package.cmd does).
 #endif
 
+; The AppId (without braces): /DMw1AppId= replaces it only for the Windows install checks (Setup twins), so a check
+; never touches a real install's registration.
+#ifndef Mw1AppId
+  #define Mw1AppId "C33F5AC5-1EFA-4952-81EA-A76A9A48AF28"
+#endif
+; Inno's AppId spells a leading { as {{; the registration's key name ([Code]).
+#define Mw1AppIdSetting "{{" + Mw1AppId + "}"
+#define Mw1KeyName "{" + Mw1AppId + "}_is1"
+
 [Setup]
 ; The same AppId every version: a new installer upgrades the old install in place. MW1's own (MW3's and PM's are
 ; their installers' own).
-AppId={{C33F5AC5-1EFA-4952-81EA-A76A9A48AF28}
+AppId={#Mw1AppIdSetting}
 AppName=MechWarrior 1 Remake
 AppVersion={#AppVersion}
 AppVerName=MechWarrior 1 Remake {#AppVersion}
@@ -66,6 +75,8 @@ Name: "{app}\install"; Permissions: users-modify; Check: IsAdminInstallMode
 
 [Files]
 Source: "{#Dist}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The files earlier Setups installed, by name and sum, for an old install with no record ([Code], ClearOldInstall).
+Source: "known-files.txt"; DestDir: "{tmp}"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\MechWarrior 1 Remake"; Filename: "{app}\mw1.exe"; WorkingDir: "{app}"
@@ -122,7 +133,7 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  Result := not RefuseOtherScope('MechWarrior 1 Remake', '{C33F5AC5-1EFA-4952-81EA-A76A9A48AF28}_is1');
+  Result := not RefuseOtherScope('MechWarrior 1 Remake', '{#Mw1KeyName}');
 end;
 
 // The game folder's mark (the kit's game_location, key mw1), as MechWarrior 3's Setup writes its own (2026-11-29): in an
@@ -141,6 +152,298 @@ begin
   Lines[0] := MarkWords;
   Lines[1] := 'game=' + GameKey;
   Result := SaveStringsToUTF8FileWithoutBOM(AddBackslash(Dir) + Mark, Lines, False);
+end;
+
+// --- From mech3-re's tools/windows/installer.iss, as they are (the shared pieces, 2026-11-28; the old-installs pass,
+// 2026-11-29). ---
+var
+  Notes: String;
+
+procedure Say(const S: String);
+begin
+  Log('MechWarrior 1 Remake Setup: ' + S);
+end;
+
+// Said in the log and on the finish page.
+procedure Note(const S: String);
+begin
+  Say(S);
+  if Notes <> '' then Notes := Notes + #13#10#13#10;
+  Notes := Notes + S;
+end;
+
+// A UTF-8 file's text, decoded by Windows (LoadStringFromFile's bytes through the ANSI code page lose every letter
+// outside it). False (Text '') when the file can't be read or isn't UTF-8; a BOM is dropped.
+function MultiByteToWideChar(CodePage, Flags: Cardinal; const Src: AnsiString; SrcLen: Integer; Dst: String; DstLen: Integer): Integer;
+  external 'MultiByteToWideChar@kernel32.dll stdcall';
+
+function ReadUtf8File(const Path: String; var Text: String): Boolean;
+var
+  Raw: AnsiString;
+  N: Integer;
+begin
+  Text := '';
+  Result := False;
+  if not LoadStringFromFile(Path, Raw) then exit;
+  if Length(Raw) = 0 then begin
+    Result := True;
+    exit;
+  end;
+  N := MultiByteToWideChar(65001, 8, Raw, Length(Raw), Text, 0);  // CP_UTF8, MB_ERR_INVALID_CHARS
+  if N <= 0 then exit;
+  SetLength(Text, N);
+  if MultiByteToWideChar(65001, 8, Raw, Length(Raw), Text, N) <> N then begin
+    Text := '';
+    exit;
+  end;
+  if Ord(Text[1]) = $FEFF then Delete(Text, 1, 1);
+  Result := True;
+end;
+
+// S without spaces, tabs and line ends at either end, by index (Inno's Trim takes text through the ANSI code page).
+function TrimText(const S: String): String;
+var
+  A, B: Integer;
+begin
+  A := 1;
+  B := Length(S);
+  while (A <= B) and ((S[A] = ' ') or (S[A] = #9) or (S[A] = #13) or (S[A] = #10)) do A := A + 1;
+  while (B >= A) and ((S[B] = ' ') or (S[B] = #9) or (S[B] = #13) or (S[B] = #10)) do B := B - 1;
+  Result := Copy(S, A, B - A + 1);
+end;
+
+// A segment Windows reads as the folder itself or its parent: only dots, spaces and tabs, or empty.
+function DotsOnly(const Part: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 1 to Length(Part) do
+    if (Part[I] <> '.') and (Part[I] <> ' ') and (Part[I] <> #9) then Result := False;
+end;
+
+// A record's path that stays inside its folder: relative ('/' made '\'), no drive, UNC, leading separator, ':' or
+// dots-only segment.
+function SafeRel(var Rel: String): Boolean;
+var
+  Rest, Part: String;
+  I: Integer;
+begin
+  StringChangeEx(Rel, '/', '\', True);
+  Result := (Rel <> '') and (Rel[1] <> '\') and (Pos(':', Rel) = 0);
+  Rest := Rel + '\';
+  while Result and (Rest <> '') do begin
+    I := Pos('\', Rest);
+    Part := Copy(Rest, 1, I - 1);
+    Rest := Copy(Rest, I + 1, MaxInt);
+    if DotsOnly(Part) then Result := False;
+  end;
+  if not Result then Say('skipped a line of rebuild-files.sha256 that leaves its folder: ' + Rel);
+end;
+
+function MarkedForUs(const Dir: String): Boolean;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  if not LoadStringsFromFile(AddBackslash(Dir) + Mark, Lines) then exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if TrimText(Lines[I]) = 'game=' + GameKey then Result := True;
+end;
+
+// Dir holds nothing but our mark.
+function OnlyMarkLeft(const Dir: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := True;
+  if FindFirst(AddBackslash(Dir) + '*', F) then
+    try
+      repeat
+        if (F.Name <> '.') and (F.Name <> '..') and (CompareText(F.Name, Mark) <> 0) then begin
+          Result := False;
+          break;
+        end;
+      until not FindNext(F);
+    finally
+      FindClose(F);
+    end;
+end;
+
+function HoldsAnything(const Dir: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := False;
+  if not FindFirst(AddBackslash(Dir) + '*', F) then exit;
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') then Result := True;
+    until Result or not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
+// Old installs no uninstaller points to (re-setup-kit docs/plan-old-installs.md; the kit's clear_old_installs at the
+// game's start is the same rule). A folder is cleared only when it is not this install's, not a registered
+// InstallLocation of this AppId, a real folder (never a link or junction), and holds Inno's unins000.dat or .exe: a
+// zip copy, our mark alone or the player's folder never qualifies. Only what we shipped there goes, each file only
+// while its SHA-256 is the one we shipped: the lines of its rebuild-files.sha256, else (a Setup before mw1-v1.2.0,
+// which wrote no record) known-files.txt beside this script (every name and sum an earlier zip held). Never a file in
+// install\ or mods\ (the player's). A changed file stays and is said on the finish page; a folder cleared whole is
+// said in the log only.
+function IsLinkOrJunction(const Dir: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := True;
+  if not FindFirst(RemoveBackslash(Dir), F) then exit;
+  try
+    Result := (F.Attributes and $400) <> 0;  // FILE_ATTRIBUTE_REPARSE_POINT
+  finally
+    FindClose(F);
+  end;
+end;
+
+function IsRegisteredAt(const Dir, KeyName: String): Boolean;
+var
+  Key, Loc: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + KeyName;
+  Result := False;
+  if RegQueryStringValue(HKCU, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+  if RegQueryStringValue(HKLM32, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+  if IsWin64 and RegQueryStringValue(HKLM64, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
+end;
+
+function IsOldInstall(const Dir: String): Boolean;
+begin
+  Result := DirExists(Dir) and (CompareText(Dir, RemoveBackslash(ExpandConstant('{app}'))) <> 0) and
+            not IsRegisteredAt(Dir, '{#Mw1KeyName}') and
+            not IsLinkOrJunction(Dir) and
+            (FileExists(AddBackslash(Dir) + 'unins000.dat') or FileExists(AddBackslash(Dir) + 'unins000.exe'));
+end;
+
+// install\ and mods\: never followed.
+function PlayersPart(const Rel: String): Boolean;
+var
+  First: String;
+begin
+  First := Rel;
+  if Pos('\', First) > 0 then First := Copy(First, 1, Pos('\', First) - 1);
+  Result := (CompareText(First, 'install') = 0) or (CompareText(First, 'mods') = 0);
+end;
+
+function SumOf(const Path: String): String;
+begin
+  Result := '';
+  try
+    Result := Lowercase(GetSHA256OfFile(Path));
+  except
+    Result := '';
+  end;
+end;
+
+// Removes Rel from Dir when its sum is Sum; then the folders it leaves empty. True when removed.
+function RemoveIfOurs(const Dir, Rel, Sum: String): Boolean;
+var
+  Up: String;
+begin
+  Result := False;
+  if not FileExists(AddBackslash(Dir) + Rel) or (SumOf(AddBackslash(Dir) + Rel) <> Lowercase(Sum)) then exit;
+  Result := DeleteFile(AddBackslash(Dir) + Rel);
+  Up := ExtractFileDir(AddBackslash(Dir) + Rel);
+  while (Length(Up) > Length(Dir)) and RemoveDir(Up) do Up := ExtractFileDir(Up);
+end;
+
+procedure ClearOldInstall(const Dir: String);
+var
+  Text, Rel, Sum, Kept: String;
+  Lines, Done: TStringList;
+  I, Gone, Stayed: Integer;
+  ByTable: Boolean;
+begin
+  if not IsOldInstall(Dir) then exit;
+  Gone := 0;
+  Stayed := 0;
+  Kept := '';
+  ByTable := not ReadUtf8File(AddBackslash(Dir) + 'rebuild-files.sha256', Text);
+  if ByTable then begin
+    ExtractTemporaryFile('known-files.txt');
+    if not ReadUtf8File(ExpandConstant('{tmp}\known-files.txt'), Text) then begin
+      Say('the known-files table could not be read: ' + Dir + ' left there');
+      exit;
+    end;
+  end;
+  Lines := TStringList.Create;
+  Done := TStringList.Create;
+  try
+    Lines.Text := Text;
+    for I := 0 to Lines.Count - 1 do begin
+      if (Length(Lines[I]) < 67) or (Lines[I][1] = '#') then continue;
+      Sum := Copy(Lines[I], 1, 64);
+      Rel := TrimText(Copy(Lines[I], 66, MaxInt));  // "<64 hex>  <path>"
+      if (Rel <> '') and (Rel[1] = '*') then Rel := Copy(Rel, 2, MaxInt);
+      if (Rel = '') or not SafeRel(Rel) then continue;
+      if PlayersPart(Rel) then begin
+        Say(Rel + ': in the player''s folders, never removed');
+        continue;
+      end;
+      if Done.IndexOf(Lowercase(Rel)) >= 0 then continue;
+      if RemoveIfOurs(Dir, Rel, Sum) then begin
+        Gone := Gone + 1;
+        Done.Add(Lowercase(Rel));
+      end;
+    end;
+    // What we shipped that is still there (changed since): said. The table lists a name once per sum, so a file is
+    // kept only when none of its sums matched.
+    for I := 0 to Lines.Count - 1 do begin
+      if (Length(Lines[I]) < 67) or (Lines[I][1] = '#') then continue;
+      Rel := TrimText(Copy(Lines[I], 66, MaxInt));
+      if (Rel <> '') and (Rel[1] = '*') then Rel := Copy(Rel, 2, MaxInt);
+      if (Rel = '') or not SafeRel(Rel) or PlayersPart(Rel) or (Done.IndexOf(Lowercase(Rel)) >= 0) then continue;
+      if FileExists(AddBackslash(Dir) + Rel) then begin
+        Done.Add(Lowercase(Rel));
+        Stayed := Stayed + 1;
+        if Stayed <= 5 then begin
+          if Kept <> '' then Kept := Kept + ', ';
+          Kept := Kept + Rel;
+        end;
+      end;
+    end;
+  finally
+    Lines.Free;
+    Done.Free;
+  end;
+  if not ByTable then DeleteFile(AddBackslash(Dir) + 'rebuild-files.sha256');
+  DeleteFile(AddBackslash(Dir) + 'unins000.exe');
+  DeleteFile(AddBackslash(Dir) + 'unins000.dat');
+  DeleteFile(AddBackslash(Dir) + 'unins000.msg');
+  // The mark goes only with the folder: one still holding anything keeps it (the game's start finds the folder by it).
+  if not HoldsAnything(Dir) or (OnlyMarkLeft(Dir) and MarkedForUs(Dir) and DeleteFile(AddBackslash(Dir) + Mark)) then RemoveDir(Dir);
+  if ByTable then Say(Dir + ': by name and sum, no record');
+  if not DirExists(Dir) then Say('The earlier MechWarrior 1 Remake folder ' + Dir + ' was removed (' + IntToStr(Gone) + ' files).')
+  else if Stayed > 0 then begin
+    if Stayed > 5 then Kept := Kept + ', and ' + IntToStr(Stayed - 5) + ' more';
+    Note('The earlier MechWarrior 1 Remake folder ' + Dir + ' was cleared; these files in it were changed since and stayed: ' + Kept + '.');
+  end else
+    Note('The earlier MechWarrior 1 Remake folder ' + Dir + ' was cleared; what is left in it is yours and stayed.');
+end;
+
+// The folders an earlier Setup of ours used: the one default so far, in both scopes (the other scope's copy, or this
+// one's when this install went elsewhere).
+procedure ClearOldInstalls();
+begin
+  ClearOldInstall(ExpandConstant('{commonpf64}\MechWarrior 1 Remake'));
+  ClearOldInstall(ExpandConstant('{userpf}\MechWarrior 1 Remake'));
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (Notes <> '') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + Notes;
 end;
 
 // What a stopped unpack or copy of a Remake before 1.2.2 left beside install\ (install.unpacking, install.copying, in
@@ -175,6 +478,7 @@ begin
   if MarkFolder(App) then Log('MechWarrior 1 Remake Setup: the game folder marked: ' + App)
   else Log('MechWarrior 1 Remake Setup: the game folder could not be marked: ' + App);
   ClearOldStages(App);
+  ClearOldInstalls();
 end;
 
 // The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
