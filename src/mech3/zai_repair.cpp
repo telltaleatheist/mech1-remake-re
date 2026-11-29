@@ -240,6 +240,9 @@ bool refit_order_pm(Brain& b) {
   const int32_t up = h.dock_count();
   RepairBehaviour temp;  // 0x004e02a0, on the stack
   if (!pm_order_leavable(b) || up <= 0) return false;
+  // FIX (bug), as MW3's refit_order: a pilot already under a repair (PM's state) keeps it (confirm_refit).
+  if (zfix::options().fixed && !b.orders.empty() && b.current().state)
+    if (const Behaviour* beh = b.current().state->behaviour(); beh && beh->kind == StepKind::Repair) return true;
   const zgame::Handle v = b.controls ? b.controls->vehicle() : 0;
   if (!h.mfb_ask(v)) return false;  // 0x0047ca60 with [0x0062fc18]
   if (!repair_possible(&b.current())) return false;  // 0x004e02c0

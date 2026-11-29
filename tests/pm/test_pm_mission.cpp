@@ -490,6 +490,11 @@ static bool g_refit_point = false, g_refit_done = false;
 // pm-tests 35's run (PM_REPAIR_AFTER): her order's answer, her legs then and at the end, down on the point, done.
 static int g_mate_order = -1;
 static float g_mate_legs0 = -1, g_mate_legs1 = -1;
+// PM_REPAIR_SECOND=<dock front>: a second order (12, or FOLLOW with PM_REPAIR_FOLLOW) once the dock is there for her.
+static int g_second_answer = -1, g_repairs_left = -1;
+static bool g_down_at_end = false;
+static size_t g_orders_at_end = 0;
+static float g_to_player_at_order = 0, g_to_player_at_end = 0;
 static bool g_mate_docked = false, g_mate_done = false;
 static float g_fall_lowest = 1e9f, g_fall_died_at = 1e9f;
 static bool g_fall_failed = false, g_fall_ai_dead = false;
@@ -871,7 +876,32 @@ static void kill_run(const char* which, bool quick) {
                       std::hypot(m[0] - point[0], m[2] - point[2]), dm.powered_down ? 1 : 0, pm_kill_leg_armor(mate),
                       typeid(*brain->current().state).name());
         }
-        if (t > 12000 || (ordered >= 0 && t > ordered + 3600)) done = true;
+        auto to_player = [&] {
+          float a[3], b[3];
+          mech3::mech_world_position(mate, a);
+          mech3::mech_world_position(player, b);
+          return std::hypot(a[0] - b[0], a[2] - b[2]);
+        };
+        static bool second_given = false;
+        if (const char* sa = std::getenv("PM_REPAIR_SECOND");
+            sa && ordered >= 0 && !second_given && d.front == std::atoi(sa) && d.requester == mate) {
+          second_given = true;
+          const int ord = std::getenv("PM_REPAIR_FOLLOW") ? 8 : 12;
+          g_to_player_at_order = to_player();
+          g_second_answer = brain->lance_order(ord, ord == 8 ? mech3::ai::brain_hooks().targetable(brain->controls->vehicle())->player_contact : nullptr);
+          std::printf("  t %d: her order %d answers %d (dock %d)\n", t, ord, g_second_answer, d.front);
+        }
+        if (t > 12000 || (ordered >= 0 && t > ordered + 3600)) {
+          mech3::LaunchedMech dm;
+          mech3::describe_mech(mate, &dm);
+          g_down_at_end = dm.powered_down, g_orders_at_end = brain->orders.size(), g_repairs_left = 0;
+          for (const mech3::ai::Order& o : brain->orders) {
+            const mech3::ai::Behaviour* beh = o.state ? o.state->behaviour() : nullptr;
+            g_repairs_left += beh && beh->kind == mech3::ai::StepKind::Repair;
+          }
+          g_to_player_at_end = to_player();
+          done = true;
+        }
         return;
       }
       if (t == 40 && brain) {
@@ -2883,6 +2913,39 @@ TEST(pm_c1m1_lancemate_repairs_at_the_dock) {
       } else {
         EXPECT(g_mate_order == 0 && !g_mate_docked);
       }
+      std::fflush(nullptr);
+      _exit(check::failures ? 1 : 0);
+    }
+    int status = 1;
+    status = check::wait_child(child);
+    EXPECT(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+  }
+#endif
+}
+
+// A play report on MW3 (2026-11-29; MW3's mission_c4m1_alan_powers_up_after_the_field_bases_headless): a lancemate sent
+// to repair again while powered down on the dock. In c1m1 at the mobile dock, after the player's own repair, Epona sent
+// (order 12); a second order 12 when the dock is at deploy (3), repair (4) or close (5) for her, and FOLLOW at the repair.
+// With the fix she keeps the repair she has (nothing pushed) and comes up; FOLLOW pops it and she powers up (60 m off,
+// within her follow distance). Without it, under PM_AI=1 (0x004fb850) the close's order is taken and she stays down.
+TEST(pm_c1m1_lancemate_sent_to_repair_twice_powers_up) {
+#if !defined(_WIN32)
+  struct Case { const char* second; bool follow; };
+  const Case cases[] = {{"3", false}, {"4", false}, {"5", false}, {"4", true}};
+  for (const Case& k : cases) {
+    std::fflush(nullptr);
+    const pid_t child = check::fork_child();
+    if (child == 0) {
+      setenv("PM_REPAIR", "4041,-3388", 1);
+      setenv("PM_REPAIR_AFTER", "1", 1);
+      setenv("PM_REPAIR_SECOND", k.second, 1);
+      if (k.follow) setenv("PM_REPAIR_FOLLOW", "1", 1);
+      g_refit_done = true;  // the end is checked here
+      kill_run("0,1,1", true);
+      std::printf("  second %s%s: first %d, second %d; at the end down %d, orders %zu, repairs among them %d; to the player %.0f -> %.0f m\n",
+                  k.second, k.follow ? " (FOLLOW)" : "", g_mate_order, g_second_answer, g_down_at_end ? 1 : 0, g_orders_at_end,
+                  g_repairs_left, g_to_player_at_order, g_to_player_at_end);
+      EXPECT(g_mate_order == 1 && g_second_answer == 1 && !g_down_at_end && g_repairs_left == 0);  // FOLLOW: up, the repair popped
       std::fflush(nullptr);
       _exit(check::failures ? 1 : 0);
     }
