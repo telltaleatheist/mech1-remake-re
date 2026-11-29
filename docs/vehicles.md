@@ -1201,6 +1201,14 @@ BrainHooks (`bases_alive`, `mfb_ask`, `has_mcb`, `dock_point`,
   (on the point, said once; the exe's path on c2m1, the same wait and
   nothing said; 30 m off, taken in; a new call between two F10s, the second
   taking him in once the player steps off).
+  Pirate's Moon's AI (PM_AI=1) does not hold her: its walk (0x4e0790) brings
+  her in beside the player and she powers down; the deploy rests her on the
+  point, the player pushes her more than 6.5 m off it, phase 7 lets go
+  (powered up, popped) and the deploy aborts ("aborted", the bases
+  released). So nothing is said there and no repair happens until the point
+  is clear (`pm_c1m1_lancemate_with_the_player_on_the_point`, both settings).
+  PM's refit 0x4fb850 has the same second-refit fix and asks the dock again
+  (`pm_c1m1_lancemate_sent_to_repair_twice_powers_up`, its new-call case).
 
 The repair itself is the dock's (Mech::repair at the repair state's end):
 the lancemate is repaired as the player would be, from the player's store.

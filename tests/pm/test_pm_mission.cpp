@@ -88,6 +88,7 @@
 #include "mech3/app_mech.h"
 #include "mech3/mech_control.h"
 #include "mech3/zai_target.h"
+#include "upgrades/lance/repair_wait.h"
 #include "mech3/mech_pocket.h"
 #include "mech3/pocket_panel.h"
 #include "mech3/zai_wire_orders_pm.h"
@@ -493,6 +494,7 @@ static int g_second_answer = -1, g_repairs_left = -1;
 static bool g_down_at_end = false;
 static size_t g_orders_at_end = 0;
 static float g_to_player_at_order = 0, g_to_player_at_end = 0;
+static float g_point_at_end = -1;  // her distance from the dock point at the end
 static bool g_mate_docked = false, g_mate_done = false;
 static float g_fall_lowest = 1e9f, g_fall_died_at = 1e9f;
 static bool g_fall_failed = false, g_fall_ai_dead = false;
@@ -839,11 +841,13 @@ static void kill_run(const char* which, bool quick) {
         if ((d.front == 0 || d.front == 7) && closed >= 0 && idle < 0) idle = t, mech3::mech_power(player, 0);
         if (idle >= 0 && t == idle + 120) {  // walked off the dock, then the order
           const float off[3] = {point[0] + 60, pm_kill_ground(point[0] + 60, point[1] + 100.0f, point[2]), point[2]};
-          mech3::move_mech(player, off, 0.0f);
+          if (!std::getenv("PM_REPAIR_STAY")) mech3::move_mech(player, off, 0.0f);  // PM_REPAIR_STAY: on the point
           const float m[3] = {point[0] + 40, pm_kill_ground(point[0] + 40, point[1] + 100.0f, point[2] + 30), point[2] + 30};
           mech3::move_mech(mate, m, 0.0f);
           pm_kill_hurt(mate);
         }
+        if (std::getenv("PM_REPAIR_RECALL") && idle >= 0 && (t == idle + 150 || t == idle + 160))
+          mech3::program_mcb_command(player);  // M, M first, as the play report: the parked dock to contact, the player its requester
         if (idle >= 0 && t == idle + 180) {
           ordered = t;
           std::printf("  after the repair: bases alive %d, mfb ask %d, repair possible %d\n", mech3::program_bases_alive(),
@@ -880,6 +884,16 @@ static void kill_run(const char* which, bool quick) {
           mech3::mech_world_position(player, b);
           return std::hypot(a[0] - b[0], a[2] - b[2]);
         };
+        static int recall_at = -1;  // PM_REPAIR_RECALL: the dock in contact for her, the MFB cancelled and called again
+        if (std::getenv("PM_REPAIR_RECALL") && ordered >= 0) {  // (M, M, M: the player its requester), then her second order
+          if (recall_at < 0 && t > ordered && d.front == 2 && d.requester == mate) recall_at = t;  // her first order taken
+          if (recall_at >= 0 && (t == recall_at + 10 || t == recall_at + 100 || t == recall_at + 110)) mech3::program_mcb_command(player);
+          if (recall_at >= 0 && t == recall_at + 115) {
+            g_second_answer = brain->lance_order(12, nullptr);
+            std::printf("  t %d: her second order 12 answers %d (dock %d, requester %s)\n", t, g_second_answer, d.front,
+                        d.requester == mate ? "her" : d.requester == player ? "player" : "other");
+          }
+        }
         static bool second_given = false;
         if (const char* sa = std::getenv("PM_REPAIR_SECOND");
             sa && ordered >= 0 && !second_given && d.front == std::atoi(sa) && d.requester == mate) {
@@ -898,6 +912,9 @@ static void kill_run(const char* which, bool quick) {
             g_repairs_left += beh && beh->kind == mech3::ai::StepKind::Repair;
           }
           g_to_player_at_end = to_player();
+          float m[3];
+          mech3::mech_world_position(mate, m);
+          g_point_at_end = std::hypot(m[0] - point[0], m[2] - point[2]);
           done = true;
         }
         return;
@@ -2873,6 +2890,43 @@ TEST(pm_c1m1_lancemate_repairs_at_the_dock) {
 #endif
 }
 
+// MW3's mission_c4m1_lancemate_waits_for_the_field_base_point_to_clear_headless on Pirate's Moon: in c1m1 after the
+// player's own repair at the mobile dock, Epona sent (order 12) while the player stays on the point. Under MW3's AI
+// (PM_AI=0) its steering (0x004ce860) holds her about 30 m out, and she says so once (Small fixes). Under PM's AI she
+// walks in beside the player and powers down; the deploy puts her on the point, the player pushes her more than 6.5 m
+// off it, her state (0x004e0790, phase 7) lets go and the deploy aborts: no hold, nothing said, no repair.
+TEST(pm_c1m1_lancemate_with_the_player_on_the_point) {
+#if !defined(_WIN32)
+  const bool pm_ai = !(std::getenv("PM_AI") && std::strcmp(std::getenv("PM_AI"), "0") == 0);
+  std::fflush(nullptr);
+  const pid_t child = check::fork_child();
+  if (child == 0) {
+    setenv("PM_REPAIR", "4041,-3388", 1);
+    setenv("PM_REPAIR_AFTER", "1", 1);
+    setenv("PM_REPAIR_STAY", "1", 1);
+    g_refit_done = true;  // the end is checked here
+    upgrades::repair_wait_said().clear();
+    kill_run("0,1,1", true);
+    const auto& said = upgrades::repair_wait_said();
+    std::printf("  PM_AI=%d: order %d, docked %d, done %d, %.1f m from the point at the end, said %zu%s%s\n", pm_ai ? 1 : 0,
+                g_mate_order, g_mate_docked ? 1 : 0, g_mate_done ? 1 : 0, g_point_at_end, said.size(), said.empty() ? "" : ": ",
+                said.empty() ? "" : said[0].c_str());
+    EXPECT(g_mate_order == 1 && !g_mate_done);
+    if (pm_ai) {
+      EXPECT(said.empty());
+    } else {
+      EXPECT(!g_mate_docked && g_point_at_end > 25.0f && g_point_at_end < 35.0f);
+      EXPECT(said.size() == 1 && said[0].find(": waiting for the field base point to clear") != std::string::npos);
+    }
+    std::fflush(nullptr);
+    _exit(check::failures ? 1 : 0);
+  }
+  int status = 1;
+  status = check::wait_child(child);
+  EXPECT(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+#endif
+}
+
 // A play report on MW3 (2026-11-29; MW3's mission_c4m1_alan_powers_up_after_the_field_bases_headless): a lancemate sent
 // to repair again while powered down on the dock. In c1m1 at the mobile dock, after the player's own repair, Epona sent
 // (order 12); a second order 12 when the dock is at deploy (3), repair (4) or close (5) for her, and FOLLOW at the repair.
@@ -2880,22 +2934,25 @@ TEST(pm_c1m1_lancemate_repairs_at_the_dock) {
 // within her follow distance). Without it, under PM_AI=1 (0x004fb850) the close's order is taken and she stays down.
 TEST(pm_c1m1_lancemate_sent_to_repair_twice_powers_up) {
 #if !defined(_WIN32)
-  struct Case { const char* second; bool follow; };
-  const Case cases[] = {{"3", false}, {"4", false}, {"5", false}, {"4", true}};
+  struct Case { const char* second; bool follow; bool recall; };
+  const Case cases[] = {{"3", false, false}, {"4", false, false}, {"5", false, false}, {"4", true, false}, {nullptr, false, true}};
   for (const Case& k : cases) {
     std::fflush(nullptr);
     const pid_t child = check::fork_child();
     if (child == 0) {
       setenv("PM_REPAIR", "4041,-3388", 1);
       setenv("PM_REPAIR_AFTER", "1", 1);
-      setenv("PM_REPAIR_SECOND", k.second, 1);
+      if (k.second) setenv("PM_REPAIR_SECOND", k.second, 1);
       if (k.follow) setenv("PM_REPAIR_FOLLOW", "1", 1);
+      if (k.recall) setenv("PM_REPAIR_RECALL", "1", 1);
       g_refit_done = true;  // the end is checked here
       kill_run("0,1,1", true);
       std::printf("  second %s%s: first %d, second %d; at the end down %d, orders %zu, repairs among them %d; to the player %.0f -> %.0f m\n",
-                  k.second, k.follow ? " (FOLLOW)" : "", g_mate_order, g_second_answer, g_down_at_end ? 1 : 0, g_orders_at_end,
+                  k.recall ? "after a new call" : k.second, k.follow ? " (FOLLOW)" : "", g_mate_order, g_second_answer, g_down_at_end ? 1 : 0, g_orders_at_end,
                   g_repairs_left, g_to_player_at_order, g_to_player_at_end);
       EXPECT(g_mate_order == 1 && g_second_answer == 1 && !g_down_at_end && g_repairs_left == 0);  // FOLLOW: up, the repair popped
+      // A new call between her orders made the player the requester: the second asks the dock for her again.
+      if (k.recall) EXPECT(g_mate_docked && g_mate_done);
       std::fflush(nullptr);
       _exit(check::failures ? 1 : 0);
     }

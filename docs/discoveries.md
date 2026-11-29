@@ -4236,6 +4236,11 @@ The screen after the pilot for INSTANT ACTION, 0x00488bc0 (details:
   point has no time limit, so he stands there without a word for as long as
   you stay. (The rebuild has him say so, under SMALL FIXES.)
   (docs/vehicles.md, The AI at the dock)
+- **In Pirate's Moon, a lancemate sent to repair while you stand on the field
+  base point gives up.** She walks in right beside you and powers down, the
+  bases start to deploy, and then the repair aborts and the bases leave,
+  because you are standing where she should be. Step off the point before
+  you send her. (docs/vehicles.md, The AI at the dock)
 
 - **How a field base repair runs.** Once you ask for a repair, the bases
   first drive to their places; then the dock waits until you are within
