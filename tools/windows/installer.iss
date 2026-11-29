@@ -523,6 +523,49 @@ begin
     Say('the family folder could not be recorded in ' + Path);
 end;
 
+function HasProgram(const Dir: String): Boolean;
+begin
+  Result := FileExists(AddBackslash(Dir) + Program_);
+end;
+
+{ An earlier copy's folder in an old default (docs/upgrade-audit.md, gap 6), at every run: its empty folders removed,
+  then its mark and the folder once nothing else is left. The game moves its own files out of it at its next start, but
+  a user can't remove an all-users folder: this run can. Never the folder this run installed into, one still holding a
+  program or an uninstaller, or one not marked for this game. }
+procedure TidyOldDefault(const Dir: String);
+var
+  F: TFindRec;
+  Kept: String;
+begin
+  if not DirExists(Dir) or not MarkedForUs(Dir) or (CompareText(Dir, RemoveBackslash(ExpandConstant('{app}'))) = 0) then exit;
+  if FileExists(AddBackslash(Dir) + 'unins000.exe') or HasProgram(Dir) then exit;
+  Kept := '';
+  if FindFirst(AddBackslash(Dir) + '*', F) then
+    try
+      repeat
+        if (F.Name = '.') or (F.Name = '..') or (CompareText(F.Name, Mark) = 0) then continue;
+        if ((F.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and ((F.Attributes and $400) = 0) and RemoveDir(AddBackslash(Dir) + F.Name) then
+          continue;
+        if Kept = '' then Kept := F.Name;
+      until not FindNext(F);
+    finally
+      FindClose(F);
+    end;
+  if Kept <> '' then begin
+    Say(Dir + ', an earlier copy''s folder, still holds ' + Kept + ': left there (the game moves its own files out at its next start)');
+    exit;
+  end;
+  if DeleteFile(AddBackslash(Dir) + Mark) and RemoveDir(Dir) then Say('an earlier copy''s empty folder removed: ' + Dir)
+  else Say('an earlier copy''s empty folder could not be removed: ' + Dir);
+end;
+
+procedure TidyOldDefaults();
+begin
+  TidyOldDefault(ExpandConstant('{commonpf64}\') + OldDefaultName);
+  TidyOldDefault(ExpandConstant('{commonpf32}\') + OldDefaultName);
+  TidyOldDefault(ExpandConstant('{userpf}\') + OldDefaultName);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   App: String;
@@ -536,10 +579,12 @@ begin
   end;
   if MarkFolder(App) then Say('the game folder marked: ' + App) else Say('the game folder could not be marked: ' + App);
   WriteRoot();
-  if (OwnPrev = '') or not IsOldDefault(OwnPrev) or (CompareText(OwnPrev, App) = 0) then exit;
-  if not OldGone and DirExists(OwnPrev) then RemoveOwnOld(OwnPrev);
-  RepointPins(OwnPrev + '\' + Program_, AddBackslash(App) + Program_);
-  Say('the earlier copy moved: ' + OwnPrev + ' -> ' + App);
+  if (OwnPrev <> '') and IsOldDefault(OwnPrev) and (CompareText(OwnPrev, App) <> 0) then begin
+    if not OldGone and DirExists(OwnPrev) then RemoveOwnOld(OwnPrev);
+    RepointPins(OwnPrev + '\' + Program_, AddBackslash(App) + Program_);
+    Say('the earlier copy moved: ' + OwnPrev + ' -> ' + App);
+  end;
+  TidyOldDefaults();
 end;
 
 { The earlier copy removed and this one not installed (cancelled, or failed after PrepareToInstall): said plainly, as
