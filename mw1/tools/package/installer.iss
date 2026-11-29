@@ -318,10 +318,29 @@ begin
   if IsWin64 and RegQueryStringValue(HKLM64, Key, 'InstallLocation', Loc) and (CompareText(RemoveBackslash(Loc), Dir) = 0) then Result := True;
 end;
 
+// Where earlier Setups' folders are looked for: Program Files (64- and 32-bit) or the user's Programs ('pf64', 'pf32',
+// 'userpf'). A Setup twin (a stand-in AppId) looks only under /DOldInstallsRoot=<scratch>\<kind>, and nowhere
+// without it, so a check never touches a real install; '' is none.
+function OldParent(const Kind: String): String;
+begin
+#if Mw1AppId == "C33F5AC5-1EFA-4952-81EA-A76A9A48AF28"
+  if Kind = 'pf64' then Result := ExpandConstant('{commonpf64}')
+  else if Kind = 'pf32' then Result := ExpandConstant('{commonpf32}')
+  else Result := ExpandConstant('{userpf}');
+#else
+  #ifdef OldInstallsRoot
+  Result := '{#OldInstallsRoot}\' + Kind;
+  #else
+  Result := '';
+  #endif
+#endif
+end;
+
 function IsOldInstall(const Dir: String): Boolean;
 begin
   Result := DirExists(Dir) and (CompareText(Dir, RemoveBackslash(ExpandConstant('{app}'))) <> 0) and
             not IsRegisteredAt(Dir, '{#Mw1KeyName}') and
+            not IsRegisteredAt(Dir, '{C33F5AC5-1EFA-4952-81EA-A76A9A48AF28}_is1') and
             not IsLinkOrJunction(Dir) and
             (FileExists(AddBackslash(Dir) + 'unins000.dat') or FileExists(AddBackslash(Dir) + 'unins000.exe'));
 end;
@@ -462,9 +481,14 @@ end;
 // The folders an earlier Setup of ours used: the one default so far, in both scopes (the other scope's copy, or this
 // one's when this install went elsewhere).
 procedure ClearOldInstalls();
+var
+  P: String;
+  K: Integer;
 begin
-  ClearOldInstall(ExpandConstant('{commonpf64}\MechWarrior 1 Remake'));
-  ClearOldInstall(ExpandConstant('{userpf}\MechWarrior 1 Remake'));
+  for K := 0 to 2 do begin
+    case K of 0: P := OldParent('pf64'); 1: P := OldParent('pf32'); else P := OldParent('userpf'); end;
+    if P <> '' then ClearOldInstall(P + '\' + 'MechWarrior 1 Remake');
+  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
