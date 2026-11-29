@@ -6630,15 +6630,40 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
   };
   rekit::SetupMessage m = ask({"--describe"}, "describe");
   EXPECT(code == rekit::kSetupReady && m.ok && m.title == "MechWarrior 3" && m.into == into && m.pick_words.find("Mech3.exe") != std::string::npos);
-  // No data folder at all (the system names none: XDG_DATA_HOME set but empty on Linux; 2026-11-29): refused, never
-  // served with an empty folder (the install would go to ".new" in the working folder).
-  setenv("MW3_USUAL_FOLDER", "", 1);
-  m = said(run({"--setup", "--describe"}, dir + "/no_data_folder.log", &code));
-  EXPECT(code == rekit::kSetupFailed && m.done && !m.ok && m.summary == "The data folder cannot be used.");
-  // A plain start the same: said, and no game played with nothing saved (2026-11-29).
-  const std::string no_folder = run({"--hidden", "--nosound", "--frames", "1"}, dir + "/no_data_folder_start.log", &code);
-  unsetenv("MW3_USUAL_FOLDER");
-  EXPECT(code == 1 && no_folder.find("gives the game no folder for its settings and saves") != std::string::npos);
+  // No data folder from the system (XDG_DATA_HOME set but empty on Linux, no HOME; 2026-11-29): the platform's
+  // default made and used, said; refused only when that cannot be made or written either, the folder named, never
+  // served with an empty folder (the install would go to ".new" in the working folder) or played with nothing saved.
+  {
+    const char* had_home = std::getenv("HOME");
+    const std::string old_home = had_home ? had_home : "", home = dir + "/no_folder_home";
+#if defined(__APPLE__)
+    const std::string base = home + "/Library/Application Support";
+#else
+    const std::string base = home + "/.local/share";
+#endif
+    const std::string fallback = (fs::path(base) / "BattleTech" / "MechWarrior 3").string();
+    fs::remove_all(home, ec);
+    fs::create_directories(home, ec);
+    setenv("HOME", home.c_str(), 1);
+    setenv("XDG_DATA_HOME", "", 1);
+    setenv("MW3_USUAL_FOLDER", "", 1);
+    m = said(run({"--setup", "--describe"}, dir + "/no_data_folder.log", &code));
+    EXPECT(code == rekit::kSetupReady && m.ok && m.into == (fs::path(fallback) / "install").make_preferred().string());
+    const std::string start = run({"--install", game, "--hidden", "--nosound", "--frames", "1"}, dir + "/fallback_start.log", &code);
+    EXPECT(code == 0 && start.find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
+    fs::remove_all(home, ec);
+    fs::create_directories(home, ec);
+    fs::permissions(home, fs::perms::owner_read | fs::perms::owner_exec, ec);  // nothing can be made there
+    m = said(run({"--setup", "--describe"}, dir + "/no_data_folder_ro.log", &code));
+    EXPECT(code == rekit::kSetupFailed && m.done && !m.ok && m.summary == "The data folder cannot be used.");
+    const std::string no_folder = run({"--hidden", "--nosound", "--frames", "1"}, dir + "/no_data_folder_start.log", &code);
+    EXPECT(code == 1 && no_folder.find(fallback + " cannot be made or written") != std::string::npos);
+    fs::permissions(home, fs::perms::owner_all, ec);
+    unsetenv("MW3_USUAL_FOLDER");
+    unsetenv("XDG_DATA_HOME");
+    if (had_home) setenv("HOME", old_home.c_str(), 1);
+    else unsetenv("HOME");
+  }
   // A verb this game does not know (a newer launcher's): the kit's refusal, never the find screen (2026-11-28).
   m = ask({"--a-later-verb"}, "later_verb");
   EXPECT(code == rekit::kSetupFailed && m.done && !m.ok && m.summary == "not a setup this game answers");
@@ -12493,6 +12518,42 @@ TEST(pm_program_crash_and_data_folder_say_pirates_moon) {
   EXPECT(code("MW3_USUAL_FOLDER=\"" + dir + "/usual\" " + bin + " --hidden --nosound >\"" + out + "\" 2>&1") == 1);
   EXPECT(text(out).find("Your Pirate's Moon data folder is not there") != std::string::npos);
   EXPECT(!std::filesystem::exists(dir + "/gone"));
+}
+
+// No folder from the system (XDG_DATA_HOME set but empty, no HOME; 2026-11-29): the platform's default made and
+// used, said, and a launcher's setup ask served from it; refused only when that cannot be made or written either,
+// the folder named (data_folder_start.h, the kit's fallback_data_folder).
+TEST(pm_program_without_a_system_folder_takes_the_default) {
+  namespace fs = std::filesystem;
+  const std::string dir = std::string(MW3_TEST_TMP) + "/pm_no_system_folder", home = dir + "/home";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(home, ec);
+#if defined(__APPLE__)
+  const std::string base = home + "/Library/Application Support";
+#else
+  const std::string base = home + "/.local/share";
+#endif
+  const std::string fallback = (fs::path(base) / "BattleTech" / "Pirate's Moon").string();
+  const auto text = [](const std::string& path) {
+    std::ifstream in(path);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  };
+  const auto code = [](const std::string& line) {
+    const int r = std::system(line.c_str());
+    return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
+  };
+  const std::string run = "HOME=\"" + home + "\" XDG_DATA_HOME= MW3_USUAL_FOLDER= \"" + MW3_BIN + "\" ";
+  EXPECT(code(run + "--setup --describe >\"" + dir + "/describe.log\" 2>&1") == rekit::kSetupReady);
+  EXPECT(text(dir + "/describe.log").find("cannot be used") == std::string::npos);
+  EXPECT(code(run + "--install \"" + MW3_GAME_DIR + "\" --hidden --nosound --frames 1 >\"" + dir + "/start.log\" 2>&1") == 0);
+  EXPECT(text(dir + "/start.log").find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
+  fs::remove_all(home, ec);
+  fs::create_directories(home, ec);
+  fs::permissions(home, fs::perms::owner_read | fs::perms::owner_exec, ec);  // nothing can be made there
+  EXPECT(code(run + "--hidden --nosound --frames 1 >\"" + dir + "/refused.log\" 2>&1") == 1);
+  EXPECT(text(dir + "/refused.log").find(fallback + " cannot be made or written") != std::string::npos);
+  fs::permissions(home, fs::perms::owner_all, ec);
 }
 #endif
 
