@@ -319,6 +319,7 @@ struct Args {
   long long net_drive = -1;
   bool net_staged = true;  // --net-staged 0: the drive stages no kills
   float net_ahead = 0;     // --net-ahead M: the pilot held M m from the nearest remote mech, facing it
+  float net_stop_overtime = -1;  // --net-stop-overtime S: the soak run ends S s of the mission's clock into overtime
   // The multiplayer screens' (ours, for the tests on loopback, where no
   // broadcast arrives): --net-discovery N the LAN search answered on N when
   // hosting, --net-lan IP:PORT the search's LAN probe sent there.
@@ -423,6 +424,7 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--net-soak") a.net_soak = true;
     else if (s == "--net-staged" && next(1)) a.net_staged = std::atoi(argv[++i]) != 0;
     else if (s == "--net-ahead" && next(1)) a.net_ahead = std::strtof(argv[++i], nullptr);
+    else if (s == "--net-stop-overtime" && next(1)) a.net_stop_overtime = std::strtof(argv[++i], nullptr);
     else if (s == "--net-lock") mech3::program_net_drive_lock(true);
     else if (s == "--net-discovery" && next(1)) a.net_discovery = std::atoi(argv[++i]);
     else if (s == "--net-lan" && next(1)) a.net_lan = argv[++i];
@@ -2005,6 +2007,14 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
           if (st != &mech3::states().core && st != &mech3::states().fade && st != &mech3::states().pause) {
             net_over = launch_done = true;
             std::printf("mw3: soak game over, scores %s\n", mech3::program_net_scores().c_str());
+          }
+          // --net-stop-overtime S (ours, 2026-11-29): a timed round with no kill goes to overtime and never ends (PM's
+          // rule); the run ends S s into it by the mission's clock, so the round's play is the same however fast the
+          // frames are drawn (a --frames stop gave a fast machine 26 s of a 60 s round).
+          if (a.net_stop_overtime >= 0 && st == &mech3::states().core && mech3::missions().clock_down &&
+              mech3::missions().clock <= -a.net_stop_overtime) {
+            net_over = launch_done = true;
+            std::printf("mw3: soak overtime %.1f s, the run ends\n", -mech3::missions().clock);
           }
         }
         // --valve-map DIR (ours, upgrades/valve_map): at the mission's first Core frame, its valve map

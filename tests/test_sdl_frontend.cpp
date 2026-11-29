@@ -5702,9 +5702,11 @@ TEST(sdl_network_damage_point_blank) {
   // PM's c1mp1: around its spawn warehouse02 stands between the held mechs, or the hold drops A on its roof and
   // its level aim passes over B. c3mp1's ground is open: there A's shots, locked on B (--net-lock), take B to
   // 0.72 (three runs, 2026-11-08). A timed round with no kill goes to overtime and never ends (PM's rule), so
-  // both stop by frames, in the overtime.
+  // both stop 3 s into it by the mission's clock (2026-11-29: a stop at 15000 frames came 26 s into the round on
+  // a fast machine, leaving B at 0.88). The frames are only a backstop. A lands about half MW3's damage per
+  // second here (c3mp1, the lock), not looked into.
   const char* const world = "c3mp1";
-  const std::vector<std::string> stop = {"--frames", "15000", "--net-lock"};
+  const std::vector<std::string> stop = {"--net-stop-overtime", "3", "--frames", "100000", "--net-lock"};
 #else
   const char* const world = "c1mp1";
   const std::vector<std::string> stop;
@@ -5733,6 +5735,7 @@ TEST(sdl_network_damage_point_blank) {
   if (b > 0) waitpid(b, &st, 0);
   if (a > 0) waitpid(a, &st, 0);
   // The last line with 2 s left on each: B's own health, and A's view of it.
+  float low_a = 1e9f, low_b = 1e9f, *low = &low_a;  // each half's lowest clock of the round (>= 2 s)
   auto last = [&](const std::string& text, float* own, float* seen) {
     *own = *seen = -1;
     for (size_t at = 0; (at = text.find("mw3: soak 1", at)) != std::string::npos;) {
@@ -5741,6 +5744,7 @@ TEST(sdl_network_damage_point_blank) {
       at = end;
       float clock = 0;
       if (std::sscanf(line.c_str(), "mw3: soak %*lld rss %*zu clock %f", &clock) != 1 || clock < 2.0f) continue;
+      *low = std::min(*low, clock);
       const size_t h = line.find(" health ");
       if (h != std::string::npos) *own = std::strtof(line.c_str() + h + 8, nullptr);
       const size_t s2 = line.find("; sees ");
@@ -5750,7 +5754,12 @@ TEST(sdl_network_damage_point_blank) {
   };
   float a_own, a_sees_b, b_own, b_sees_a;
   last(read(dir + "/a.log"), &a_own, &a_sees_b);
+  low = &low_b;
   last(read(dir + "/b.log"), &b_own, &b_sees_a);
+  EXPECT(low_a < 3.0f && low_b < 3.0f);  // both played the round to its end, not cut short by a frame count
+#if defined(MW3_PM_SUITE)
+  EXPECT(read(dir + "/a.log").find("mw3: soak overtime") != std::string::npos);  // ended by the clock, not the backstop
+#endif
   std::printf("  B's health: its own %.3f, as A sees it %.3f; A's own %.3f\n", b_own, a_sees_b, a_own);
   EXPECT(b_own >= 0 && b_own < 0.95f);                 // A's shots hit B on B's machine
   EXPECT(a_sees_b >= 0 && std::fabs(a_sees_b - b_own) < 0.02f);  // and A's view of B carries it
