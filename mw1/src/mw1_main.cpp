@@ -274,8 +274,7 @@ int main(int argc, char** argv) {
   // The Remake's game folder L (kit DESIGN.md, Where a game lives): the Setup's folder, the package's, or the family
   // folder's MechWarrior 1 Remake; MechWarrior (1989)'s files go into L/install from 1.2.1 (files::unpacked_dir). None
   // (a development build, a folder holding other files): the user folder's mw1/game, as before. Found, never made here.
-  sdlfe::game_folder_name() = {mw1::kGameKey, mw1::kTitle};
-  sdlfe::old_install_names() = mw1::old_install_names();  // the old installs at PM's start: the Remake's Setups'
+  mw1::use_remake_old_install_names();  // game_folder_name() and the old installs at PM's start: the Remake's
   const rekit::GameLocation where = sdlfe::mw3_game_location();
   mw1::files::set_game_folder(where.folder);
   auto settle_folder = [&where](const std::string& write_dir, bool to_stderr) {

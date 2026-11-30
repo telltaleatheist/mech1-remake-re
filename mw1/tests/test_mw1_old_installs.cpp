@@ -36,14 +36,11 @@ struct Env {
   ~Env() { had ? (void)setenv(name.c_str(), old.c_str(), 1) : (void)unsetenv(name.c_str()); }
 };
 
-// The Remake's names, as mw1_main.cpp sets them; PM's (the suite's) put back after.
+// The Remake's names, by mw1_main.cpp's own call; PM's (the suite's) put back after.
 struct AsTheRemake {
   sdlfe::GameFolderName folder = sdlfe::game_folder_name();
   sdlfe::OldInstallNames names = sdlfe::old_install_names();
-  AsTheRemake() {
-    sdlfe::game_folder_name() = {mw1::kGameKey, mw1::kTitle};
-    sdlfe::old_install_names() = mw1::old_install_names();
-  }
+  AsTheRemake() { mw1::use_remake_old_install_names(); }
   ~AsTheRemake() { sdlfe::game_folder_name() = folder, sdlfe::old_install_names() = names; }
 };
 
