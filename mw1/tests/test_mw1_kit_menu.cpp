@@ -14,6 +14,7 @@
 #include "rekit/hash.h"
 #include "test_keys.h"
 
+#if !defined(_WIN32)  // ingame::run is posix_spawn, as test_sdl_frontend.cpp's menu checks
 namespace ingame {
 const std::string kUnset = "\x01unset";  // as test_sdl_frontend.cpp's (its own has internal linkage): unset for the run
 std::string read(const std::string& path);
@@ -262,3 +263,4 @@ TEST(mw1_menu_reset_settings_resets_mw1s_own) {
   EXPECT(backed_up);
   fs::remove_all(dir, ec);
 }
+#endif  // !_WIN32
