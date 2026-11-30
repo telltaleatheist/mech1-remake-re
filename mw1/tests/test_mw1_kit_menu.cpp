@@ -71,6 +71,12 @@ std::string fresh(const std::string& name) {
   fs::create_directories(dir + "/wd");
   return dir;
 }
+
+// The two games named in mw1.cfg, so a start with RE_KIT_TEST unset never searches this machine's family folders
+// (find_other_games) and plays the repo's copies whatever is installed here.
+void name_the_installs(const std::string& wd) {
+  std::ofstream(wd + "/mw1.cfg") << "install=" << MW3_GAME_DIR << "\nmw3_install=" << MW1_TEST_MW3_DIR << "\n";
+}
 }  // namespace
 
 // Started alone: the start-up check finds mech1-remake-re's mw1-v9.9.0 (not Pirate's Moon's), the corner's notice
@@ -78,6 +84,7 @@ std::string fresh(const std::string& name) {
 TEST(mw1_menu_update_prompt_when_started_alone) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_update_alone"), wd = dir + "/wd";
+  name_the_installs(wd);
   const std::string key = make_mw1_world(dir + "/world");
   int code = 0;
   const std::string log = ingame::run(
@@ -95,6 +102,7 @@ TEST(mw1_menu_update_prompt_when_started_alone) {
   EXPECT(code == 0);
   EXPECT(notice != std::string::npos && pressed != std::string::npos && prompt != std::string::npos);
   EXPECT(notice < pressed && pressed < prompt);
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(!ingame::in(log, "Pirate's Moon 9.9.0"));
   EXPECT(ingame::in(log, "mw3: menu: the update prompt: UPDATE NOW") && !ingame::in(log, "mw3: menu: UPDATE NOW:"));
   EXPECT(ingame::read(dir + "/world/install/mw1") == "the installed program" && !fs::exists(wd + "/Backups"));
@@ -109,6 +117,7 @@ TEST(mw1_menu_update_prompt_when_started_alone) {
 TEST(mw1_menu_update_page_under_the_launcher) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_update_launcher"), wd = dir + "/wd";
+  name_the_installs(wd);
   const std::string key = make_mw1_world(dir + "/world");
   int code = 0;
   const std::string log = ingame::run(
@@ -122,6 +131,7 @@ TEST(mw1_menu_update_page_under_the_launcher) {
   EXPECT(code == 0);
   EXPECT(!ingame::in(log, "the update prompt") && !ingame::in(log, "the update notice"));
   EXPECT(ingame::in(log, "mw3: menu: CHECK NOW") && ingame::in(said, "9.9.0"));
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(ingame::menu_in_shot(dir + "/page.bmp"));
   ingame::keep_shots(dir);
   std::error_code ec;

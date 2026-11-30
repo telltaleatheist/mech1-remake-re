@@ -14,6 +14,7 @@
 #include "rekit/family_root.h"
 #include "rekit/game_folder.h"
 #include "rekit/game_location.h"
+#include "rekit/test_build.h"
 #include "mw1_game_files.h"
 
 namespace fs = std::filesystem;
@@ -434,8 +435,15 @@ Installs find_other_games(const std::vector<std::string>& more) {
   std::vector<std::string> roots;
   rekit::FamilyRoot rec;
   if (rekit::read_family_root(&rec) && !rec.root.empty()) roots.push_back(rec.root);
+#if defined(__APPLE__)
+  // Read as they are (2026-11-30): default_family_root asks whether this user may write /Applications/BattleTech by
+  // making a file there, and a search only reads.
+  roots.push_back((fs::path(rekit::applications_folder()) / rekit::kFamilyOrg).string());
+  if (const char* home = std::getenv("HOME"); home && *home) roots.push_back((fs::path(home) / "Applications" / rekit::kFamilyOrg).string());
+#else
   roots.push_back(rekit::default_family_root(false));
   roots.push_back(rekit::default_family_root(true));
+#endif
   roots.push_back(rekit::family_settings_root());
   roots.insert(roots.end(), more.begin(), more.end());
   std::error_code ec;

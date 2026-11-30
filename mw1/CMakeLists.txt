@@ -69,7 +69,7 @@ add_test(NAME mw1tests COMMAND mw1tests)
 # helpers of Pirate's Moon's SDL tests: built into mw3pmsdltests, which starts mw1 for them.
 if(TARGET mw3pmsdltests)
   target_sources(mw3pmsdltests PRIVATE tests/test_mw1_kit_menu.cpp tests/test_mw1_old_installs.cpp)  # + the Remake's old installs (mw1_old_installs.h)
-  target_compile_definitions(mw3pmsdltests PRIVATE MW1_BIN="$<TARGET_FILE:mw1>")
+  target_compile_definitions(mw3pmsdltests PRIVATE MW1_BIN="$<TARGET_FILE:mw1>" MW1_TEST_MW3_DIR="${MW3_GAME_DIR}")  # MW3_GAME_DIR is PM's there
   add_dependencies(mw3pmsdltests mw1)
 endif()
 

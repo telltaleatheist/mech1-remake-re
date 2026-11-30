@@ -8,6 +8,9 @@
 #include "upgrades/update/games.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -621,5 +624,40 @@ TEST(mw1_start_without_a_system_folder_takes_the_default) {
   else unsetenv("HOME");
   if (had_xdg) setenv("XDG_DATA_HOME", old_xdg.c_str(), 1);
   else unsetenv("XDG_DATA_HOME");
+}
+#endif
+
+#if defined(__APPLE__)
+// The search for MechWarrior 3 and Pirate's Moon at the start (find_other_games, 2026-11-30) reads /Applications/BattleTech
+// and ~/Applications/BattleTech as they are: the stand-in's copy of MW3 is found and nothing is made or removed in
+// either (a write probe there would change the folder's time).
+TEST(mw1_find_other_games_reads_the_family_folders_without_writing) {
+  const fs::path d = fresh("mw1_find_other_games");
+  const fs::path apps = d / "apps", home = d / "home";
+  const fs::path mw3 = apps / "BattleTech" / "MechWarrior 3" / "install";
+  fs::create_directories(mw3 / "zbd");
+  fs::create_directories(home / "Applications" / "BattleTech");
+  {
+    const uint32_t tail[3] = {7, 1, 0};  // MW3's archive end: "version (1), count" (pm::install_kind)
+    std::ofstream f(mw3 / "zbd" / "reader.zbd", std::ios::binary);
+    f << "zbd";
+    f.write(reinterpret_cast<const char*>(tail), sizeof tail);
+  }
+  auto keep_env = [](const char* n) { const char* v = std::getenv(n); return std::make_pair(v != nullptr, std::string(v ? v : "")); };
+  const auto had_home = keep_env("HOME"), had_apps = keep_env("REKIT_APPLICATIONS");
+  setenv("HOME", home.string().c_str(), 1);
+  setenv("REKIT_APPLICATIONS", apps.string().c_str(), 1);
+  auto when = [](const fs::path& p) { std::error_code ec; return fs::last_write_time(p, ec); };
+  const auto a0 = when(apps), b0 = when(apps / "BattleTech"), h0 = when(home / "Applications" / "BattleTech");
+  const mw1::Installs got = mw1::find_other_games();
+  std::printf("  found mw3 [%s], pm [%s]\n", got.mw3.c_str(), got.pm.c_str());
+  EXPECT(got.mw3 == mw3.string() && got.pm.empty());
+  EXPECT(when(apps) == a0 && when(apps / "BattleTech") == b0 && when(home / "Applications" / "BattleTech") == h0);
+  EXPECT(!fs::exists(apps / "BattleTech" / ".rekit-write-probe") && !fs::exists(home / "Applications" / "BattleTech" / ".rekit-write-probe"));
+  for (const auto& [name, was] : {std::make_pair("HOME", had_home), std::make_pair("REKIT_APPLICATIONS", had_apps)})
+    if (was.first) setenv(name, was.second.c_str(), 1);
+    else unsetenv(name);
+  std::error_code ec;
+  fs::remove_all(d, ec);
 }
 #endif
