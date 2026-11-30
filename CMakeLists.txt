@@ -806,7 +806,7 @@ add_executable(mw3tests
 if(WIN32)
   target_sources(mw3tests PRIVATE tools/windows/utf8.manifest)
 endif()
-target_link_libraries(mw3tests PRIVATE mw3core)
+target_link_libraries(mw3tests PRIVATE mw3core rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
 # Tests that read the player's install skip themselves when it is not there.
 target_compile_definitions(mw3tests PRIVATE MW3_GAME_DIR="${MW3_GAME_DIR}"
                                           MW3_TEST_TMP_ROOT="${PROJECT_BINARY_DIR}"
@@ -916,7 +916,7 @@ if(MW3_BUILD_PM)
     tests/test_zreader.cpp
   )
   target_include_directories(mw3pmtests PRIVATE tests)
-  target_link_libraries(mw3pmtests PRIVATE pmcore mw3core zipkitlib)
+  target_link_libraries(mw3pmtests PRIVATE pmcore mw3core zipkitlib rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
   target_sources(mw3pmtests PRIVATE tests/test_debug_tools.cpp)  # the console and PM's marker (S5)
   if(MW3_PM_HITS)
     file(GLOB pm_hit_sources src/mech3/zai_*_pm.cpp src/mech3/zai_wire*_pm.cpp src/mech3/zai_attackers_pm.cpp)
@@ -1379,7 +1379,7 @@ if(SDL3_FOUND)
       tests/test_net_enet.cpp
       tests/test_net_upnp.cpp
     )
-    target_link_libraries(mw3sdltests PRIVATE mw3text mw3sdl mw3core SDL3::SDL3)
+    target_link_libraries(mw3sdltests PRIVATE mw3text mw3sdl mw3core SDL3::SDL3 rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
     # The kit's test keys (signed catalogs in the original files' check; Monocypher is in rekit).
     target_include_directories(mw3sdltests PRIVATE extern/re-setup-kit/tests extern/re-setup-kit/third_party)
     target_compile_definitions(mw3sdltests PRIVATE MW3_GAME_DIR="${MW3_GAME_DIR}"
@@ -1399,7 +1399,7 @@ if(SDL3_FOUND)
     if(MW3_BUILD_PM)
       add_executable(mw3pmsdltests tests/main.cpp tests/test_quiet_music.cpp tests/test_hires_draw.cpp tests/test_hires_readbacks.cpp tests/test_hires_text.cpp tests/test_sdl_frontend.cpp tests/test_sdl_new_world.cpp src/frontend/sdl/sdl_update.cpp src/frontend/sdl/sdl_games.cpp src/frontend/sdl/sdl_catalog.cpp src/frontend/sdl/launcher_own.cpp tests/test_net_enet.cpp tests/test_net_upnp.cpp
                      src/frontend/sdl/sdl_restart.cpp src/frontend/sdl/win_cmdline.cpp tests/test_win_cmdline.cpp tests/test_log_start.cpp)
-      target_link_libraries(mw3pmsdltests PRIVATE mw3text mw3sdl pmcore mw3core SDL3::SDL3)
+      target_link_libraries(mw3pmsdltests PRIVATE mw3text mw3sdl pmcore mw3core SDL3::SDL3 rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
       target_include_directories(mw3pmsdltests PRIVATE extern/re-setup-kit/tests extern/re-setup-kit/third_party)  # the kit's test keys
       target_compile_definitions(mw3pmsdltests PRIVATE MW3_PM_SUITE=1 MW3_GAME_DIR="${MW3PM_GAME_DIR}"
                                                        MW3_TEST_TMP_ROOT="${PROJECT_BINARY_DIR}"
