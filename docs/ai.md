@@ -2701,6 +2701,20 @@ F10 while the bases repair the player (busy), and after the repair with
 M, M again (taken). Breaks: the answer's call dropped (no lines); the
 not-called test dropped, or the busy one (F10 says no field base point).
 
+On Pirate's Moon (2026-11-30) the why under PM's AI (PM_AI=1) is PM's
+own tests, the orders' 0x004fb690 (`lance_refused_why_pm`, beside
+`lance_order_pm`) and the refit's 0x004fb850 (`refit_refused_why_pm`):
+the contact's vehicle being the lancemate's own, the current order that
+can't be left (0x004fa320), the enemy mask for order 10, and the dock
+count before the bases' own reasons. MW3's AI (PM_AI=0) keeps MW3's.
+PM's keys are its own commands (0x56 follow, 0x58 attack, 0x59 defend,
+0x5a repair; `mech_command.cpp`). Tests: `pm_lance_refused_why_follows_
+the_orders_tests` (every hook answer for every order: a why exactly when
+the order is refused) and `pm_c1m1_lance_orders_in_the_log` (MW3's eight
+lines on Epona under both AIs). Breaks: the net test dropped from the
+follow why (the targets without a net given no why); the ally text changed (fails under PM_AI=1
+only, PM_AI=0 passes: PM's AI reads PM's reasons).
+
 **A dead pilot's triggers** (0x4d8a00 -> 0x49e540 -> 0x49e4e0, ported:
 `player_takes_triggers`): when an AI pilot dies, its vlist entries that
 watch a region (+0x14) are appended (0x49e4c0 -> 0x4d9480) to the

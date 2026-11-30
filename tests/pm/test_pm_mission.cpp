@@ -88,6 +88,7 @@
 #include "mech3/app_mech.h"
 #include "mech3/mech_control.h"
 #include "mech3/zai_target.h"
+#include "upgrades/lance/order_log.h"
 #include "upgrades/lance/repair_wait.h"
 #include "mech3/mech_pocket.h"
 #include "mech3/pocket_panel.h"
@@ -2963,6 +2964,177 @@ TEST(pm_c1m1_lancemate_sent_to_repair_twice_powers_up) {
     status = check::wait_child(child);
     EXPECT(WIFEXITED(status) && WEXITSTATUS(status) == 0);
   }
+#endif
+}
+
+// MW3's mission_c1m4_lance_orders_in_the_log_headless on Pirate's Moon (ours, the game's log, upgrades/lance/order_log):
+// in c1m1 the keys' orders (PM's commands) to Epona, each with its answer and, refused, why, by the AI that answers it. Under PM's AI
+// (PM_AI=1) the tests are 0x004fb690's and the refit's 0x004fb850; under MW3's (PM_AI=0), MW3's. The repair orders as MW3's:
+// before the field bases are called, mid-repair of the player, and after it with the bases called again.
+static std::vector<std::string> pm_lance_log_run(bool* found, bool* on_point, bool* busy_done) {
+  std::vector<std::string> lines;
+  if (!std::filesystem::exists(MW3PM_GAME_DIR)) return lines;
+  zgame::set_game(pm::table());
+  zutl::mounts() = zutl::Mounts{};
+  zutl::mount(MW3PM_GAME_DIR);
+  const std::string wd = std::string(MW3_TEST_TMP_ROOT) + "/pm_lance_log_write";
+  std::filesystem::create_directories(wd);
+  zutl::set_write_dir(wd.c_str());
+  mech3::reset_states();
+  if (!zsnd::state().open) zsnd::state() = zsnd::State{};
+  mech3::missions() = mech3::Missions{};
+  mech3::mech_types_forget();
+  mech3::player_controls_instance() = nullptr;
+  mech3::options() = mech3::Options{};
+  FixedSeed seed(1u);
+  NoKeys keys;
+  Window window;
+  Alert alert;
+  Clock clock;
+  MovieClock movies;
+  Screen screen;
+  platform::SilentSoundOutput sound;
+  mech3::MountFiles files;
+  mech3::Platform p;
+  p.window = &window, p.alert = &alert, p.clock = &clock, p.movie_clock = &movies, p.screen = &screen;
+  p.sound = &sound, p.files = &files, p.input = &keys;
+  upgrades::lance_order_lines().clear();
+  mech3::GameEngine engine(p, "mech3.exe -nofmv");
+  engine.quiet = true;
+  mech3::Mech3App app(&engine);
+  mech3::set_app(&app);
+  EXPECT(app.init_instance());
+  mech3::GameEngine::Launch l;
+  l.index = 0, l.type = 1, l.number = 1;
+  engine.set_launch(l);
+  app.post_intro_ = &mech3::states().load;
+  zgame::Handle mv = 0, ev = 0, pv = 0;
+  mech3::ai::AiTarget* pt = nullptr;
+  int frames = 0, after = 0;
+  bool have_point = false, done = false;
+  float dock_at[3] = {};
+  static mech3::ai::Contact on_mate, on_enemy;
+  auto order = [&](uint32_t cmd, bool select, bool on_target) {
+    on_mate = mech3::ai::Contact{}, on_enemy = mech3::ai::Contact{};
+    on_mate.owner = on_enemy.owner = pv;
+    on_mate.seen = on_mate.entity = mv;
+    on_enemy.seen = on_enemy.entity = ev;
+    pt->saved_target = select ? &on_mate : nullptr;
+    pt->ally_target = nullptr;
+    pt->target = on_target ? &on_enemy : nullptr;
+    mech3::player_command(cmd);
+    pt->saved_target = pt->target = nullptr;
+  };
+  engine.on_present = [&](int) {
+    if (app.current() != &mech3::states().core) return;
+    ++frames;
+    void* player = mech3::mech_mission_player();
+    if (frames == 3) {
+      int32_t made = 0;
+      const mech3::AiMechMade* ai = mech3::mission_ai_mechs(&made);
+      if (!player) return;
+      pv = engine.handle_of(player);
+      void *mate = nullptr, *enemy = nullptr;
+      for (int32_t i = 0; i < made; ++i) {
+        const mech3::ai::AiTarget* tg = ai[i].mech ? mech3::ai::brain_hooks().targetable(engine.handle_of(ai[i].mech)) : nullptr;
+        if (!tg) continue;
+        if (tg->is_ally(pv)) {
+          if (!mate && ai[i].controls) mate = ai[i].mech;
+        } else if (!enemy) {
+          enemy = ai[i].mech;
+        }
+      }
+      if (!mate || !enemy) return;
+      mv = engine.handle_of(mate), ev = engine.handle_of(enemy);
+      pt = mech3::ai::brain_hooks().targetable(pv);
+      *found = pt != nullptr;
+      const float at[3] = {4041, pm_kill_ground(4041, 300.0f, -3388), -3388};  // by the mobile dock (pm-tests 35)
+      mech3::move_mech(player, at, 0.0f);
+      const float m[3] = {4061, pm_kill_ground(4061, 300.0f, -3388), -3388};
+      mech3::move_mech(mate, m, 0.0f);
+    } else if (frames == 60 && pt) {
+      upgrades::lance_order_lines().clear();
+      // PM's commands (mech_command.cpp, 0x53..0x5a): 0x56 follow me, 0x58 attack (10), 0x59 defend (11), 0x5a repair (12).
+      order(0x56, false, false);  // follow me, no lancemate selected
+      order(0x56, true, false);   // follow me
+      order(0x59, true, true);    // defend my target, on an enemy
+      order(0x58, true, false);   // attack my target, with no target
+      order(0x58, true, true);    // attack, on the enemy
+      order(0x5a, true, false);   // repair in MFB: the bases not called yet
+      mech3::program_mcb_command(player);  // M: the nearest dock point picked
+      const char* label = nullptr;
+      have_point = mech3::program_dock_point(&label, dock_at);
+    } else if (frames == 61 && pt) {
+      mech3::program_mcb_command(player);  // M again: the bases called for the player
+      const char* label = nullptr;
+      if (!have_point) have_point = mech3::program_dock_point(&label, dock_at);
+    } else if (frames > 61 && pt && !done) {
+      const mech3::DockSummary d = mech3::program_dock_summary();
+      if (d.front == 2 && !*on_point && have_point) {  // the player's own repair: onto the point, powered down
+        const float at[3] = {dock_at[0], pm_kill_ground(dock_at[0], dock_at[1] + 100.0f, dock_at[2]), dock_at[2]};
+        mech3::move_mech(player, at, 0.0f);
+        mech3::mech_power(player, 1);
+        *on_point = true;
+      }
+      if (d.front == 4 && d.busy && !*busy_done) {
+        order(0x5a, true, false);  // repair, mid-repair of the player: busy
+        *busy_done = true;
+      }
+      if (*busy_done && !after && (d.front == 0 || d.front == 7)) {  // the repair over: powered up, M, M, F10
+        mech3::mech_power(player, 0);
+        after = frames;
+      }
+      if (after && frames == after + 1) mech3::program_mcb_command(player);
+      if (after && frames == after + 2) mech3::program_mcb_command(player);
+      if (after && frames == after + 3) {
+        order(0x5a, true, false);  // repair, with the bases called again
+        lines = upgrades::lance_order_lines();
+        done = true;
+      }
+    }
+  };
+  Pump pump;
+  pump.limit = 12000;
+  pump.stop = [&] { return done || frames > 8000 || (frames > 3 && !*found); };
+  app.run(pump);
+  mech3::missions().cleanup(false);
+  app.stop_game();
+  app.exit_instance();
+  mech3::set_app(nullptr);
+  upgrades::lance_order_lines().clear();
+  return lines;
+}
+
+TEST(pm_c1m1_lance_orders_in_the_log) {
+#if !defined(_WIN32)
+  if (!std::filesystem::exists(MW3PM_GAME_DIR)) return;
+  const bool pm_ai = !(std::getenv("PM_AI") && std::strcmp(std::getenv("PM_AI"), "0") == 0);
+  std::fflush(nullptr);
+  const pid_t child = check::fork_child();
+  if (child == 0) {
+    bool found = false, on_point = false, busy_done = false;
+    const std::vector<std::string> lines = pm_lance_log_run(&found, &on_point, &busy_done);
+    std::printf("  PM_AI=%d: found %d, on the point %d, busy %d\n", pm_ai ? 1 : 0, found ? 1 : 0, on_point ? 1 : 0, busy_done ? 1 : 0);
+    for (const std::string& s : lines) std::printf("  %s\n", s.c_str());
+    EXPECT(found && on_point && busy_done);
+    // The same lines under both AIs here: PM's own reasons (0x004fa320's, the enemy mask's, its own vehicle's) are
+    // the unit test's (test_pm_wire.cpp, pm_lance_refused_why_follows_the_orders_tests).
+    EXPECT(lines == (std::vector<std::string>{
+                        "lance order: follow me (0): no one heard it: no lancemate selected",
+                        "lance order: Epona Rhi: follow me (0): taken",
+                        "lance order: Epona Rhi: defend my target (11): refused: the target is not an ally",
+                        "lance order: attack my target (10): no one heard it: no target",
+                        "lance order: Epona Rhi: attack my target (10): taken",
+                        "lance order: Epona Rhi: repair in MFB (12): refused: the field bases are not called (M)",
+                        "lance order: Epona Rhi: repair in MFB (12): refused: the field bases are busy",
+                        "lance order: Epona Rhi: repair in MFB (12): taken",
+                    }));
+    std::fflush(nullptr);
+    _exit(check::failures ? 1 : 0);
+  }
+  int status = 1;
+  status = check::wait_child(child);
+  EXPECT(WIFEXITED(status) && WEXITSTATUS(status) == 0);
 #endif
 }
 

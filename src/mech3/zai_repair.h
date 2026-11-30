@@ -24,6 +24,7 @@ struct RepairBehaviour : Behaviour {
 // 0x004d0920: the dock's point (the mcbwaynet's selected one, with a place)
 // and the pilot's vehicle a mech.
 bool repair_possible(Order* o);
+const char* refit_refused_why_pm(Brain& b);  // ours: why refit_order_pm (0x004fb850) refused, for the game's log
 
 // 0x004d0a10 (0x44 bytes, vtable 0x005cca28, the behaviour's copy at +0x08):
 // the pilot walks to a point 40 m out from the dock point on the side it

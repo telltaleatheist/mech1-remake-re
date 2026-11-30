@@ -300,4 +300,10 @@ int32_t pm_lance_order(Brain& b, int32_t order, Contact* c) {
   return lance_order_pm(h, order, 1);
 }
 
+const char* pm_lance_refused_why(Brain& b, int32_t order, Contact* c) {
+  if (order == 7 || order == 12) return refit_refused_why_pm(b);
+  OnLance h(b, c);
+  return lance_refused_why_pm(h, order, 1);
+}
+
 }  // namespace mech3::ai

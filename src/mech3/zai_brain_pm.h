@@ -271,6 +271,9 @@ class LancePmHooks {
   virtual void radio_line(int32_t line) = 0;                      // 0x004f8ae0 on the radio's word `line`
 };
 int32_t lance_order_pm(LancePmHooks& h, int32_t order, zgame::Handle contact);
+// Ours (the game's log, upgrades/lance/order_log): why lance_order_pm refused, by its tests in its order; null for 7
+// and 12 (the refit's, refit_refused_why_pm) and when every test passes.
+const char* lance_refused_why_pm(LancePmHooks& h, int32_t order, zgame::Handle contact);
 
 }  // namespace mech3::ai
 
