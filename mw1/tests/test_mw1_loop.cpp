@@ -7546,6 +7546,13 @@ float ground_distance(void* a, void* b) {
 // seed 6: up at f+144, walking for good at f+320, 28 frames in reverse between). The 2 m itself isn't timed: PM ramps
 // a heavy 'Mech's throttle with its carrot's distance (the Annihilator, 9 m/s, walks 2 m 2.4 s after its gait starts).
 constexpr int32_t kTurnFrames = 60, kSetOffFrames = 75;
+// The Remake plays PM's AI only (PM_AI is a check's variable, no player's setting): its lance-order tests skip PM_AI=0.
+bool skip_without_pm_ai() {
+  if (mech3::ai::pm_ai_on()) return false;
+  std::printf("  skipped: PM_AI=0 (the Remake plays Pirate's Moon's AI only)\n");
+  return true;
+}
+
 void lance_orders_run(const char* name, int32_t count, bool reload, std::vector<int32_t> mechs = {}, uint32_t seed_in = 0,
                       bool set_off_check = false) {
   std::error_code ec;
@@ -8406,6 +8413,7 @@ zgame::Handle follows(const mech3::ai::Brain* b) {
 }
 }  // namespace
 TEST(mw1_loop_each_lance_order_in_an_mw1_battle_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
   std::error_code ec;
   if (!fs::exists(fs::path(MW3PM_GAME_DIR) / "zbd" / "reader.zbd", ec)) return;
   const fs::path dir = fs::path(MW3_TEST_TMP_ROOT) / "mw1_each_order";
@@ -8548,18 +8556,29 @@ TEST(mw1_loop_each_lance_order_in_an_mw1_battle_headless) {
   });
 }
 
-TEST(mw1_loop_lance_orders_reach_each_new_hire_headless) { lance_orders_run("mw1_lance_orders_2", 2, false); }
-TEST(mw1_loop_lance_orders_reach_each_of_three_headless) { lance_orders_run("mw1_lance_orders_3", 3, false); }
+TEST(mw1_loop_lance_orders_reach_each_new_hire_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
+  lance_orders_run("mw1_lance_orders_2", 2, false);
+}
+TEST(mw1_loop_lance_orders_reach_each_of_three_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
+  lance_orders_run("mw1_lance_orders_3", 3, false);
+}
 // FIXES 97 (first suspected, then cleared: the one who stood was an enemy): an Awesome, whose gait table PM reports
 // (run's bounds 3 to 3), walks under orders as the lighter mechs do. The third lancemate in one.
 TEST(mw1_loop_lance_orders_an_awesome_walks_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
   lance_orders_run("mw1_lance_orders_awesome", 3, false, {mw1::kPmFirefly, mw1::kPmOwens, mw1::kPmAwesome});
 }
-TEST(mw1_loop_lance_orders_reach_each_after_a_reload_headless) { lance_orders_run("mw1_lance_orders_reload", 2, true); }
+TEST(mw1_loop_lance_orders_reach_each_after_a_reload_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
+  lance_orders_run("mw1_lance_orders_reload", 2, true);
+}
 // FIXES 110: on seeds 1 to 8 (the enemies 340 to 1,360 m off, the lance facing them or away) a Firefly, an Owens and
 // an Awesome each turn within 2 s of the order and walk soon after their throttle comes up. MW1_WALK_EXE=1 runs the
 // exe's walking context instead (seed 6's Awesome then fails: backed off with its throttle up).
 TEST(mw1_loop_lance_orders_set_off_on_seeds_1_to_8_headless) {
+  if (skip_without_pm_ai()) return;  // PM's AI only, as the Remake plays
   std::vector<int32_t> mechs = {mw1::kPmFirefly, mw1::kPmOwens, mw1::kPmAwesome};
   if (const char* e = std::getenv("MW1_LANCE_MECHS")) {  // another lance (PM's ids, comma separated)
     mechs.clear();
