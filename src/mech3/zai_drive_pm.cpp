@@ -1,6 +1,7 @@
 #include "mech3/zai_drive_pm.h"
 
 #include "mech3/zai_firing_pm.h"
+#include "upgrades/lance/repair_wait.h"
 
 #include <cmath>
 
@@ -282,9 +283,12 @@ void RepairStatePm::run(WalkPmHooks& h, SteerPm& s, zgame::Handle v) {
       goto point_slow;
     case 6:
       goto wait_bases;
-    case 7:
-      timed_out = h.now() > until || !(flat_dist2(pos, dock) <= 42.25f);  // [0x006068f4]: 6.5 m off the point
+    case 7: {
+      const bool off = !(flat_dist2(pos, dock) <= 42.25f);  // [0x006068f4]: 6.5 m off the point
+      timed_out = h.now() > until || off;
+      if (off && !(h.now() > until) && h.powered_down(v)) upgrades::repair_blocked(blocked_said, v, pilot);  // ours
       goto down;
+    }
     case 8:
       goto close_in;
     default:

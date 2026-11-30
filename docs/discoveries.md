@@ -4240,7 +4240,8 @@ The screen after the pilot for INSTANT ACTION, 0x00488bc0 (details:
   base point gives up.** She walks in right beside you and powers down, the
   bases start to deploy, and then the repair aborts and the bases leave,
   because you are standing where she should be. Step off the point before
-  you send her. (docs/vehicles.md, The AI at the dock)
+  you send her. (The rebuild has her say "the field base point is blocked",
+  under SMALL FIXES.) (docs/vehicles.md, The AI at the dock)
 
 - **How a field base repair runs.** Once you ask for a repair, the bases
   first drive to their places; then the dock waits until you are within

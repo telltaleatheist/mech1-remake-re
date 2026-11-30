@@ -169,6 +169,8 @@ struct RepairStatePm {
   float pulled[3] = {};        // +0x28  where the boundary pulled the approach to
   const float* dock = nullptr; // +0x34
   float approach[3] = {};      // +0x38
+  const char* pilot = nullptr; // ours: the brain's shown name, for the blocked line (Small fixes)
+  bool blocked_said = false;   // ours
   void start(const float* dock_point, const float pos[3]);  // 0x004e03c0's
   void run(WalkPmHooks& h, SteerPm& s, zgame::Handle v);     // 0x004e0790
   void end(WalkPmHooks& h, zgame::Handle v);                 // 0x004e0570, the destructor's work

@@ -42,6 +42,7 @@ TEST(pm_small_fixes_list_matches_its_gates) {
       {"The Sunder Alternate B loads all 360 LRM 20 missiles.", {{"mech3/mech_reader.cpp", 1}}},
       {"The Strider has its recoil slide (a number typed as text).", {{"mech3/mech_reader.cpp", 1}}},
       {"A lancemate waiting for the field base point says so.", {{"upgrades/lance/repair_wait.cpp", 1}}},
+      {"A lancemate pushed off the field base point says so.", {{"upgrades/lance/repair_wait.cpp", 1}}},
   };
   const std::vector<Gate> mw3_data_only = {{"mech3/mech_objective.cpp", 1}, {"mech3/zrdraiv.cpp", 2}};
   const std::vector<const char*>& list = upgrades::small_fixes_list();

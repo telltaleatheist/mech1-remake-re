@@ -24,5 +24,9 @@ void repair_wait_frame(RepairWait& w, zgame::Handle v, const char* pilot, const 
 // The name said: the shown pilot name; without one the mech's object name with its underscores as spaces and
 // each word capitalized (epona_rhi: Epona Rhi), else "Lancemate".
 std::string repair_wait_name(const char* pilot, const char* object);
+// Pirate's Moon's repair walk (0x004e0790, PM_AI=1) letting go while down because she was pushed more than 6.5 m off
+// the point (the player standing on it): "<name>: the field base point is blocked", once per repair order. The
+// deploy then aborts and the bases leave (docs/vehicles.md, The AI at the dock).
+void repair_blocked(bool& said, zgame::Handle v, const char* pilot);
 
 }  // namespace upgrades
