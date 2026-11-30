@@ -143,6 +143,7 @@ TEST(mw1_menu_update_page_under_the_launcher) {
 TEST(mw1_menu_report_page_is_the_remakes) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_report"), wd = dir + "/wd";
+  name_the_installs(wd);
   int code = 0;
   const std::string log = ingame::run(
       dir + "/run.log", {"--write-dir", wd, "--frames", "800", "--hidden", "--nosound", "--window", "1280x960"},
@@ -151,6 +152,7 @@ TEST(mw1_menu_report_page_is_the_remakes) {
   const std::string ours = "https://github.com/telltaleatheist/mech1-remake-re/issues";
   std::printf("  exit %d, opened %d\n", code, ingame::in(log, "mw3: menu: open the report page: " + ours + "\n"));
   EXPECT(code == 0);
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(ingame::in(log, "mw3: menu: open the report page: " + ours + "\n"));
   EXPECT(!ingame::in(log, "mech3-pm-re"));
   EXPECT(ingame::menu_in_shot(dir + "/report.bmp"));
@@ -164,6 +166,7 @@ TEST(mw1_menu_report_page_is_the_remakes) {
 TEST(mw1_menu_shows_over_the_mech_bay_pass) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_mech_bay"), wd = dir + "/wd";
+  name_the_installs(wd);
   int code = 0;
   const std::string log = ingame::run(
       dir + "/run.log", {"--write-dir", wd, "--frames", "400", "--hidden", "--nosound", "--window", "1280x960"},
@@ -171,6 +174,7 @@ TEST(mw1_menu_shows_over_the_mech_bay_pass) {
       &code, 300, MW1_BIN);
   std::printf("  exit %d, opened %d\n", code, ingame::in(log, "mw3: menu: opened at game frame 60"));
   EXPECT(code == 0);
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(ingame::in(log, "mw3: menu: opened at game frame 60") && ingame::in(log, "mw3: menu: closed"));
   EXPECT(ingame::menu_in_shot(dir + "/bay.bmp"));
   ingame::keep_shots(dir);
@@ -207,6 +211,7 @@ int badge_pixels(const std::string& bmp) {
 TEST(mw1_menu_shows_its_medallion) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_medallion"), wd = dir + "/wd";
+  name_the_installs(wd);
   int code = 0;
   const std::string log = ingame::run(
       dir + "/run.log", {"--write-dir", wd, "--frames", "700", "--hidden", "--nosound", "--window", "1280x960"},
@@ -215,6 +220,7 @@ TEST(mw1_menu_shows_its_medallion) {
   const int n = badge_pixels(dir + "/files.bmp");
   std::printf("  exit %d, the medallion's colored pixels %d\n", code, n);
   EXPECT(code == 0);
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(fs::exists(fs::path(MW1_BIN).parent_path() / "badge_mw1.png"));
   EXPECT(n > 20);
   EXPECT(ingame::menu_in_shot(dir + "/files.bmp"));
@@ -229,6 +235,7 @@ TEST(mw1_menu_upgrades_opens_settings_on_enhancements) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_upgrades"), wd = dir + "/wd", wd2 = dir + "/wd2";
   fs::create_directories(wd2);
+  name_the_installs(wd), name_the_installs(wd2);
   int code = 0, code2 = 0;
   const std::string title = ingame::run(
       dir + "/title.log", {"--write-dir", wd, "--frames", "700", "--hidden", "--nosound", "--window", "1280x960"},
@@ -241,6 +248,7 @@ TEST(mw1_menu_upgrades_opens_settings_on_enhancements) {
               ingame::in(mission, "mw3: menu: UPGRADES: the pause screen, then its Upgrades page"),
               ingame::in(mission, "mw1: menu's UPGRADES: SETTINGS on ENHANCEMENTS (up already)"));
   EXPECT(code == 0 && code2 == 0);
+  EXPECT(!ingame::in(title, " found at ") && !ingame::in(mission, " found at "));  // the installs named
   EXPECT(ingame::in(title, "mw3: menu: UPGRADES: the Upgrades page") && ingame::in(title, "mw1: menu's UPGRADES: SETTINGS on ENHANCEMENTS\n"));
   EXPECT(ingame::in(mission, "mw3: menu: UPGRADES: the pause screen, then its Upgrades page"));
   EXPECT(ingame::in(mission, "mw1: menu's UPGRADES: SETTINGS on ENHANCEMENTS (up already)"));
@@ -253,7 +261,8 @@ TEST(mw1_menu_upgrades_opens_settings_on_enhancements) {
 TEST(mw1_menu_reset_settings_resets_mw1s_own) {
   if (!have_fonts()) return;
   const std::string dir = fresh("mw1_menu_reset"), wd = dir + "/wd";
-  std::ofstream(wd + "/mw1.cfg") << "music_volume=30\neffects_volume=20\n";
+  name_the_installs(wd);
+  std::ofstream(wd + "/mw1.cfg", std::ios::app) << "music_volume=30\neffects_volume=20\n";
   int code = 0;
   const std::string log = ingame::run(
       dir + "/run.log", {"--write-dir", wd, "--frames", "700", "--hidden", "--nosound", "--window", "1280x960"},
@@ -268,6 +277,7 @@ TEST(mw1_menu_reset_settings_resets_mw1s_own) {
   std::printf("  exit %d, pm %d, mw1 %d, backed up %d, mw1.cfg [%s]\n", code, ingame::in(log, "mw3: menu: settings reset to their defaults"),
               ingame::in(log, "mw1: menu's RESET SETTINGS: every section's DEFAULTS"), backed_up, cfg.c_str());
   EXPECT(code == 0);
+  EXPECT(!ingame::in(log, " found at "));  // the installs named: no search of this machine's folders
   EXPECT(ingame::in(log, "mw3: menu: settings reset to their defaults") && ingame::in(log, "mw1: menu's RESET SETTINGS: every section's DEFAULTS"));
   EXPECT(!ingame::in(cfg, "music_volume=30") && !ingame::in(cfg, "effects_volume=20"));
   EXPECT(backed_up);
