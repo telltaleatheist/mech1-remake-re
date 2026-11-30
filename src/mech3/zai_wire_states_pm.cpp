@@ -249,6 +249,7 @@ PmRepairState::~PmRepairState() {
 void PmRepairState::run(float) {
   Brain& b = *order->owner;
   BrainControls& c = *b.controls;
+  s_.pilot = b.params.pilot;  // ours: the blocked line's name
   s_.run(pm_walk(b, c), pm_brain(b).steer, c.vehicle());  // may end in the order's pop, which destroys this state
 }
 

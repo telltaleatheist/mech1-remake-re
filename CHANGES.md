@@ -39,6 +39,7 @@ it is clear what the designers meant.
 - **The Sunder's Alternate B loadout carries all its LRM 20 missiles.** A misplaced word in its file left 240 of the 360 unloaded. Under SMALL FIXES.
 - **The Strider has its recoil slide.** Its file gave the number as text ("1.5.0"), so it had none; it now has the 1.5 of the mechs beside it. Under SMALL FIXES.
 - **A lancemate waiting for the field base point says so.** A lancemate sent to repair stops about 30 m out while you stand on the field base point, and walks in once you step off it, as in the original, which gave no sign of it. After 5 seconds he now says "waiting for the field base point to clear" on the message line, once. Under SMALL FIXES.
+- **A lancemate pushed off the field base point says so.** With Pirate's Moon's lancemate AI, a lancemate sent to repair while you stand on the field base point walks in beside you and powers down, then you push her off the point and the repair is called off without a word. She now says "the field base point is blocked" on the message line, once. Under SMALL FIXES.
 - **The Firefly's fifth camo is named SLATE.** It was labelled WASP like the fourth. Always on.
 - **All of mission 1's ocean scrolls.** One water surface was left still by a misspelt word in the world's script. Always on.
 - **The Small Pulse Laser has its muzzle flash.** Its weapon data named a flash no mission has, so it fired with none; it now shows the Small Laser's blue flash, as every other laser uses its size's colour.

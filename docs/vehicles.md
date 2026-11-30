@@ -1205,8 +1205,11 @@ BrainHooks (`bases_alive`, `mfb_ask`, `has_mcb`, `dock_point`,
   her in beside the player and she powers down; the deploy rests her on the
   point, the player pushes her more than 6.5 m off it, phase 7 lets go
   (powered up, popped) and the deploy aborts ("aborted", the bases
-  released). So nothing is said there and no repair happens until the point
-  is clear (`pm_c1m1_lancemate_with_the_player_on_the_point`, both settings).
+  released). The original says nothing; under Small fixes she says
+  "<name>: the field base point is blocked" once as phase 7 lets go for the
+  distance (not the 30 s), and no repair happens until the point is clear
+  (`pm_c1m1_lancemate_with_the_player_on_the_point`, both settings). Both
+  lines name her as the debriefing card does (the brain's pilot, +0xd4).
   PM's refit 0x4fb850 has the same second-refit fix and asks the dock again
   (`pm_c1m1_lancemate_sent_to_repair_twice_powers_up`, its new-call case).
 

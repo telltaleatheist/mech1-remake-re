@@ -54,4 +54,15 @@ void repair_wait_frame(RepairWait& w, zgame::Handle v, const char* pilot, const 
   w.said = true;
 }
 
+void repair_blocked(bool& said, zgame::Handle v, const char* pilot) {
+  if (!zfix::options().small_fixes || said) return;
+  mech3::ai::Pilot made;
+  if (!pilot || !*pilot) mech3::ai::brain_hooks().pilot_of(v, &made);
+  char line[128];
+  std::snprintf(line, sizeof line, "%s: the field base point is blocked", repair_wait_name(pilot, made.name).c_str());
+  mech3::ai::brain_hooks().hud_line(line);
+  repair_wait_said().emplace_back(line);
+  said = true;
+}
+
 }  // namespace upgrades

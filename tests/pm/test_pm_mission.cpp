@@ -2871,9 +2871,11 @@ TEST(pm_c1m1_lancemate_repairs_at_the_dock) {
       setenv("PM_REPAIR_AFTER", "1", 1);
       if (!k.bugs) setenv("PM_BUGS_OFF", "1", 1);
       g_refit_done = !k.bugs;  // refused: no refit to wait for
+      upgrades::repair_wait_said().clear();
       kill_run("0,1,1", true);
-      std::printf("  %s: order %d, docked %d, done %d, legs %.3f -> %.3f\n", k.name, g_mate_order, g_mate_docked ? 1 : 0,
-                  g_mate_done ? 1 : 0, g_mate_legs0, g_mate_legs1);
+      std::printf("  %s: order %d, docked %d, done %d, legs %.3f -> %.3f, said %zu\n", k.name, g_mate_order, g_mate_docked ? 1 : 0,
+                  g_mate_done ? 1 : 0, g_mate_legs0, g_mate_legs1, upgrades::repair_wait_said().size());
+      EXPECT(upgrades::repair_wait_said().empty());  // a repair with the point clear: nothing to say
       if (k.bugs) {
         EXPECT(g_mate_order == 1 && g_mate_docked && g_mate_done);
         EXPECT(g_mate_legs1 > g_mate_legs0 + 0.5f);
@@ -2894,7 +2896,8 @@ TEST(pm_c1m1_lancemate_repairs_at_the_dock) {
 // player's own repair at the mobile dock, Epona sent (order 12) while the player stays on the point. Under MW3's AI
 // (PM_AI=0) its steering (0x004ce860) holds her about 30 m out, and she says so once (Small fixes). Under PM's AI she
 // walks in beside the player and powers down; the deploy puts her on the point, the player pushes her more than 6.5 m
-// off it, her state (0x004e0790, phase 7) lets go and the deploy aborts: no hold, nothing said, no repair.
+// off it, her state (0x004e0790, phase 7) lets go and the deploy aborts: no hold, no repair, and (ours, Small fixes)
+// she says the point is blocked, once.
 TEST(pm_c1m1_lancemate_with_the_player_on_the_point) {
 #if !defined(_WIN32)
   const bool pm_ai = !(std::getenv("PM_AI") && std::strcmp(std::getenv("PM_AI"), "0") == 0);
@@ -2912,8 +2915,8 @@ TEST(pm_c1m1_lancemate_with_the_player_on_the_point) {
                 g_mate_order, g_mate_docked ? 1 : 0, g_mate_done ? 1 : 0, g_point_at_end, said.size(), said.empty() ? "" : ": ",
                 said.empty() ? "" : said[0].c_str());
     EXPECT(g_mate_order == 1 && !g_mate_done);
-    if (pm_ai) {
-      EXPECT(said.empty());
+    if (pm_ai) {  // pushed off: says so once (Small fixes), by her shown name
+      EXPECT(said.size() == 1 && said[0] == "Epona Rhi: the field base point is blocked");
     } else {
       EXPECT(!g_mate_docked && g_point_at_end > 25.0f && g_point_at_end < 35.0f);
       EXPECT(said.size() == 1 && said[0].find(": waiting for the field base point to clear") != std::string::npos);
