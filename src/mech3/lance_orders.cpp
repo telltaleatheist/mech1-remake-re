@@ -16,7 +16,9 @@ namespace {
 LanceCalls g_calls;
 
 int32_t give(ai::Brain& b, int32_t order, ai::Contact* c) {
-  return g_calls.order ? g_calls.order(b, order, c) : b.lance_order(order, c);
+  const int32_t r = g_calls.order ? g_calls.order(b, order, c) : b.lance_order(order, c);
+  ai::brain_hooks().lance_order_answered(b, order, c, r);  // ours: the game's log (upgrades/lance/order_log)
+  return r;
 }
 
 // 0x00469400 / 0x00469650's own path (not in the command mode): the
@@ -83,7 +85,8 @@ uint32_t order_object(ai::Brain& b, uint32_t target, int32_t* order) {
 void to_follow(Mech& player, int32_t order) {
   Mech* mate = nullptr;
   ai::Brain* b = selected_brain(player, &mate);
-  if (!b || !mate->player_contact) return;
+  if (!b || !mate->player_contact)
+    return ai::brain_hooks().lance_order_unheard(order, b ? "the lancemate does not see you" : "no lancemate selected");  // ours
   order_object(*b, ai::brain_hooks().contact_vehicle(mate->player_contact), &order);  // Pirate's Moon 0x0046af20
   give(*b, order, mate->player_contact);
 }
@@ -98,7 +101,7 @@ void to_target(Mech& player, int32_t order) {
   Mech* mate = nullptr;
   ai::Brain* b = selected_brain(player, &mate);
   const zgame::Handle t = player.target ? ai::brain_hooks().contact_vehicle(player.target) : 0;
-  if (!b || !t) return;
+  if (!b || !t) return ai::brain_hooks().lance_order_unheard(order, b ? "no target" : "no lancemate selected");  // ours
   ai::Contact c = contact_on(*mate, order_object(*b, t, &order));  // Pirate's Moon 0x0046b1b0
   give(*b, order, &c);
 }
