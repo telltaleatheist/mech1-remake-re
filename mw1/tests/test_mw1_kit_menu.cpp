@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "../../tests/check.h"  // the engine's (the kit's tests have a check.h of their own)
+#include "count_server.h"  // the kit's stand-in counts server
 #include "rekit/hash.h"
+#include "rekit/update.h"
 #include "test_keys.h"
 
 #if !defined(_WIN32)  // ingame::run is posix_spawn, as test_sdl_frontend.cpp's menu checks
@@ -109,6 +111,55 @@ TEST(mw1_menu_update_prompt_when_started_alone) {
   std::error_code sz;  // the prompt is a box of its own, not the menu's panel (menu_in_shot's place)
   EXPECT(fs::file_size(dir + "/prompt.bmp", sz) > 1000000 && fs::file_size(dir + "/close.bmp", sz) > 1000000);
   ingame::keep_shots(dir);
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+}
+
+// Counts (the kit's docs/counts.md; docs/in-game-menu.md, Counts): a fresh setup's install sent once with the Remake's
+// key, to a stand-in server, and nothing at the next start; a first start no setup noted sends nothing (Pirate's Moon's
+// find-screen notes never fire in the Remake); mw1.cfg's send_counts=0 sends nothing, says so, and stays in mw1.cfg.
+TEST(mw1_counts_install_once_and_the_switch) {
+  if (!have_fonts()) return;
+  const std::string dir = fresh("mw1_counts"), wd = dir + "/wd", plain = dir + "/wd-plain", off = dir + "/wd-off";
+  fs::create_directories(plain), fs::create_directories(off);
+  for (const std::string& w : {wd, plain, off}) {
+    name_the_installs(w);
+    rekit::UpdatePrefs p;
+    p.ask_at_start = false;  // the start check straight to the count (the update check first, a quick run's quit stops it)
+    rekit::write_update_prefs(w, p);
+  }
+  std::ofstream(off + "/mw1.cfg", std::ios::app) << "send_counts=0\n";
+  const std::string key = make_mw1_world(dir + "/world");
+  count_server::Server site(count_server::Server::kAnswer);
+  auto start = [&](const std::string& w, const std::string& name) {
+    int code = 0;
+    const std::string log = ingame::run(
+        dir + "/" + name + ".log", {"--write-dir", w, "--frames", "600", "--hidden", "--nosound"},
+        {{"RE_KIT_TEST", ingame::kUnset}, {"RE_LAUNCHER", ingame::kUnset}, {"MW3_UPDATE_WORLD", dir + "/world"}, {"MW3_UPDATE_KEY", key},
+         {"MW3_INSTALL_KIND", "folder"}, {"MW3_COUNTS_TO", site.url()}, {"REKIT_LOCAL_HTTP", "1"}},
+        &code, 300, MW1_BIN);
+    EXPECT(code == 0);
+    for (size_t at = 0; (at = log.find("rekit: ", at)) != std::string::npos; ++at)  // the kit's lines: the check and the count
+      std::printf("    %s: %s\n", name.c_str(), log.substr(at, log.find('\n', at) - at).c_str());
+    return log;
+  };
+  rekit::note_first_setup(wd);
+  start(wd, "first");
+  const std::string version = rekit::read_update_prefs(wd).last_version;
+  auto asked = site.asked();
+  std::printf("  version %s, %zu request(s)%s%s\n", version.c_str(), asked.size(), asked.empty() ? "" : ": ", asked.empty() ? "" : asked[0].c_str());
+  EXPECT(!version.empty() && !fs::exists(wd + "/" + rekit::kFirstSetupName));
+  EXPECT(asked.size() == 1 && !asked.empty() &&
+         asked[0] == "GET /launcher/hit?kind=install&game=mw1&from=&to=" + version + "&launcher=game&via=game&src=none HTTP/1.1");
+  start(wd, "second");
+  EXPECT(site.asked().size() == 1);
+  start(plain, "plain");
+  EXPECT(site.asked().size() == 1 && rekit::read_update_prefs(plain).last_version == version &&
+         !fs::exists(plain + "/" + rekit::kFirstSetupName));
+  rekit::note_first_setup(off);
+  const std::string said = start(off, "off");
+  EXPECT(site.asked().size() == 1 && ingame::in(said, "rekit: count: the install not sent (the counts are off)"));
+  EXPECT(rekit::read_update_prefs(off).last_version == version && ingame::in(ingame::read(off + "/mw1.cfg"), "send_counts=0\n"));
   std::error_code ec;
   fs::remove_all(dir, ec);
 }

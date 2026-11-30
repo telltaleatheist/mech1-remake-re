@@ -66,6 +66,11 @@ TEST(mw1_cfg_round_trip_and_the_command_line_wins) {
   given.mw3 = "/new";
   const mw1::Installs m = mw1::merge(given, back);
   EXPECT(m.mw3 == "/new" && m.pm == in.pm && m.mw1 == in.mw1);
+  // send_counts= (the counts' switch): unset is on and not written; a player's 0 kept through every rewrite.
+  EXPECT(back.send_counts == -1);
+  std::ofstream(d / mw1::kCfg, std::ios::app) << "send_counts=0\n";
+  EXPECT(mw1::read_cfg(d.string()).send_counts == 0);
+  EXPECT(mw1::write_cfg(d.string(), mw1::merge(given, mw1::read_cfg(d.string()))) && mw1::read_cfg(d.string()).send_counts == 0);
 }
 
 TEST(mw1_install_checks) {

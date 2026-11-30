@@ -139,6 +139,17 @@ moves the folder across and leaves a pointer behind. Uninstalling keeps it.
 1.1.0 reads saves from every earlier version. Saves written by 1.1.0 can't be
 loaded by an older one.
 
+## What the game sends
+
+Once when it is first set up and once after each update, the game sends one
+message to the rebuild's website (reverse-engineered.com) so I can count
+installs and updates: the game (`mw1`), the old and new version numbers, what
+did it (the game, the launcher, or you installing a newer version yourself)
+and where the download came from (GitHub, the mirror, or none). Nothing else:
+no name, account, computer id or folder. A message that can't get through is
+dropped and never holds the game. To turn it off, add the line
+`send_counts=0` to `mw1.cfg` in the folder above.
+
 ## Reporting a bug
 
 Open an [issue](../../issues) with what you did and what happened, your system,

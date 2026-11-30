@@ -258,6 +258,8 @@ int main(int argc, char** argv) {
   sdlfe::program_name().upgrades_open = mw1::game_loop_menu_open_enhancements;  // MW1's SETTINGS, not PM's page
   sdlfe::program_name().reset_own = mw1::game_loop_menu_reset_own;
   sdlfe::program_name().settings = {mw1::kCfg};  // backed up before RESET SETTINGS, with PM's
+  // The counts' switch: mw1.cfg's send_counts=0 (docs/in-game-menu.md, Counts), read when the start check asks.
+  sdlfe::program_name().counts_on = [](const std::string& wd) { return mw1::read_cfg(wd).send_counts != 0; };
   sdlfe::program_name().badge = "badge_mw1.png";  // the medallion, beside setup-kit-settings.json in every package
   sdlfe::window_name() = mw1::kTitle;  // FIXES 139: the game window's title, over PM's
   // A crash's box (Mac, Linux): the crash's handler starts this program again as `mw1 --crash-box <text>`, which

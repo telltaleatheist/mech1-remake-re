@@ -43,6 +43,7 @@ struct Installs {
   std::string mw1;  // MechWarrior (1989), the DOS game: its BTECH.EXE folder
   SoundCfg sound;   // not an install: kept with them (merge() keeps the saved one)
   int32_t save_slot = -1;  // FIXES 125: the save slot in play, 1..kSaveSlots (-1: none written; slot 1)
+  int32_t send_counts = -1;  // send_counts= (ours): 0 sends no install and update counts (-1 unset: on; docs/in-game-menu.md)
 };
 
 // What mw1 takes before handing the rest to the game main.

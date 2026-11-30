@@ -30,6 +30,8 @@ struct ProgramName {
   // backed up first besides PM's. Null: PM's alone.
   std::function<bool()> upgrades_reachable, upgrades_open, reset_own;
   std::vector<std::string> settings;
+  // The counts' switch (the kit's UpdateSource::counts_on), asked with the write dir; null: mw3.cfg's send_counts=.
+  std::function<bool(const std::string& write_dir)> counts_on;
 };
 ProgramName& program_name();
 

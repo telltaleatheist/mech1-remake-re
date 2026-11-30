@@ -20,5 +20,9 @@
   not. Play doesn't change; it helps when you report a problem.
 - **Moving the game files into a folder inside their own folder is refused** before anything is touched, and two
   setups running at once no longer spoil each other's copy of the game files.
+- **The Remake counts its installs and updates.** When it is set up for the first time, or updated (from the menu,
+  by the launcher, or by installing a newer version yourself), it sends one message to the rebuild's website with only
+  the game's name, the old and new version numbers, what did the update and where the download came from. Nothing
+  about you or your computer is sent. To turn it off, add the line `send_counts=0` to `mw1.cfg` in your saves folder.
 
 Your saves and settings are kept.
