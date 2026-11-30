@@ -119,6 +119,7 @@ int32_t program_bases_alive();
 int32_t program_dock_count();  // PM's count of the docks (mech_waynet.h dock_count)
 bool program_mfb_ask(void* mech);
 bool program_has_mcb();
+const char* program_mfb_refused(void* mech);  // ours (upgrades/lance/order_log)
 bool program_mcb_point(float out[3]);
 bool program_dock_drive();
 bool program_dock_contact();
