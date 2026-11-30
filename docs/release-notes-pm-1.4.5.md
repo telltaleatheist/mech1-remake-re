@@ -1,4 +1,4 @@
-# Pirate's Moon Rebuild 1.4.5 (2026-11-30)
+# Pirate's Moon Rebuild 1.4.5 (2026-12-01)
 
 Lancemates and the field bases fixed, old copies left by earlier Setups
 cleared, and the SETUP reminder at every start.
