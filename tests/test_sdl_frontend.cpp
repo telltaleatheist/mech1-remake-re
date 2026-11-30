@@ -56,6 +56,7 @@ int unsetenv(const char* name) { return _putenv_s(name, ""); }
 #undef near
 #undef far
 #undef small
+#undef DrawState  // winuser.h's, else platform::DrawState (render3d.h, read above) is renamed DrawStateA
 #endif
 #endif
 #include "mech3/source_map.h"
