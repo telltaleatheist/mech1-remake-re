@@ -14470,8 +14470,14 @@ TEST(sdl_pm_game_folder_retries_what_a_move_left_behind) {
   EXPECT(text(l / "install" / "zbd" / "c1" / "gamez.zbd") == "z" &&
          text(wd / "mw3.cfg").find("install=" + (l / "install").make_preferred().string()) != std::string::npos);
   EXPECT(fs::exists(held) && fs::exists(wd / "install-left-behind.txt") && fs::exists(x / "rebuild-game-folder.txt"));
-  settle("still held");  // tried again, still there: the record stays
+  // Said once in the corner (MenuHooks::start_note), in Pirate's Moon's words, then retried quietly.
+  EXPECT(first.waiting.size() == 1 && first.waiting[0] == (x / "install").string());
+  const std::string said = sdlfe::mw3_settle_note(wd.string(), first.waiting);
+  EXPECT(said.find("Pirate's Moon's earlier files in " + (x / "install").string()) != std::string::npos &&
+         said.find("tried again at the next start") != std::string::npos);
+  const sdlfe::GameFolderSettle again = settle("still held");  // tried again, still there: the record stays
   EXPECT(fs::exists(held) && fs::exists(wd / "install-left-behind.txt"));
+  EXPECT(again.waiting == first.waiting && sdlfe::mw3_settle_note(wd.string(), again.waiting).empty());
   // Released (the file closed): removed at the next start, the earlier game folder with it, the record gone.
   ::chflags(held.c_str(), 0);
   put(x / "install" / "zbd" / "c1" / "mine.txt", "someone's");  // nothing of L's: kept
@@ -14480,8 +14486,10 @@ TEST(sdl_pm_game_folder_retries_what_a_move_left_behind) {
   EXPECT(!fs::exists(held) && text(x / "install" / "zbd" / "c1" / "mine.txt") == "someone's" &&
          text(x / "install" / "zbd" / "c1" / "same.txt") == "AB" && fs::exists(wd / "install-left-behind.txt") && fs::exists(x));
   fs::remove(x / "install" / "zbd" / "c1" / "mine.txt"), fs::remove(x / "install" / "zbd" / "c1" / "same.txt");
-  settle("cleared");
+  const sdlfe::GameFolderSettle cleared = settle("cleared");
   EXPECT(!fs::exists(x) && !fs::exists(wd / "install-left-behind.txt") && text(wd / "pilots" / "Pirate.mw3") == "pilot");
+  EXPECT(cleared.waiting.empty() && sdlfe::mw3_settle_note(wd.string(), cleared.waiting).empty() &&
+         !fs::exists(wd / "install-left-said.txt"));
   // A record line for any other place (the record is a file anyone can edit), even one holding exactly L's files:
   // dropped, nothing removed. Also one into another folder than L's.
   const fs::path elsewhere = dir / "Documents" / "install", other_x = dir / "Somewhere" / "Pirate's Moon Rebuild" / "install";
