@@ -1136,6 +1136,14 @@ From mission.cpp, 0x48faf0 and 0x490ab0 (details: `mission-load.md`).
   roster is made at launch on your own mech's "net" instead: everything it
   does is built around you (follow, attack your target, its own orders),
   and the path number in its mission entry is never used.
+- **In Pirate's Moon, a heavy lancemate can stand for a while before it moves.** A lancemate only throttles up
+  once it faces within about 10 degrees of where it's headed, so a slow-turning mech turns first and then sets off
+  from a standstill. (An Annihilator turns at about two thirds of an Avatar's rate.) Sent somewhere behind it, it
+  can stand and turn for six seconds or more. When the spot is almost straight behind it, it keeps turning the way
+  it already was, sometimes the long way round. On follow me, it brakes, turns and starts again each time its path
+  to you is laid again as you move. While you keep moving, the slowest turner can lose most of the first half
+  minute this way before it settles in behind you. Lighter lancemates recover sooner. (Pirate's Moon's walking
+  rules, 0x004d9390 and 0x004d9550.)
 - **In training, a lancemate stands still until told otherwise.** With no
   order yet, a lancemate under your command asks what kind of game this
   is: in the campaign and Instant Action it follows you; in training it
