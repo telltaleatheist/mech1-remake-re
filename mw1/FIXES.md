@@ -5,6 +5,22 @@ Tick an item when it is merged into `main`.
 
 **How this file works (the owner, 2026-11-17):** every bug and feature the owner raises goes here, numbered, the moment he raises it. mw1 dev 1 works through the open items until all are done. The order is set by the lead at the bottom ("Order"). Each item is ticked `[x]`, with its branch, when it's merged into `mw1`. `[-]` means superseded.
 
+## 157. [ ] The Mech Complex's 'Mech and the lab's drawn too big and out of place after the DropShip's clip *(branch dev1/remake-preview-viewport)*
+- **Reported (the owner, 2026-11-30, 1.2.3 on the Mac):** after travelling to Skokie, the Mech Complex's box showed only
+  the top of the chosen 'Mech at its bottom edge, the rest black; the lab drew the 'Mech far right and too big, over
+  YOUR MECHS and VARIANTS. Both were right again after a mission.
+- **Cause:** the DropShip's clip (item 54) set the 3D viewport to the back buffer's pixels and left it there. The game's
+  3D is laid out in the resolution setting's size and stretched over the back buffer by that viewport, so until a
+  mission set it again every 3D view was scaled by the setting over the window's pixels. With a 3840x2160 setting in a
+  3008x1692 window that is 1.28: too big, down and right. Only when the window's pixels differ from the setting, and
+  only after the Mech Complex's 3D world was already loaded (its first load set the viewport again). In every release since 1.0.0.
+- **Fix:** the clip puts back the viewport it found (`MovieState::draw`, FIX (bug)), through a new optional
+  `Render3D::viewport` getter (the SDL renderer's, which already kept it). MW3 and Pirate's Moon never leave the
+  viewport at the window's pixels, so they were not affected.
+- **Test:** ctest `mw1previewfit` (`MW1_SCREEN=preview_fit`): the Mech Complex, BACK, the clip, the Mech Complex again,
+  the frame read back and the 'Mech's pixels found inside its box, for a 4K setting in a smaller window, a 16:9 one in a
+  window its size and 640x480 in a larger window. Without the fix, the first and last report OUTSIDE.
+
 ## 153. [ ] The Remake's game folder, its release names and the upgrade audit *(branch mac5/remake-family)*
 - **What (the battletech lead, 2026-11-28):** the family folder as MechWarrior 3 and Pirate's Moon have it, the catalog's
   rev 13 names, and the upgrade audit's six points (`docs/upgrade-audit.md`).

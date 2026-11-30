@@ -574,6 +574,16 @@ class Loop : public mech3::ProgramFlow, public mech3::ObjectivesExtension {
         // market_mixed: funds for the cheapest only (3,000,000 on the start world's stock), the rest dimmed (item 41).
         if (std::string(s) == "market_mixed") company_.funds = 3000000, show_market();
       }
+      // MW1_SCREEN=preview_fit (FIXES.md item 157's check, tests/preview_fit.cmake): the Mech Complex first.
+      if (const char* s = std::getenv("MW1_SCREEN"); s && std::string(s) == "preview_fit" && !preview_fit_on_) {
+        preview_fit_on_ = true;
+        auto before = ge.on_present;
+        ge.on_present = [this, before](int f) {
+          if (before) before(f);
+          preview_fit_frame();
+        };
+        press(kHubMarket);
+      }
       // MW1_SCREEN=supply, supply_assign (1.1.0, FIXES 122 and 118; the shots and mw1screenfit's pages): the Mech
       // Complex's SUPPLY over a company with some of everything: the world's dealer stock and the starting stores as
       // they are, a lancemate in a hangar Firefly, kits on both 'Mechs and spares in the storehouse, steps on the first
@@ -4568,6 +4578,71 @@ static bool reach_ground(const std::string& structure, float out[3]) {
   // stdout reaches the console and mw3.log through the run log's pipe and thread (sdlfe::RunLog), and an _Exit under
   // load ended the program before the thread had passed the report on ("exit 0 with no report", FIXES 3+5's flake,
   // the lead 2026-11-18); a quit lets the run log pass the last lines first. The report decides, not the exit (0).
+  // MW1_SCREEN=preview_fit with MW1_MOVIE=1 (FIXES.md item 157, tests/preview_fit.cmake): as a player's trip, the Mech
+  // Complex (its 3D world loaded) and BACK, the DropShip's clip played a few frames and skipped, then the Mech Complex
+  // again. 20 frames in, the frame read back and the chosen 'Mech's pixels found in its see-through box: clear of the
+  // box's edges and about its middle ("inside"), or OUTSIDE. Then the end.
+  void preview_fit_frame() {
+    static int step = 0, frames = 0, clip_frames = 0;
+    mech3::Mech3App* app = mech3::app_if_any();
+    mech3::GameEngine* ge = ge_;
+    if (!ge || !app || step > 3) return;
+    zgame::State* now = app->current();
+    const bool market_up = market_state_ && now == static_cast<zgame::State*>(market_state_);
+    if (step == 0) {  // the first visit: its world loaded, then BACK and the trip's clip
+      if (market_up && ++frames == 20) press_market(kMarketBack), launch_movie(), step = 1, frames = 0;
+      return;
+    }
+    if (step == 1) {  // the clip, skipped as a key does once it has shown a few frames
+      if (movie_state_ && now == static_cast<zgame::State*>(movie_state_)) {
+        if ((clip_frames = movie_state_->frames_shown()) >= 3) movie_state_->escape(), step = 2, frames = 0;
+      } else if (++frames > 600) {
+        std::printf("mw1 preview fit: the clip never played\n");
+        step = 4;
+        end_fit_run();
+      }
+      return;
+    }
+    if (step == 2) {  // back at the hub, its fade over: the Mech Complex again
+      if (now != static_cast<zgame::State*>(movie_state_) && !fade::current().busy() && ++frames == 10)
+        press(kHubMarket), step = 3, frames = 0;
+      return;
+    }
+    if (!market_up || ++frames < 20) return;
+    step = 4;
+    platform::Render3D* r3 = ge->platform_parts().render;
+    Mw1Screen* sc = market_state_->screen();
+    const mech3::Rect& dr = mech3::display();
+    std::vector<uint32_t> px;
+    int32_t x = 0, y = 0, w = 0, h = 0;
+    int pw = 0, ph = 0, vx = 0, vy = 0, vw = 0, vh = 0;
+    if (!r3 || !sc || !sc->see_through_at(kMarketPanelMech, &x, &y, &w, &h) || !r3->read_back(&px, &pw, &ph) ||
+        dr.w <= 0 || dr.h <= 0 || pw <= 0 || ph <= 0) {
+      std::printf("mw1 preview fit: no frame to measure\n");
+      return end_fit_run();
+    }
+    r3->viewport(&vx, &vy, &vw, &vh);
+    // The box in the frame's pixels (the canvas's rect scaled to the frame read back), two canvas pixels in from its
+    // edges (its border); the 'Mech is whatever isn't black inside.
+    const double kx = static_cast<double>(pw) / dr.w, ky = static_cast<double>(ph) / dr.h;
+    const int bx0 = static_cast<int>((x - dr.x + 2) * kx), by0 = static_cast<int>((y - dr.y + 2) * ky);
+    const int bx1 = std::min(pw, static_cast<int>((x - dr.x + w - 2) * kx)), by1 = std::min(ph, static_cast<int>((y - dr.y + h - 2) * ky));
+    int lx = bx1, ly = by1, hx = bx0 - 1, hy = by0 - 1, count = 0;
+    for (int py = std::max(0, by0); py < by1; ++py)
+      for (int qx = std::max(0, bx0); qx < bx1; ++qx) {
+        const uint32_t c = px[static_cast<size_t>(py) * pw + qx];
+        if (((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff) <= 48) continue;
+        lx = std::min(lx, qx), hx = std::max(hx, qx), ly = std::min(ly, py), hy = std::max(hy, py), ++count;
+      }
+    const int bw = bx1 - bx0, bh = by1 - by0, margin = std::max(2, bw / 50);
+    const bool inside = count > bw * bh / 50 && lx >= bx0 + margin && hx < bx1 - margin && ly >= by0 + margin &&
+                        hy < by1 - margin && std::abs((lx + hx) - (bx0 + bx1)) / 2 <= bw / 8;
+    std::printf("mw1 preview fit: clip %d frames; frame %dx%d, viewport %dx%d; box %d,%d to %d,%d; 'Mech %d,%d to %d,%d "
+                "(%d pixels): %s\n",
+                clip_frames, pw, ph, vw, vh, bx0, by0, bx1, by1, lx, ly, hx, hy, count, inside ? "inside" : "OUTSIDE");
+    end_fit_run();
+  }
+
   static void end_fit_run() {
     std::fflush(nullptr);
     mech3::Mech3App* app = mech3::app_if_any();
@@ -4896,6 +4971,7 @@ static bool reach_ground(const std::string& structure, float out[3]) {
   TravelState* travel_state_ = nullptr;
   zgame::Handle movie_ = 0;  // the DropShip's launch (FIXES.md item 54)
   movie::MovieState* movie_state_ = nullptr;
+  bool preview_fit_on_ = false;  // MW1_SCREEN=preview_fit's driver set (FIXES.md item 157)
   TravelChoice tchoice_;
   // The hub on this engine (Engine::adopt_state): its handle and state, made once.
   mech3::GameEngine* menu_engine_ = nullptr;

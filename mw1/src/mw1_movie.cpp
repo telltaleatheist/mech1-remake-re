@@ -258,6 +258,11 @@ void MovieState::draw(float alpha) {
   float x0, y0, x1, y1;
   letterbox(clip_.width(), clip_.height(), fw, fh, &x0, &y0, &x1, &y1);
   r->clear(true, 0, 0, 0);
+  // FIX (bug) (FIXES.md item 157): the game's viewport put back after the picture. Left at the back buffer's pixels,
+  // the 3D after a clip (the Mech Complex's 'Mech, the lab's) was stretched by the resolution setting over the window's
+  // pixels till a mission set it again: in a window smaller than the setting, too big and down and right of its place.
+  int vx = 0, vy = 0, vw = 0, vh = 0;
+  const bool had = r->viewport(&vx, &vy, &vw, &vh);
   r->set_viewport(0, 0, fw, fh);
   en.video_begin_scene();
   if (texture_ >= 0) {
@@ -270,6 +275,7 @@ void MovieState::draw(float alpha) {
     r->draw(platform::Primitive::kFan, v, 4, s);
   }
   en.video_end_scene();
+  if (had) r->set_viewport(vx, vy, vw, vh);
   // The 2D layer over it, empty but for one black pixel in its corner (in the letterbox's bar at 16:9 and 4:3): a
   // layer left all key is taken for "nothing drawn" (GameEngine::unlock_back), the 2D screen kept from before shown in
   // place of the frame. Then the fade's black over all.

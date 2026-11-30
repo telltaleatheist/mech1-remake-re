@@ -106,6 +106,9 @@ if(TARGET mw3pm)
     endif()
     add_test(NAME mw1labfit COMMAND ${CMAKE_COMMAND} -DMW1_BIN=$<TARGET_FILE:mw1> -DDIR=${CMAKE_CURRENT_BINARY_DIR}/mw1labfit
                                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab_fit.cmake)
+    # The Mech Complex's 'Mech inside its box after a clip (FIXES.md item 157), three window and frame sizes.
+    add_test(NAME mw1previewfit COMMAND ${CMAKE_COMMAND} -DMW1_BIN=$<TARGET_FILE:mw1> -DDIR=${CMAKE_CURRENT_BINARY_DIR}/mw1previewfit
+                                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/preview_fit.cmake)
     # MW1's own screens' text fit (FIXES.md items 3 and 5): every text inside the canvas, both shapes.
     add_test(NAME mw1screenfit COMMAND ${CMAKE_COMMAND} -DMW1_BIN=$<TARGET_FILE:mw1> -DDIR=${CMAKE_CURRENT_BINARY_DIR}/mw1screenfit
                                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/screen_fit.cmake)
