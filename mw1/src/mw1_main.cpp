@@ -79,6 +79,7 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "mw1_worlds.h"
 #include "rekit/sdl/setup_serve.h"
 #include "rekit/family_root.h"
+#include "rekit/portable.h"
 #include "rekit/sdl/update.h"
 #include "pm/pm_game.h"
 
@@ -276,6 +277,12 @@ int main(int argc, char** argv) {
   // The Remake's game folder L (kit DESIGN.md, Where a game lives): the Setup's folder, the package's, or the family
   // folder's MechWarrior 1 Remake; MechWarrior (1989)'s files go into L/install from 1.2.1 (files::unpacked_dir). None
   // (a development build, a folder holding other files): the user folder's mw1/game, as before. Found, never made here.
+  // Portable (rekit/portable.h; Windows): set before any folder or family lookup, so the family record, old installs
+  // and family_move follow it.
+  {
+    const char* base = SDL_GetBasePath();
+    rekit::use_portable(rekit::portable_mode(base ? base : ""));
+  }
   mw1::use_remake_old_install_names();  // game_folder_name() and the old installs at PM's start: the Remake's
   const rekit::GameLocation where = sdlfe::mw3_game_location();
   mw1::files::set_game_folder(where.folder);
@@ -321,7 +328,8 @@ int main(int argc, char** argv) {
   // asks an AppImage what it is. Nothing is written: the folder is found, not made (usual_folder_unmade).
   if (std::find(a.rest.begin(), a.rest.end(), "--status") != a.rest.end()) {
     const std::string usual = usual_folder_unmade();
-    const std::string folder = !a.write_dir.empty() ? a.write_dir : usual.empty() ? usual : mw1::settle_user_folder(usual, false).use;
+    const std::string folder = !a.write_dir.empty() ? a.write_dir : rekit::portable().on ? rekit::portable().data
+                               : usual.empty() ? usual : mw1::settle_user_folder(usual, false).use;
     rekit::Status st = mw1::status(folder, a.given, version);
     // What its served setup answers (the kit's served_setup): --shared too, as the recipe lists the 1989 source
     // files, so a launcher from 2.3.0 asks it (one that sees an older setup: 1 never does).
@@ -337,8 +345,18 @@ int main(int argc, char** argv) {
       }))
     return 0;  // started again from its game folder
   std::string no_folder, fallback;
-  a.write_dir = mw1::start_write_dir(a.write_dir, usual_write_dir, &no_folder, &fallback);
+  mw1::PortableStart portable;
+  if (a.write_dir.empty()) portable = mw1::portable_start(rekit::portable(), usual_folder_unmade());
+  for (const std::string& line : portable.log) std::printf("mw1: %s\n", line.c_str());
+  const bool usual = a.write_dir.empty() && portable.dir.empty();
+  a.write_dir = mw1::start_write_dir(usual ? a.write_dir : !a.write_dir.empty() ? a.write_dir : portable.dir,
+                                     usual_write_dir, &no_folder, &fallback);
   if (!fallback.empty()) std::printf("mw1: %s\n", fallback.c_str());
+  if (usual) {  // portable.txt here but not used: said in the corner once for this copy
+    const char* base = SDL_GetBasePath();
+    portable.note = mw1::portable_refused_note(rekit::portable(), a.write_dir, base ? base : "");
+  }
+  sdlfe::program_name().start_note = portable.note;  // in the menu corner, with PM's
   if (a.write_dir.empty()) {
     std::printf("mw1: %s\n", no_folder.c_str());
     if (mw1::records_program(a.rest)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, mw1::kTitle, no_folder.c_str(), nullptr);

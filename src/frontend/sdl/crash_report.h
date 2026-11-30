@@ -32,6 +32,7 @@ struct ProgramName {
   std::vector<std::string> settings;
   // The counts' switch (the kit's UpdateSource::counts_on), asked with the write dir; null: mw3.cfg's send_counts=.
   std::function<bool(const std::string& write_dir)> counts_on;
+  std::string start_note;  // the program's own words for the menu corner, once (the Remake's portable start), after PM's
 };
 ProgramName& program_name();
 

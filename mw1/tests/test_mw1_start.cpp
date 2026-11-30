@@ -666,3 +666,54 @@ TEST(mw1_find_other_games_reads_the_family_folders_without_writing) {
   fs::remove_all(d, ec);
 }
 #endif
+
+// Portable (rekit/portable.h, 2026-11-30): the saves and settings.reg come in once, copied from the usual folder (or
+// the earlier MicroProse one while the usual holds nothing), mw1.cfg and mw3.cfg (paths) left out; a copy that can't
+// be portable keeps the usual folder and says so once for that copy. Every folder is the test's own.
+TEST(mw1_portable_start_copies_the_saves_in_once) {
+  const fs::path top = fresh("mw1_portable");
+  auto put = [](const fs::path& f, const std::string& text) {
+    fs::create_directories(f.parent_path());
+    std::ofstream(f, std::ios::binary) << text;
+  };
+  auto got = [](const fs::path& f) {
+    std::ifstream in(f, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  const fs::path usual = top / "BattleTech" / mw1::kApp, data = top / "prog" / rekit::kPortableData;
+  put(usual / "mw1save1.txt", "slot1"), put(usual / "mw1save1.prev", "prev1"), put(usual / "pilots" / "Jose.mw3", "jose");
+  put(usual / "settings.reg", "opts"), put(usual / "mw1.cfg", "install=" + (top / "pm").string() + "\n");
+  put(usual / "mw3.cfg", "install=" + (top / "pm").string() + "\n");
+  fs::create_directories(data);
+  rekit::Portable p;
+  p.marked = p.on = true, p.data = data.string();
+  mw1::PortableStart r = mw1::portable_start(p, usual.string());
+  EXPECT(r.dir == data.string());
+  EXPECT(got(data / "mw1save1.txt") == "slot1" && got(data / "mw1save1.prev") == "prev1");
+  EXPECT(got(data / "pilots" / "Jose.mw3") == "jose" && got(data / "settings.reg") == "opts");
+  EXPECT(!fs::exists(data / "mw1.cfg") && !fs::exists(data / "mw3.cfg"));
+  EXPECT(got(usual / "mw1save1.txt") == "slot1" && fs::exists(usual / "pilots" / "Jose.mw3"));  // copied, not moved
+  EXPECT(r.note.find(usual.string()) != std::string::npos && fs::exists(data / rekit::kPortableCopied));
+  std::printf("note: %s\n", r.note.c_str());
+  // Once: a later start brings nothing again, nor says it.
+  put(usual / "mw1save2.txt", "slot2");
+  r = mw1::portable_start(p, usual.string());
+  EXPECT(r.dir == data.string() && r.note.empty() && !fs::exists(data / "mw1save2.txt"));
+  // The usual folder empty, the player's still in the earlier MicroProse one: read from there, nothing moved.
+  const fs::path usual2 = top / "two" / "BattleTech" / mw1::kApp, old2 = top / "two" / "MicroProse" / mw1::kApp;
+  const fs::path data2 = top / "prog2" / rekit::kPortableData;
+  put(old2 / "mw1save3.txt", "slot3"), put(old2 / "mw1.cfg", "install=/x\n");
+  fs::create_directories(data2);
+  p.data = data2.string();
+  r = mw1::portable_start(p, usual2.string());
+  EXPECT(got(data2 / "mw1save3.txt") == "slot3" && fs::exists(old2 / "mw1save3.txt") && !fs::exists(usual2));
+  // Marked but not portable (the folder can't be written): the usual folder, logged, in the corner once per copy.
+  rekit::Portable no;
+  no.marked = true, no.why = "the folder can't be written";
+  r = mw1::portable_start(no, usual.string());
+  EXPECT(r.dir.empty() && r.note.empty() && r.log.size() == 1);
+  EXPECT(!mw1::portable_refused_note(no, usual.string(), "/copyA/").empty());
+  EXPECT(mw1::portable_refused_note(no, usual.string(), "/copyA/").empty());
+  EXPECT(!mw1::portable_refused_note(no, usual.string(), "/copyB/").empty());
+  EXPECT(mw1::portable_refused_note(rekit::Portable{}, usual.string(), "/copyC/").empty());  // not marked: nothing
+}

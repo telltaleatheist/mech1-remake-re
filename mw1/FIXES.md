@@ -2966,3 +2966,19 @@ about 6 s with its speed up, moving 0 m, before it walked.
   unpack and copy. The Windows Setup clears the same two in {app} after installing and before uninstalling, by the
   same mark.
 - **Tests:** mw1tests' mw1_game_files_clear_a_stopped_older_copy_beside_the_install.
+
+## 156. [x] A copy unpacked from the Windows zip kept its saves in the user folder, not beside it *(done: mw1-portable, for the tranche after 1.8.5)*
+- **What showed:** the Windows zip is meant to run from a USB stick or a folder of its own, but its saves and settings
+  went into %APPDATA%\BattleTech\MechWarrior 1 Remake like a Setup's, and moving the folder left them behind.
+- **Fix:** portable mode (the kit's `rekit/portable.h`, docs/plan-portable.md): `portable.txt` beside the program on
+  Windows keeps the player's files in `<program folder>\user-data`, set first in the Remake's main, so the family
+  record, old installs and the family folder's move follow it, and PM's game main gets it as its --write-dir.
+  `mw1::portable_start` (mw1_start.h): the first start copies in, never moves, the three slots and their .prev, the
+  save from before 1.0.2, MW3's pilots, configs and keys, and settings.reg, from the usual folder, or from the earlier
+  MicroProse one while the usual holds nothing (read only, as settle_user_folder without moving). mw1.cfg and mw3.cfg
+  stay out: they hold paths. It's done once (the kit's portable-copied.txt) and said once in the menu corner
+  (ProgramName::start_note, after PM's words) and in the log. A copy whose folder can't be written uses the usual
+  folder and says why: in the log each start, in the corner once for that copy (`portable_refused_note`:
+  portable-unwritable-said.txt in the usual folder names it). --status answers with the portable folder. Mac and
+  Linux ignore the file.
+- **Tests:** mw1tests' mw1_portable_start_copies_the_saves_in_once.

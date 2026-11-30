@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "rekit/portable.h"
 #include "rekit/status.h"
 
 namespace mw1 {
@@ -67,6 +68,21 @@ bool records_program(const std::vector<std::string>& rest);
 // folder named: the start then quits, never played with nothing saved.
 std::string start_write_dir(const std::string& given, const std::function<std::string()>& usual, std::string* words,
                             std::string* said);
+
+// Portable (rekit/portable.h, 2026-11-30; Windows): a copy with portable.txt beside its program keeps the player's
+// files in its user-data. `p` the process's mode (rekit::portable(), set before any folder lookup), `usual` the
+// usual folder named, never made (usual_folder_unmade). On: the write dir is p.data, and the first start copies in,
+// never moves, the saves (the slots and their .prev, MW3's pilots, configs and keys) and settings.reg from `usual`, or
+// the earlier folder settle_user_folder would use while it holds nothing (read only); mw1.cfg and mw3.cfg stay out
+// (they hold paths). Marked but not on: dir "", the usual folder kept, and why said in the log each start; `note` set
+// once for this copy (portable-unwritable-said.txt in `usual_dir`, the write dir used instead, names `program_dir`).
+struct PortableStart {
+  std::string dir;                // the write dir, "" for the usual one
+  std::string note;               // the menu corner's words, once
+  std::vector<std::string> log;   // the log's lines
+};
+PortableStart portable_start(const rekit::Portable& p, const std::string& usual);
+std::string portable_refused_note(const rekit::Portable& p, const std::string& usual_dir, const std::string& program_dir);
 
 // mw1.cfg in the write dir: install=, mw3_install=, mw1_game=, the sound's music=, music_volume=, effects_volume=, and
 // save_slot= (FIXES 125) (a line each,

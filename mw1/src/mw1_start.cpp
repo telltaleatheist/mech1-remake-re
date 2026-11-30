@@ -14,6 +14,7 @@
 #include "rekit/family_root.h"
 #include "rekit/game_folder.h"
 #include "rekit/game_location.h"
+#include "rekit/portable.h"
 #include "rekit/test_build.h"
 #include "mw1_game_files.h"
 
@@ -40,6 +41,36 @@ std::string start_write_dir(const std::string& given, const std::function<std::s
   (*words)[0] = static_cast<char>(std::toupper(static_cast<unsigned char>((*words)[0])));
   *words += ". Make that folder one you can write to, or set HOME, and start again.";
   return dir;
+}
+
+PortableStart portable_start(const rekit::Portable& p, const std::string& usual) {
+  PortableStart out;
+  if (!p.on) {
+    if (p.marked) out.log.push_back("portable: " + rekit::portable_note(p, {}, kTitle, usual));
+    return out;
+  }
+  out.dir = p.data;
+  const std::string from = usual.empty() ? usual : settle_user_folder(usual, false).use;  // read only
+  rekit::PortableCarry carry;
+  carry.saves = {"mw1save1.txt", "mw1save1.prev", "mw1save2.txt", "mw1save2.prev", "mw1save3.txt", "mw1save3.prev",
+                 "mw1save.txt",  "mw1save.prev",  "pilots",       "configs",       "keys"};
+  carry.settings = {"settings.reg"};
+  const rekit::PortableCopyIn c = rekit::copy_in_once(from, p.data, carry);
+  for (const std::string& n : c.names) out.log.push_back("portable: " + n + " copied in from " + from);
+  for (const std::string& n : c.left) out.log.push_back("portable: " + n + " not copied");
+  if (!c.error.empty()) out.log.push_back("portable: the copy-in failed: " + c.error);
+  out.note = rekit::portable_note(p, c, kTitle, from);
+  return out;
+}
+
+std::string portable_refused_note(const rekit::Portable& p, const std::string& usual_dir, const std::string& program_dir) {
+  if (!p.marked || p.on || usual_dir.empty()) return {};
+  const fs::path said = fs::path(usual_dir) / "portable-unwritable-said.txt";
+  std::string was;
+  if (std::ifstream in(said); in) std::getline(in, was);
+  if (was == program_dir) return {};
+  std::ofstream(said) << program_dir << "\n";
+  return rekit::portable_note(p, {}, kTitle, usual_dir);
 }
 
 Args parse(int argc, char** argv) {

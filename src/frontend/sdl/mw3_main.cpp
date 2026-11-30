@@ -1065,6 +1065,8 @@ int program(int argc, char** argv) {
 #if defined(MW3_PACKAGE_BUILD)
   clear_old_installs(a);
 #endif
+  if (const std::string& own = sdlfe::program_name().start_note; !own.empty())
+    a.start_note += (a.start_note.empty() ? "" : " ") + own;
   // Ours (docs/mods-campaigns-plan.md): a plain start mounts no mods, the main menu plays the original;
   // mw3.cfg's mod= lines are only moved to the campaign entries (entries_migrate), mods mount for --entry
   // (and --mod NAME, for checks and modders).
