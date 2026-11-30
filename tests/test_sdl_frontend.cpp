@@ -12201,7 +12201,7 @@ struct OldInstallsEnv {
 };
 
 // Old installs no uninstaller points to (ours, 2026-11-29; mw3_old_installs.h): under a check the machine's folders
-// come only from MW3_OLD_INSTALLS_ROOT (none without it); the built-in table is tools/package/known-files.txt and the
+// come only from MW3_OLD_INSTALLS_ROOT (none without it); the built-in table is mw1/tools/package/known-files.txt (this repo's) and the
 // kit takes it; at a start an earlier Setup's folder of Pirate's Moon loses only what is ours, a registered one, the launcher's (no
 // unins000.*) and this install's own stay, and what stayed is said once.
 TEST(sdl_old_installs_at_the_start) {
@@ -12225,8 +12225,8 @@ TEST(sdl_old_installs_at_the_start) {
   const sdlfe::OldInstallPlaces places = sdlfe::mw3_old_install_places();
   EXPECT(places.programs == (std::vector<std::string>{(root / "pf64").string(), (root / "pf32").string(), (root / "userpf").string()}));
   EXPECT(places.roots == (std::vector<std::string>{(root / "pf64" / "BattleTech").string(), (root / "userpf" / "BattleTech").string()}));
-  // The table built in is the file beside known_files.py, and the kit takes it whole.
-  EXPECT(std::string(sdlfe::mw3_known_files_text()) == text(fs::path(MW3_ASSETS_FOR_TESTS).parent_path() / "tools" / "package" / "known-files.txt"));
+  // The table built in is the file beside known_files.py (the Remake's, in this repo), and the kit takes it whole.
+  EXPECT(std::string(sdlfe::mw3_known_files_text()) == text(fs::path(MW3_ASSETS_FOR_TESTS).parent_path() / "mw1" / "tools" / "package" / "known-files.txt"));
   rekit::OldInstallGame game;
   std::string why;
   EXPECT(sdlfe::mw3_old_install_game(places, wd.string(), &game, &why));

@@ -61,10 +61,11 @@ endif()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/games_catalog.cpp
      CONTENT "// Written by CMake from src/upgrades/update/games.json: do not edit.\nnamespace upgrades::update {\nextern const char kBuiltinCatalog[];\nconst char kBuiltinCatalog[] = R\"mw3catalog(@MW3_CATALOG_TEXT@)mw3catalog\";\n}  // namespace upgrades::update\n"
      @ONLY)
-# The known-files table (ours, 2026-11-29; tools/package/known_files.py): the files releases before
-# rebuild-files.sha256 shipped, by name and sum, built into mw3 for the old installs at its start
-# (mw3_old_installs.cpp). Raw literals of 12000 bytes at most, one after another (MSVC: 16380 a literal).
-set(MW3_KNOWN_FILES ${CMAKE_CURRENT_SOURCE_DIR}/tools/package/known-files.txt)
+# The known-files table (ours, 2026-11-29; mw1/tools/package/known_files.py): the files releases before
+# rebuild-files.sha256 shipped, by name and sum, built in for the old installs at the start (mw3_old_installs.cpp).
+# This repo's is the Remake's: mw1 is the program it ships (mw3pm here only its base, for the tests).
+# Raw literals of 12000 bytes at most, one after another (MSVC: 16380 a literal).
+set(MW3_KNOWN_FILES ${CMAKE_CURRENT_SOURCE_DIR}/mw1/tools/package/known-files.txt)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MW3_KNOWN_FILES})
 file(READ ${MW3_KNOWN_FILES} MW3_KF_TEXT)
 if(MW3_KF_TEXT MATCHES "\\)mw3kf\"")

@@ -1,6 +1,8 @@
 // Ours (2026-11-29): old installs at a player's start (mw3_old_installs.h).
 #include "frontend/sdl/mw3_old_installs.h"
 
+#include "frontend/sdl/mw3_recipe.h"
+
 #include <cstdlib>
 #include <filesystem>
 
@@ -53,16 +55,20 @@ OldInstallPlaces mw3_old_install_places() {
 
 const char* mw3_known_files_text() { return kMw3KnownFiles; }
 
+OldInstallNames& old_install_names() {
+  static OldInstallNames names;
+  return names;
+}
+
 bool mw3_old_install_game(const OldInstallPlaces& places, const std::string& write_dir, rekit::OldInstallGame* game, std::string* why) {
+  const OldInstallNames& n = old_install_names();
   rekit::OldInstallGame g;
-  g.key = "pm";
-  for (const std::string& p : places.programs) g.folders.push_back((fs::path(p) / "Pirate's Moon Rebuild").string());
-  for (const std::string& r : places.roots) g.folders.push_back((fs::path(r) / "Pirate's Moon").string());
+  g.key = game_folder_name().key;
+  for (const std::string& p : places.programs) g.folders.push_back((fs::path(p) / n.program_folder).string());
+  for (const std::string& r : places.roots) g.folders.push_back((fs::path(r) / game_folder_name().name).string());
   g.user_folder = write_dir;
-  // Pirate's Moon's own (installer.iss, since its own Setup); before that it came in MechWarrior 3's shared Setup,
-  // whose folder MechWarrior 3's start clears (its table holds mw3pm).
-  g.app_ids = {"{797310CA-3FB8-4FBB-8D21-47E588714765}"};
-  g.players = {"music", "video"};
+  g.app_ids = n.app_ids;
+  g.players = n.players;
   if (!rekit::parse_known_files(kMw3KnownFiles, &g.known_files, why)) return false;
   *game = std::move(g);
   return true;
@@ -71,8 +77,8 @@ bool mw3_old_install_game(const OldInstallPlaces& places, const std::string& wri
 OldInstallsStart mw3_clear_old_installs(const rekit::OldInstallGame& game, const std::string& own_dir, const std::string& write_dir) {
   OldInstallsStart out;
   const std::vector<rekit::OldInstall> results = rekit::clear_old_installs(game, own_dir);
-  for (const rekit::OldInstall& r : results) out.log.push_back("old installs: " + rekit::old_install_log(r, "Pirate's Moon"));
-  out.note = rekit::old_install_note(write_dir, results, "Pirate's Moon");
+  for (const rekit::OldInstall& r : results) out.log.push_back("old installs: " + rekit::old_install_log(r, game_folder_name().name));
+  out.note = rekit::old_install_note(write_dir, results, game_folder_name().name);
   return out;
 }
 

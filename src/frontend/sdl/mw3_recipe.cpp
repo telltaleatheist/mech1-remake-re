@@ -615,7 +615,7 @@ std::string mw3_settle_note(const std::string& write_dir, const std::vector<std:
   for (const std::string& w : waiting) {
     text += w + "\n";
     if (std::find(before.begin(), before.end(), w) != before.end()) continue;
-    words += (words.empty() ? "" : " ") + std::string("Some of Pirate's Moon's earlier files in ") + w +
+    words += (words.empty() ? "" : " ") + std::string("Some of ") + game_folder_name().name + "'s earlier files in " + w +
              " could not be removed yet; they will be tried again at the next start.";
   }
   std::error_code ec;
