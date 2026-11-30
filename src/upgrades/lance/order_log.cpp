@@ -4,6 +4,8 @@
 
 #include "mech3/zai_brain.h"
 #include "mech3/zai_target.h"
+#include "mech3/zai_wire_orders_pm.h"
+#include "mech3/zai_wire_pm.h"
 #include "upgrades/lance/repair_wait.h"
 
 namespace upgrades {
@@ -47,6 +49,10 @@ const char* follow_why(ai::Contact* c) {
 }  // namespace
 
 std::string lance_order_refused_why(ai::Brain& b, int32_t order, ai::Contact* c) {
+  if (ai::pm_ai_on()) {  // Pirate's Moon's own tests (0x004fb690, 0x004fb850)
+    const char* why = ai::pm_lance_refused_why(b, order, c);
+    return why ? why : "the lancemate's own reasons";
+  }
   ai::BrainHooks& h = ai::brain_hooks();
   const zgame::Handle v = b.controls ? b.controls->vehicle() : 0;
   const char* why = nullptr;

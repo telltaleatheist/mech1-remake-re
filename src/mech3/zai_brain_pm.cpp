@@ -493,4 +493,39 @@ int32_t lance_order_pm(LancePmHooks& h, int32_t order, zgame::Handle c) {
   return r;
 }
 
+namespace {
+const char* const kStays = "the lancemate can't leave its current order";  // 0x004fa320
+
+const char* follow_why_pm(LancePmHooks& h, zgame::Handle c) {  // follow_lance_pm's
+  if (!h.leavable()) return kStays;
+  const zgame::Handle v = h.contact_vehicle(c);
+  if (!v) return "no target";
+  if (!h.vehicle_net(v)) return "the target is not one to follow";
+  return nullptr;
+}
+}  // namespace
+
+const char* lance_refused_why_pm(LancePmHooks& h, int32_t order, zgame::Handle c) {
+  if (order < 0 || order > 12 || order == 2) return "an order Pirate's Moon does not take";
+  const zgame::Handle own = h.own_vehicle(), v = h.contact_vehicle(c);
+  if (order != 1 && order != 7 && order != 9 && order != 12) {
+    if (!own) return "the lancemate has no vehicle";
+    if (own == v) return "the target is the lancemate itself";
+  }
+  switch (order) {
+    case 0: case 5: case 8: return follow_why_pm(h, c);
+    case 1: case 9: return h.leavable() ? nullptr : kStays;
+    case 3:  // attack_lance_pm
+      if (!v) return "no target";
+      return (h.team(v) & h.allies(own)) != 0 ? "the target is an ally" : follow_why_pm(h, c);
+    case 4: case 11:  // ally_lance_pm
+      return !v || (h.team(v) & h.allies(own)) == 0 ? "the target is not an ally" : follow_why_pm(h, c);
+    case 10:  // enemy_lance_pm
+      if (!v) return "no target";
+      return (h.team(v) & h.enemies(own)) == 0 ? "the target is not an enemy" : follow_why_pm(h, c);
+    case 6: return "the order does nothing (as in the original)";
+    default: return nullptr;  // 7, 12
+  }
+}
+
 }  // namespace mech3::ai

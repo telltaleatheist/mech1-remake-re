@@ -260,4 +260,14 @@ bool refit_order_pm(Brain& b) {
   return true;
 }
 
+// Ours (the game's log, upgrades/lance/order_log): why refit_order_pm refused, by its tests in its order.
+const char* refit_refused_why_pm(Brain& b) {
+  BrainHooks& h = brain_hooks();
+  if (!pm_order_leavable(b)) return "the lancemate can't leave its current order";
+  if (h.dock_count() <= 0) return h.has_mcb() ? "no field base is up" : "no field bases in this mission";
+  if (const char* d = h.mfb_refused(b.controls ? b.controls->vehicle() : 0)) return d;
+  if (!repair_possible(&b.current())) return "no field base point";
+  return nullptr;
+}
+
 }  // namespace mech3::ai

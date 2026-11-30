@@ -29,6 +29,7 @@ bool pm_push_net(Brain& b, AiNet* n);      // 0x004fa190 -> 0x004ea8a0 -> 0x004e
 bool pm_pop_if_net(Brain& b, AiNet* n);    // 0x004fa110 -> 0x004ea5c0 -> 0x004ea3a0
 // PM's lance orders (0x004fb420..0x004fb7f0 with their slots), for Brain::lance_order under PM's AI.
 int32_t pm_lance_order(Brain& b, int32_t order, Contact* c);
+const char* pm_lance_refused_why(Brain& b, int32_t order, Contact* c);  // ours: why it refused (the game's log)
 
 }  // namespace mech3::ai
 
