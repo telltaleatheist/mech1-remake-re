@@ -33,6 +33,12 @@ numbers: the second is a feature update, the third is bug fixes.
 
    Each script checks the package for game files and local paths, and Windows
    for missing DLLs (`check_dist.ps1`).
+   Windows makes two zips from one folder: the usual one, unmarked, which every updater fetches (released kits and
+   launchers fetch by exact name and none strips the mark), and `<zip>-portable.zip` with `mw1/dist/portable.txt`
+   beside mw1.exe (a portable copy, rekit/portable.h), for people: no catalog, recipe or old-names entry, a name that
+   never ends in `-win64.zip`. The mark is deleted before the Setup is made from the folder (`installer.iss`'s
+   `Excludes` leaves it out too). `mw1/tools/package/test_zip_portable.py` holds the two scripts to that; mech3-re's
+   `combined.cmd` copies the portable zip into the release folder.
 6. **Check each package:** a hidden smoke start, `--version`, `--status` (exit 0,
    empty stderr, nothing made), and the record. Windows:
    `mw1/tools/release/setup_test.ps1`. Linux:

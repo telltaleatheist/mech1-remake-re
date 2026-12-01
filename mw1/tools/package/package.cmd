@@ -110,8 +110,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File mw1\tools\package\check_dist
 if not "%VER:-dirty=%"=="%VER%" echo Warning: %VER%: a dirty tree, not for release.
 
 tar -a -c -f "build-mw1-win\dist\%NAME%.zip" -C build-mw1-win\dist "%NAME%" || exit /b 1
+rem The portable zip for people, <zip>-portable.zip (rekit/portable.h): the same folder with portable.txt, which keeps
+rem the player's files in user-data beside mw1.exe. The usual zip above stays unmarked: it is the one every updater
+rem fetches, and released ones would take the mark (mw1/docs/RELEASING.md). Its name never ends in -win64.zip. The
+rem mark is never recorded (files_manifest) and goes again before the Setup is made from this folder.
+copy /y mw1\dist\portable.txt "%DIST%\portable.txt" >nul || exit /b 1
+tar -a -c -f "build-mw1-win\dist\%NAME%-portable.zip" -C build-mw1-win\dist "%NAME%" || exit /b 1
+del "%DIST%\portable.txt" || exit /b 1
 echo Package: %DIST%
 echo Zip:     build-mw1-win\dist\%NAME%.zip
+echo Portable: build-mw1-win\dist\%NAME%-portable.zip
 
 rem The installer, with Inno Setup's compiler: iscc on the PATH (scoop's shim), else its usual folders.
 set ISCC=

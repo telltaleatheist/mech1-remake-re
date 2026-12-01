@@ -36,6 +36,13 @@ the launcher has found. If one is missing, it says which, and offers to open
 the launcher to add it. Your saves and settings are kept in your user folder,
 apart from the games' own files.
 
+On Windows, the portable zip (its name ends in -portable.zip) has a
+portable.txt beside mw1.exe, which keeps your saves and settings in user-data
+in its own folder instead. The first start copies them in from your user
+folder, if there are any. Delete portable.txt to use your user folder, or put
+one (any text file of that name) beside mw1.exe in a copy from the usual zip
+to make it portable. The usual zip and the Setup are not portable.
+
 You can also start mw1 directly:
 
     mw1 [--install PM-DIR] [--mw3-install MW3-DIR] [--mw1-game MW1-DIR]
