@@ -152,6 +152,14 @@ Deleting this folder resets everything. To keep it on another drive: in the
 launcher, GAME FILES, MY DATA FOLDER. It is copied and checked first, and the old
 copy is removed only if you say so.
 
+The portable zip (its name ends in -portable.zip) has a portable.txt, which
+keeps all of this in user-data in the games' own folder instead, with nothing
+in %APPDATA%. The first start copies in your pilots and settings from the
+folders above, if there are any. Delete portable.txt to use the folders
+above, or put one (any text file of that name) beside the programs in a copy
+from the usual zip to make it portable. The usual zip and the Setup are not
+portable.
+
 mw3.log is written new at every start; the start before it is kept as
 mw3.old.log, so after a crash the crash's log is mw3.old.log if you have
 started the game again since.
