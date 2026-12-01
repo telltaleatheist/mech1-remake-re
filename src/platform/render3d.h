@@ -76,6 +76,11 @@ class Render3D {
   virtual void set_clip(float left, float top, float right, float bottom) { (void)left, (void)top, (void)right, (void)bottom; }
   virtual void clear_clip() {}
   virtual void set_viewport(int x, int y, int width, int height) = 0;  // Viewport3::SetViewport2
+  // Ours: the viewport set_viewport last set, so a caller that changes it can put it back. False when unknown.
+  virtual bool viewport(int* x, int* y, int* width, int* height) const {
+    (void)x, (void)y, (void)width, (void)height;
+    return false;
+  }
   // The frame clear (0x005777f0): colour when asked, depth always to 0 (reversed).
   virtual void clear(bool color, uint8_t r, uint8_t g, uint8_t b) = 0;
   // The depth inside a rect (left, top, right, bottom: pixels, exclusive)

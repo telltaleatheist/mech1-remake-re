@@ -315,6 +315,7 @@ fire, and the port runs that.
 | Weapon effect blocks, 0x584bb0 | `SOUND` and `BOUNCE_SOUND` lists are copied into four slots each with no bound | (bug) a fifth sound writes over the next fields | At most four are kept (no shipped weapon has more); the test keeps its variants within four |
 | The Small Pulse Laser's muzzle flash, weapons.zrd read by 0x584bb0 (fixes.md, Candidates: effects no world has) | PulseLaser_Small's ANIMATION is `plaser_blue_muz.flt`, an animation in none of the six worlds, so nothing plays at the barrel | (data) a graphic missing. Every other laser's muzzle goes by its size's colour, Large red, Medium green, Small blue: Laser_Small and ERLaser_Small use `laser_blue_muz.flt`, PulseLaser_Large and _Medium the red and green lasers' own (`laser_red_muz.flt`, `laser_green_muz.flt`), and PulseLaser_Small's beam is the Small Laser's `laser_blue.flt`; so the blue Small Laser's flash is the one meant (its impact, `plaser_impact_blue.flt`, does exist) | When the name finds no animation, `laser_blue_muz.flt` (zwep_init `read_effect`); `fixed`, always on (2026-11-10); a mod that adds `plaser_blue_muz.flt` keeps its own; `mission_start_reads_c1m1_vehicles_headless` |
 | Pirate's Moon's weapon DESC names, weapons.zrd read by 0x584bb0 (fixes.md, Message names the game's own text file lacks) | ERLaser_Micro, MGUNH and MGUNLT name DESC keys `MSG_WPN_ERLASER_MCR`, `MSG_WPN_M_GUN_H` and `MSG_WPN_M_GUN_LT`, none of them in PM's Mech3Msg.dll, so the exe (0x00596db0) shows each key as it is | (data) the DLL has them as `MSG_WPN_ERLASER_MICRO` ('ER Laser Micro'), `MSG_WPN_MGUN_HVY` ('MGUN Heavy') and `MSG_WPN_MGUN_LT` ('MGUN Lt.'), the texts PM's own HUD weapon line shows (0x00486a50) | When the key finds no text (it comes back as itself), the DLL's key (zwep_init `desc_text`); `fixed`, always on (restored text, 2026-11-10, rather than the candidate's bug-fixes switch); a mod whose DLL has the misspelt keys keeps its own; `pm_weapon_desc_names_read_as_the_dll_has_them` (on: the DLL's texts; off: the keys; ERPPC's right key unchanged) |
+| The Medium and Small Lasers' muzzle sounds, weapons.zrd read by 0x584bb0 (fixes.md, Candidates: data typos) | Laser_Medium's and Laser_Small's FIRE `SOUND` are `wep_slaser_fire_medium` and `wep_slaser_fire_small`; sounds.zrd (common set) has `wep_slaser_medium_fire` and `wep_slaser_small_fire`, so zSound's find (0x56f6f0) gives null and nothing plays at the muzzle | (data) the words swapped: the recorded sounds ship in soundsH/soundsL and are never named otherwise; Pirate's Moon's data the same | When the name finds no sound, the swapped one (zwep_init `read_effect`); `fixed`, always on (restored sounds, 2026-11-10); a mod that adds the misspelt names keeps its own; `laser_muzzle_sounds_read_as_meant` (on: sounds.zrd's names; off: none; the Large Laser's unchanged) |
 | Damage animations, 0x58459c | `DAMAGE_ANIM_ON_HEALTH` pairs are copied into room for four with no bound | (bug) more overwrite the destroy and kill animations | At most four are kept (no shipped weapon has any) |
 | Projectile pool size, 0x58468e | A def's shots in the air are counted from a local only `RANGE` sets | (bug) a def without RANGE uses the previous def's range, the first one stack garbage | The def's own range (500 by default); every shipped weapon has RANGE, so the pool is the same 164. The test patches the original the same way |
 | LOCK_ON_LEAD, 0x583fb9 | The second value is read when the first value's bits exceed 3, not when the list has two values | (bug) a typo: `[eax+0xc]` for `[eax+4]` | The count decides; no shipped weapon has LOCK_ON_LEAD. The test patches the original the same way. Always on, no switch (its code is unconditional; off the Small fixes list, 2026-11-10) |
@@ -654,6 +655,11 @@ Bugs whose intent is clear, fixed as the port reaches the code:
     so both count as done from the start (approved 2026-10-25). Done:
     pointed at 03 / 04 after the read (`fix_objective_data`, until there is
     an importer); mission_c2m3_firefly_objectives_open_headless.
+  - weapons.zrd: the Medium and Small Lasers' FIRE SOUND names `wep_slaser_fire_medium` and
+    `wep_slaser_fire_small`; sounds.zrd has `wep_slaser_medium_fire` and `wep_slaser_small_fire`, so their
+    muzzle sound never plays (discoveries.md, Weapons). Done (2026-11-30): `read_effect` (zwep_init)
+    takes the swapped name when the sound list lacks the given one, always on as a restored sound; its row
+    is in the table, "The Medium and Small Lasers' muzzle sounds". Pirate's Moon's data the same.
 
 - CPU speed, 0x5988c0 (Intel's `cpuspeed`): divides by zero on PCs whose
   performance counter runs at CPU speed, a startup crash; the 1.2 NoCD exe
@@ -820,6 +826,12 @@ Kept:
   and MW3's own 0x0057c700 queued them too. A lit coloured model fading out vanishes at once
   where an unlit one fades. Ported as written. Options: keep it (as played), or queue them as
   MW3 does.
+- **LRM_BG's missiles can't be shot down by gunfire** (2026-11-30, the weapons check; discoveries.md,
+  Weapons). Its `FLYOUT_HEALTH [1.0]` is read as an int (0x583880: `(float)item.i`), so the health is
+  1,065,353,216, not 1; the AMS still downs them (it zeroes the health, 0x004b3bb0). The only weapon with
+  FLYOUT_HEALTH, fired by the `triturret` turret. Whether one point of health (any hit downs a missile) was
+  meant to play is a guess: changing it makes that turret's missiles easy to shoot down. A fix would read a
+  typed decimal as a decimal there, behind the bug-fixes switch. Not changed.
 - **The torso twist and free look carry on through a power-down** (issue #10 item 7, 2026-11-27;
   discoveries.md, Heat). Asked to power down, the controls' stop 0x426c10 zeroes the throttle,
   turn and pitch (+0x14, +0x18, +0x24, +0x28) but not the twist (+0x1c) or the look axes

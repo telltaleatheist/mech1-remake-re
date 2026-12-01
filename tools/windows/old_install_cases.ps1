@@ -1,18 +1,22 @@
 # The Setups' old-installs pass (installer.iss ClearOldInstall; re-setup-kit docs/plan-old-installs.md, section 7) run
-# against the plan's table on a Windows machine, headless: MechWarrior 3 alone, Pirate's Moon or the MW1 Remake, each a
+# against the plan's table on a Windows machine, headless: MechWarrior 3 alone, Pirate's Moon, the MW1 Remake, the
+# MW1 Rebuild (mech1-re, -Game mw1r), Inception (inception-re, chi) or Revenge (revenge-re, chr), each a
 # Setup twin (a stand-in AppId) built here with /DOldInstallsRoot=<Work>\old, so every candidate folder is a fixture
 # under Work and no real install, registration or Program Files folder is looked at. The real installs' registrations
 # and folders, the shortcuts and the family folder's record are compared before and after (and the shortcuts and the
 # record put back after each run).
+# The twin's copy of the .iss moves every per-user place it writes (the family record, the shortcuts, the pins it
+# reads) under <Work>\twin (twin_safe.ps1), and each run checks that no real place changed, during the install and
+# after the uninstall, before anything is put back: any change fails the run.
 #
-#   old_install_cases.ps1 -Work <empty scratch folder> -Game mw3|pm|mw1 -Iss <installer.iss in a checkout>
+#   old_install_cases.ps1 -Work <empty scratch folder> -Game mw3|pm|mw1|mw1r|chi|chr -Iss <installer.iss in a checkout>
 #                         -AppId <stand-in> [-SharedAppId <stand-in, mw3>] [-Breaks]
 # -Breaks also builds three broken Setups (the sums ignored, the Setup proof ignored, the install\ guard dropped) and
 # expects each to fail the rows that catch it. Run it in an administrator shell; the unwritable row runs the Setup
 # for the current user under a basic-user token (runas /trustlevel).
 param(
   [Parameter(Mandatory = $true)][string]$Work,
-  [Parameter(Mandatory = $true)][ValidateSet('mw3', 'pm', 'mw1')][string]$Game,
+  [Parameter(Mandatory = $true)][ValidateSet('mw3', 'pm', 'mw1', 'mw1r', 'chi', 'chr')][string]$Game,
   [Parameter(Mandatory = $true)][string]$Iss,
   [Parameter(Mandatory = $true)][string]$AppId,
   [string]$SharedAppId = '',
@@ -20,8 +24,10 @@ param(
   [string]$Iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'twin_safe.ps1')
 $Uninstall = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-$Real = @('8C7000EA-0732-4C93-ACD2-A39F84FC8CCD', '920C98A6-550D-41A3-839E-540B93B8F40D', '797310CA-3FB8-4FBB-8D21-47E588714765', 'C33F5AC5-1EFA-4952-81EA-A76A9A48AF28')
+$Real = @('8C7000EA-0732-4C93-ACD2-A39F84FC8CCD', '920C98A6-550D-41A3-839E-540B93B8F40D', '797310CA-3FB8-4FBB-8D21-47E588714765', 'C33F5AC5-1EFA-4952-81EA-A76A9A48AF28',
+          '56BFB0C4-541E-42DD-909E-874C8EDA0D47', '11AFD380-EF35-4002-81BC-7312A6971E0F', '332207BE-F98B-4055-A1AF-5DCD78F47FEB')
 if ($Game -eq 'mw3' -and -not $SharedAppId) { throw 'mw3 takes -SharedAppId (a stand-in), else the Setup reads the real shared key' }
 if ($Real -contains $AppId -or $Real -contains $SharedAppId) { throw 'a real AppId: these cases take stand-ins only' }
 if (-not $Work.StartsWith('E:\claude-files\scratch\', 'OrdinalIgnoreCase')) { throw 'Work goes under E:\claude-files\scratch' }
@@ -32,7 +38,12 @@ switch ($Game) {
   'mw3' { $OldName = 'MechWarrior 3 Rebuild'; $Family = 'BattleTech\MechWarrior 3'; $Program = 'mw3.exe'; $Key = 'mw3'; $Players = 'install' }
   'pm'  { $OldName = "Pirate's Moon Rebuild"; $Family = "BattleTech\Pirate's Moon"; $Program = 'mw3pm.exe'; $Key = 'pm'; $Players = 'install' }
   'mw1' { $OldName = 'MechWarrior 1 Remake'; $Family = ''; $Program = 'mw1.exe'; $Key = 'mw1'; $Players = 'install' }
+  'mw1r' { $OldName = 'MechWarrior 1 Rebuild'; $Family = 'BattleTech\MechWarrior 1 Rebuild'; $Program = 'mw1r.exe'; $Key = 'mw1r'; $Players = 'install' }
+  'chi' { $OldName = 'Inception Rebuild'; $Family = 'BattleTech\Inception Rebuild'; $Program = 'chi.exe'; $Key = 'chi'; $Players = 'install' }
+  'chr' { $OldName = 'Revenge Rebuild'; $Family = 'BattleTech\Revenge Rebuild'; $Program = 'chr.exe'; $Key = 'chr'; $Players = 'install' }
 }
+# Revenge has no known-files table (every Setup wrote a record): a folder without one stays.
+$NoTable = $Game -eq 'chr'
 foreach ($g in @($AppId, $SharedAppId) | Where-Object { $_ }) {
   foreach ($k in "HKLM:\$Uninstall\{$g}_is1", "HKCU:\$Uninstall\{$g}_is1") { if (Test-Path $k) { throw "a stand-in registration is left from an earlier run: $k" } }
 }
@@ -56,7 +67,7 @@ function Real-State() {
     }
   }
   foreach ($base in $env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs')) {
-    foreach ($n in 'MechWarrior 3 Rebuild', "Pirate's Moon Rebuild", 'MechWarrior 1 Remake', 'BattleTech') {
+    foreach ($n in 'MechWarrior 3 Rebuild', "Pirate's Moon Rebuild", 'MechWarrior 1 Remake', 'MechWarrior 1 Rebuild', 'Inception Rebuild', 'Revenge Rebuild', 'BattleTech') {
       $d = Join-Path $base $n
       if (Test-Path -LiteralPath $d) { $lines += Get-ChildItem -LiteralPath $d -Recurse -Force -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" } }
     }
@@ -108,8 +119,8 @@ foreach ($n in $TableFiles.Keys) {
   $tmp = Join-Path $Work 'tmp-sum.txt'; [IO.File]::WriteAllText($tmp, $TableFiles[$n]); $TableLines += "$(Sha $tmp)  $n"; Remove-Item $tmp
 }
 $Dir = Split-Path -Parent (Resolve-Path $Iss)
-$Table = if ($Game -eq 'mw1') { Join-Path $Dir 'known-files.txt' } else { Join-Path $Dir '..\package\known-files.txt' }
-Add-Content -LiteralPath $Table -Value $TableLines
+$Table = if ($Game -in 'mw1', 'mw1r', 'chi') { Join-Path $Dir 'known-files.txt' } else { Join-Path $Dir '..\package\known-files.txt' }
+if (-not $NoTable) { Add-Content -LiteralPath $Table -Value $TableLines }
 $Stub = Join-Path $Work 'stub'
 Put (Join-Path $Stub $Program) 'stub'
 $Defines = @("/DDist=$Stub", "/DOldInstallsRoot=$Old", '/DAppVersion=v0.0.0-cases', '/DFileVersion=0.0.0')
@@ -117,8 +128,15 @@ switch ($Game) {
   'mw3' { $Defines += '/DStem=Mech3', "/DAloneAppId=$AppId", "/DSharedAppId=$SharedAppId" }
   'pm'  { $Defines += "/DPmAppId=$AppId" }
   'mw1' { $Defines += "/DMw1AppId=$AppId" }
+  # mech1-re's Setup takes its stand-in names with the AppId (build_package.py setup_stand_ins), all three or none.
+  'mw1r' { $s8 = $AppId.Substring(0, 8); $Defines += "/DAppGuid=$AppId", "/DAppTitle=MechWarrior 1 Rebuild stand-in $s8", "/DRootRecordName=battletech-root-stand-in-$s8.txt" }
+  'chi' { $Defines += "/DAppGuid=$AppId" }
+  'chr' { $Defines += "/DAppGuid=$AppId" }
 }
-$Text = [IO.File]::ReadAllText((Resolve-Path $Iss))
+$Text = Twin-Iss ([IO.File]::ReadAllText((Resolve-Path $Iss))) (Join-Path $Work 'twin')
+# The stub package also holds the licence the .iss names (LICENSE.txt or LICENSE), so the licence page's line is compiled
+# too (each .iss takes it only #if the file is there: a stub without it compiles as well).
+foreach ($m in [regex]::Matches($Text, '(?m)^LicenseFile=\{#Dist\}\\(\S+)\s*$')) { Put (Join-Path $Stub $m.Groups[1].Value) 'stub licence' }
 $BreakEdits = [ordered]@{
   'sums ignored' = @('  if SumOf(Path) <> Lowercase(Sum) then exit;', '')
   'proof ignored' = @('regex', "\((Proven or )?FileExists\(AddBackslash\(Dir\) \+ 'unins000\.dat'\) or FileExists\(AddBackslash\(Dir\) \+ 'unins000\.exe'\)\)", 'True')
@@ -208,6 +226,18 @@ function Uninstall-Twin([string]$app) {
     }
   }
 }
+# No real place changed (twin_safe.ps1), checked as a row; the twin's own stand-in keys aside.
+$StandIns = @(@($AppId, $SharedAppId) | Where-Object { $_ })
+function Watch-Check([string]$setupName, [string]$when, [string[]]$before) {
+  $d = @(Watch-Diff $before (Watch-Lines $StandIns))
+  Check $setupName "no real place changed ($when)" ($d.Count -eq 0)
+  foreach ($l in ($d | Select-Object -First 20)) { Say "    $l" }
+}
+function End-Run([string]$setupName, [string]$app, [string[]]$before) {
+  Uninstall-Twin $app
+  Watch-Check $setupName 'after the uninstall, before any put-back' $before
+  Put-Back
+}
 function Clear-Fixtures() {
   if (Test-Path -LiteralPath $Old) {
     & icacls $Old /grant '*S-1-5-32-544:(OI)(CI)F' /T /C /Q | Out-Null
@@ -249,7 +279,9 @@ function Run-Table([string]$setupName, [string]$exe) {
   Remove-Item -LiteralPath (Join-Path $table 'unins000.dat')
   if ($Family) { $inst = Place 'pf64' $Family; $launcher = Place 'userpf' $Family; Guard-Fixtures $inst $launcher }
   $app = Join-Path $Work "app-$($setupName -replace ' ', '-')-a"; $log = Join-Path $Logs "$($setupName -replace ' ', '-')-a.log"
+  $w = Watch-Lines $StandIns
   Run-Setup $exe $app $log $false
+  Watch-Check $setupName 'the install' $w
   $L = Get-Content -LiteralPath $log -Raw
   Check $setupName 'every sum matches: the folder gone' (-not (Has $clean))
   Check $setupName 'a file changed: it stays, the rest gone, said' ((Has "$mixed\sub\b.dll") -and -not (Has "$mixed\a.txt") -and ($L -match 'changed since and stayed'))
@@ -257,17 +289,23 @@ function Run-Table([string]$setupName, [string]$exe) {
   Check $setupName 'a line leaving the folder: skipped, said' ((Has "$Work\outside\o.txt") -and ($L -match 'leaves its folder'))
   Check $setupName 'a link inside: not followed' ((Has "$Work\linktarget\c.txt") -and ($L -match 'reached through a link'))
   Check $setupName 'the record and unins000.* gone with the rest' (-not (Has "$mixed\rebuild-files.sha256") -and -not (Has "$mixed\unins000.exe"))
-  Check $setupName 'no record: the table''s sums (a match gone, a changed one stays), said' (-not (Has "$table\t1.txt") -and (Has "$table\sub\t2.txt") -and ($L -match 'by name and sum, no record'))
+  if ($NoTable) {
+    Check $setupName 'no record and no table: the folder stays, logged' ((Has "$table\t1.txt") -and (Has "$table\unins000.exe") -and ($L -match 'no record \(every Setup of this game wrote one\)'))
+  } else {
+    Check $setupName 'no record: the table''s sums (a match gone, a changed one stays), said' (-not (Has "$table\t1.txt") -and (Has "$table\sub\t2.txt") -and ($L -match 'by name and sum, no record'))
+  }
   if ($Family) { Guard-Checks $setupName $inst $launcher $L }
-  Uninstall-Twin $app; Put-Back
+  End-Run $setupName $app $w
   if (-not $Family) {
     # Run D (no family folders): the same two rows in the earlier default's places.
     Clear-Fixtures
     $inst = Place 'pf64' $OldName; $launcher = Place 'pf32' $OldName; Guard-Fixtures $inst $launcher
     $app = Join-Path $Work "app-$($setupName -replace ' ', '-')-d"; $log = Join-Path $Logs "$($setupName -replace ' ', '-')-d.log"
+    $w = Watch-Lines $StandIns
     Run-Setup $exe $app $log $false
+    Watch-Check $setupName 'the install' $w
     Guard-Checks $setupName $inst $launcher (Get-Content -LiteralPath $log -Raw)
-    Uninstall-Twin $app; Put-Back
+    End-Run $setupName $app $w
   }
   # Run B: a registered InstallLocation, the folder a junction, the previous registration's folder, this install's own.
   Clear-Fixtures
@@ -291,13 +329,15 @@ function Run-Table([string]$setupName, [string]$exe) {
   }
   Fixture $own @{ 'a.txt' = 'alpha' } -extra @{ 'p.txt' = 'player' }
   $log = Join-Path $Logs "$($setupName -replace ' ', '-')-b.log"
+  $w = Watch-Lines $StandIns
   Run-Setup $exe $own $log $false
+  Watch-Check $setupName 'the install' $w
   Remove-Item $regKey -Recurse -Force -ErrorAction SilentlyContinue
   Check $setupName 'a registered InstallLocation: untouched' ((Has "$reg\a.txt") -and (Has "$reg\unins000.exe"))
   Check $setupName 'the folder a junction: not followed' ((Has "$jt\a.txt") -and (Has "$jt\rebuild-files.sha256"))
   if ($Game -ne 'mw1') { Check $setupName "the previous registration's folder, no unins000.*: cleared" (-not (Has $prev)) }
   Check $setupName "this install's own folder: untouched" ((Has "$own\a.txt") -and (Has "$own\p.txt"))
-  Uninstall-Twin $own; Put-Back
+  End-Run $setupName $own $w
   # Run C: an all-users folder a standard user can't write (the Setup for the current user, basic-user token).
   Clear-Fixtures
   $ro = Place 'pf64' $OldName; Fixture $ro @{ 'a.txt' = 'alpha' }
@@ -306,14 +346,17 @@ function Run-Table([string]$setupName, [string]$exe) {
   $app = Join-Path $Work "app-$($setupName -replace ' ', '-')-c"; New-Item -ItemType Directory -Force $app | Out-Null
   & icacls $app /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
   $log = Join-Path $Logs "$($setupName -replace ' ', '-')-c.log"
+  $w = Watch-Lines $StandIns
   Run-Setup $exe $app $log $true
+  Watch-Check $setupName 'the install' $w
   $L = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Raw } else { '' }
   Check $setupName 'the basic-user run finished' ($L -match 'Log closed')
   Check $setupName "unwritable: all stays, said for the game's retry" ((Has "$ro\a.txt") -and (Has "$ro\rebuild-files.sha256") -and (Has "$ro\unins000.exe") -and ($L -match "can't be cleared without an administrator") -and ($L -notmatch 'no record'))
-  Uninstall-Twin $app; Put-Back
+  End-Run $setupName $app $w
   Clear-Fixtures
 }
 
+$WatchAll = Watch-Lines $StandIns
 try {
   foreach ($s in $Setups.Keys) { Run-Table $s $Setups[$s] }
 } finally {
@@ -321,6 +364,8 @@ try {
   Put-Back
   $RealAfter = Real-State
   $diff = Compare-Object @($RealBefore) @($RealAfter)
+  $wd = @(Watch-Diff $WatchAll (Watch-Lines $StandIns))
+  if ($wd.Count) { Say 'REAL PLACES CHANGED over the whole run:'; $wd | ForEach-Object { Say "  $_" } } else { Say 'the real places (Start menus, desktops, pins, BattleTech folders, Uninstall keys): unchanged over the whole run' }
   if ($diff) { Say 'REAL STATE CHANGED:'; $diff | ForEach-Object { Say "  $($_.SideIndicator) $($_.InputObject)" } } else { Say 'the real installs, registrations and folders: unchanged' }
 }
 $real = $Results | Where-Object { $_.Setup -eq 'real' }

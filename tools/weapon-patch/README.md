@@ -105,6 +105,64 @@ original `zbd/reader.zbd`:
 Copy a similar weapon's list and change what you want: `DAMAGE`, `MASS` (tons and slots, for `clan` and `sphere`), and so on. It reuses that weapon's model and sounds. Keep whole numbers and decimals as the
 original has them, as the game tells them apart. Leave out `DESC` and the HUD shows your weapon's name as you spelled it; or give a `DESC` your DLL knows. Then add its row, and try it with `proxy_install.py check`.
 
+### Checking weapons.json
+
+`check_weapons.py` reads the `weapons.json` you edited, before `rezbd`, and lists every problem with its line and what it means in the
+game. Add your rows and the `Mech3Msg.dll` you play with to check those too, and `sounds.zrd.json` (from the same `reader.zbd`)
+to check the sound names. `--soils soils.zrd.json` is for a mod that changes the ground types:
+
+    python tools/weapon-patch/check_weapons.py weapons.json --rows weapon-rows.txt --msg-dll Mech3Msg.dll --sounds sounds.zrd.json
+
+Valid JSON isn't enough. A pasted line with one `]` too many closes the weapons list (`BALLISTICS`) early: every weapon after it
+lands outside the list, the game never reads them, and their rows show 0 tons in the lab. The check says where the list closes and
+which weapons fell out. It also checks that each entry is a name and its list of fields, that no weapon or field is there twice, the
+rows' own rules (above), and every `DESC` and `MILITARY_NAME` against the DLL.
+
+It also reads each field as the game does. Some numbers the game takes as the four bytes they are, without asking which kind was
+typed: `VELOCITY [900]` reads as almost 0 (write `900.0`), `FLYOUT_HEALTH [1.0]` as over a billion. Others it ignores unless they are
+the right kind (`MASS` `ammo [2.5]` is skipped). It flags fields the game never reads, a field it finds first inside an earlier
+block (a weapon's `HEAT` after its `IMPACT` takes `IMPACT`'s), ground types under `IMPACT` the game doesn't know, `BURST` and
+`U_DESIGNATE_AIRSTRIKE` names missing from the list, a weapon named earlier inside another (the game finds that one first), a
+missing or zero `FIRE_RATE`, lists longer than the game has room for, and sound names `sounds.zrd` lacks. The field table it works
+from sits in `web/weapon-check.js` and is the modding reference's (`docs/modding-reference.md`); the test holds it to that and to
+the ported readers. Animation, model and effect names aren't checked yet: they live in each mission's own files.
+
+`web/` is the same check as a page that runs in the browser and sends nothing anywhere: open `web/index.html`. `proxy_install.py check
+<game folder> rows.txt --weapons weapons.json` runs it in place of reading `zbd/reader.zbd`, then checks the names against your exe.
+
+### Checking a world (gamez and anim)
+
+`check_gamez.py` reads the zips `unzbd` writes for a world's `gamez.zbd` and `anim.zbd` (or their folders, or one folder
+holding them), and `weapons.json` if given, before `rezbd`, and checks what `rezbd` doesn't:
+
+    python tools/weapon-patch/check_gamez.py gamez.zip anim.zip weapons.json
+
+- every index points at something that exists: a material's texture, a polygon's material and points, a node's model, every
+  node a node names (parents, children, the world's lights and partitions, the camera's world and window);
+- each link between nodes is written in both of them, and every child of the world is in its child list or a partition (the
+  game draws the world by going down those, so a node neither reaches isn't drawn);
+- the chain of free node slots, from `node_last_free` in `metadata.json` through each free (`Empty`) node's `parent_indices`,
+  never reaches a node in use. Nodes added past the end of the list need it: the game hands free slots out without looking,
+  so one it reaches is wiped in play and the world crashes. Point the last free node's `parent_indices` at the new length of
+  the list (`docs/gamez.md`, Adding nodes);
+- decimals where the game needs whole numbers, names longer than the file keeps (`rezbd` cuts them without a word), more
+  materials, models or nodes than `metadata.json`'s arrays hold, and as many vertex colors as points;
+- every node an animation names is in the world beside it: its node, its root, its objects and nodes (or a light or sound
+  node an animation before it made). As the mission loads, the game stops reading the animations at the first name it
+  can't find, and the mission crashes as it starts, so an `anim.zbd` only works beside the `gamez.zbd` it was made for
+  (`docs/anim.md`, the fixup pass). Activation prerequisites naming a missing node are a warning: the game drops all of
+  that animation's prerequisites;
+- `anim_def_names` (and `script_names`) in step with the files, the animations connectors draw, and names past the 31
+  characters the file keeps;
+- every animation and model a weapon names in `weapons.json` is in this world: `weapons.zrd` is shared by every world, so
+  each world's files need them all. The game's own files miss four (`docs/fixes.md`, Candidates: effects no world has).
+
+Calls from one animation to another by name aren't checked: the game's own files name dozens per world that don't
+exist, which does nothing.
+
+The page has it too (`web/gamez-check.js`, below the weapons check). It takes zips, `.json` files and whole folders, and runs in a
+Web Worker: a whole world with its animations takes about two seconds there.
+
 ### Picking a message id
 
 The name is yours to add: put a message in your own edited `Mech3Msg.dll`, at an id its message
@@ -187,6 +245,15 @@ As of 2026-11-05:
     python tools/weapon-patch/test_weapon_patch.py
     python tools/weapon-patch/test_proxy.py
     python tools/weapon-patch/test_new_weapon.py
+    python tools/weapon-patch/test_weapon_check.py
+    python tools/weapon-patch/test_gamez_check.py
+
+`test_weapon_check.py` needs Node and no game files: it runs `check_weapons.py` and the page's `web/weapon-check.js` on the same
+made-up files, wants the same output from both, and switches off each of their checks in turn to show the cases catch it. It
+also holds the field table to the modding reference and to the readers in `src/` (zwep_init.cpp, weapon.cpp).
+`test_gamez_check.py` does the same for `check_gamez.py` and `web/gamez-check.js` on made-up worlds with their animations and
+weapons, checks the page's zip reading and sorting against Python's, and holds the whole-number keys to the game's JSON readers
+(gamez_json.cpp, cls_mechlib_json.cpp) and the weapon keys read as animations and models to zwep_init.cpp.
 
 Run from the top of this repository, with the official 1.2 install at `game/mw3-1.2/` (`Mech3.exe`, `Mech3Msg.dll`, `IFORCE2.dll`,
 `zbd/reader.zbd`). They use `tests/differential/original.py`, the repository's emulator harness; `test_proxy.py` also needs mingw and takes about
