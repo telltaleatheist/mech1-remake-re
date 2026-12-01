@@ -4616,6 +4616,12 @@ The screen after the pilot for INSTANT ACTION, 0x00488bc0 (details:
   The animations, the objectives and the vehicle lists of all four worlds use none of them (the IFs only test
   chance, distance, level, the 3D card and one flag), so these are there for modders. (0x51e750, 0x51e890,
   0x51b340, 0x51fce0, 0x45fe35, 0x4a1e17, 0x4356c0; docs/pm-tests.md.)
+- **Three cut mechs are named in Pirate's Moon's text file: the Raven, the Locust IIC and the Hellhound.**
+  `Mech3Msg.dll` has mech names for them (`MSG_MECH_RAVEN`, `MSG_MECH_LOCUST` shown as "Locust IIC",
+  `MSG_MECH_HELLHOUND`), numbered right after the expansion's own new mechs, so they look planned and cut. The
+  names are all that is left: no model, texture, definition or motion for them is in the game's files, nothing in
+  `Mech3.exe` refers to them, and its mech list is fixed at 25 (0x00608238). The rebuild can add a mech of that name
+  as a mod (`mech=` in mod.txt, modding.md "New mechs and weapons").
 - **Pirate's Moon has its own teleport spots too.** Its worlds' reader.zbd
   files hold location.zrd lists for the same hidden teleport tool:
   - c1: Start, Allied Camp, Star League, Pirate Base, RadarDish1,
