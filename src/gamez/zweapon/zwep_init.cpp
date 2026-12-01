@@ -20,7 +20,6 @@ InitHooks g_hooks;
 
 using zrdr::Node;
 
-
 int32_t count(const Node* n) { return n->list[0].i; }
 const Node& item(const Node* n, int i) { return n->list[i]; }
 
@@ -34,7 +33,29 @@ char* dup(const char* s) {  // MSVCRT _strdup: NULL in, NULL out
 
 Handle sound(const char* name) { return g_hooks.sound ? g_hooks.sound(name) : nullptr; }
 Handle anim(const char* name) { return g_hooks.anim ? g_hooks.anim(name) : nullptr; }
+
 const char* message(const char* key) { return g_hooks.message ? g_hooks.message(key) : nullptr; }
+
+// FIX (bug): three Pirate's Moon weapons name DESC keys its Mech3Msg.dll lacks,
+// so the original shows the key itself; the DLL has them under these names
+// (fixes.md, Message names). The DLL's key for a typo, else null.
+const char* desc_typo(const char* key) {
+  static const char* const kTypos[][2] = {{"MSG_WPN_ERLASER_MCR", "MSG_WPN_ERLASER_MICRO"},
+                                          {"MSG_WPN_M_GUN_H", "MSG_WPN_MGUN_HVY"},
+                                          {"MSG_WPN_M_GUN_LT", "MSG_WPN_MGUN_LT"}};
+  for (const auto& t : kTypos)
+    if (key && std::strcmp(key, t[0]) == 0) return t[1];
+  return nullptr;
+}
+
+// A DESC's text: the message for its key, or, with the fix, the DLL's own key's
+// when the given one finds none (an unknown key comes back as itself).
+const char* desc_text(const char* key) {
+  const char* text = message(key);
+  if (zfix::options().fixed && text && key && std::strcmp(text, key) == 0)
+    if (const char* right = desc_typo(key)) text = message(right);
+  return text;
+}
 
 void set_bit(uint32_t& flags, int bit, int32_t v) { flags = (flags & ~(1u << bit)) | (uint32_t(v & 1) << bit); }
 
@@ -190,7 +211,7 @@ int init(Handle world, const char* path, int32_t arg, TypeCallback callback) {
         d->key = item(bal, k).s;
         Node* v;
         d->name = (v = zrdr::find(n, "NAME")) ? item(v, 1).s : d->key;
-        d->desc = dup((v = zrdr::find(n, "DESC")) ? message(item(v, 1).s) : d->key);
+        d->desc = dup((v = zrdr::find(n, "DESC")) ? desc_text(item(v, 1).s) : d->key);  // FIX (bug), desc_text
         d->military_name = dup((v = zrdr::find(n, "MILITARY_NAME")) ? message(item(v, 1).s) : d->key);
         zrdr::get_float(n, "ACCELERATION", &d->acceleration);
         zrdr::get_float(n, "AMMO_LIMIT", &d->ammo_limit);
