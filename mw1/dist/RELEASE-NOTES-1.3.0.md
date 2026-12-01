@@ -15,5 +15,7 @@
   swapped, so they fired with only the beam's hum. They now play the firing sounds recorded for them, which ship
   with the game.
 - **The ER Micro Laser and the two machine guns have their names,** not raw `MSG_WPN_` codes.
+- **Updates of zip and portable copies on Windows wait out a file the antivirus holds for a moment,** instead of
+  giving up.
 
 Your saves and settings are kept.
