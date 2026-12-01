@@ -5,6 +5,21 @@ Tick an item when it is merged into `main`.
 
 **How this file works (the owner, 2026-11-17):** every bug and feature the owner raises goes here, numbered, the moment he raises it. mw1 dev 1 works through the open items until all are done. The order is set by the lead at the bottom ("Order"). Each item is ticked `[x]`, with its branch, when it's merged into `mw1`. `[-]` means superseded.
 
+## 158. [ ] SETTINGS had no RUMBLE or PRECISE MOUSE *(branch dev2/bt32-mw1-settings-rows)*
+- **Found (dev 2, 2026-11-30, from the owner's 1.2.3 log):** the start logged seven BindButton and BindPrimitive
+  reports. Pirate's Moon's option pages bind MechWarrior 3's RAW MOUSE, RUMBLE and PRECISE MOUSE rows, and the Remake's
+  own layouts for those pages (`mw1options.zrd`) were made before the rows existed. The pages are never shown in the
+  Remake (SETTINGS took their place, item 126), so the log lines were harmless, but SETTINGS itself offered RAW MOUSE
+  only: a Remake player could not turn the pad's rumble off or the precise mouse on.
+- **Fix:** SETTINGS' CONTROLS has PRECISE MOUSE (under RAW MOUSE, off to start) and RUMBLE (above KEY BINDINGS, on to
+  start), each taking effect at once and saved under MechWarrior 3's and Pirate's Moon's own `mw3.cfg` keys
+  (`precisemouse=`, `rumble=`), so a choice means the same in all three games. The layouts gained the six names
+  (`RAW_MOUSE`, `RUMBLE`, their boxes, `PRECISE_MOUSE`, `BOX7`; `OPTIONTEXT` stays missing, as in the original's own
+  controls dialog), so the start logs none of them.
+- **Test:** `mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless` (the rows in order, each
+  applied and saved under its key, DEFAULTS giving off and on; break: without the two rows, it fails), and
+  `mw1_look_pause_and_options_layouts_bind_pirates_moons_names` with the six names.
+
 ## 157. [ ] The Mech Complex's 'Mech and the lab's drawn too big and out of place after the DropShip's clip *(branch dev1/remake-preview-viewport)*
 - **Reported (the owner, 2026-11-30, 1.2.3 on the Mac):** after travelling to Skokie, the Mech Complex's box showed only
   the top of the chosen 'Mech at its bottom edge, the rest black; the lab drew the 'Mech far right and too big, over

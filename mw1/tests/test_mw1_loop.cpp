@@ -40,6 +40,8 @@
 #include "mw1_log.h"
 #include "mw1_layouts.h"
 #include "mw1_settings.h"
+#include "gamez/zutil/zfix.h"
+#include "upgrades/settings/rumble.h"
 #include "upgrades/valve_map/valve_map.h"
 #include "mech3/cloud_band.h"
 #include "mech3/options_menu.h"
@@ -10085,6 +10087,65 @@ TEST(mw1_settings_every_row_applies_saves_and_defaults_headless) {
     EXPECT(hints > 20 && long_hints == 0);
     EXPECT(volume_steps);
     EXPECT(done_back && hook_opens && keys_made);
+  });
+}
+
+// MW3's PRECISE MOUSE and RUMBLE in MW1's SETTINGS (CONTROLS), which had neither (Pirate's Moon's option pages that
+// carry them are never shown in MW1): each applied at once and saved under MW3's and PM's own mw3.cfg keys
+// (precisemouse=, rumble=), so a player's choice means the same in all three; DEFAULTS gives MW3's (off, on).
+TEST(mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless) {
+  std::error_code ec;
+  if (!fs::exists(fs::path(MW3PM_GAME_DIR) / "zbd" / "reader.zbd", ec)) return;
+  in_child([&] {
+    std::vector<mw1::MapRow> rows;
+    for (const mw1::MapRow& m : shipped_rows())
+      if (m.world.rfind("mw3", 0) != 0) rows.push_back(m);
+    mw1::set_map_table(rows);
+    const fs::path dir = fs::path(MW3_TEST_TMP_ROOT) / "mw1_settings_mouse";
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    MenuRun r;
+    r.save = (dir / mw1::kSaveFile).string();
+    std::map<std::string, bool> switches;  // mw3.cfg's keys as saved
+    mech3::options_upgrades_saver() = [&](const char* key, bool on) { switches[key] = on; };
+    const mw1::settings::Tab t = mw1::settings::Tab::kControls;
+    std::string labels;
+    bool precise_on = false, precise_saved = false, rumble_off = false, rumble_saved = false, defaults_ok = false, hints_ok = true;
+    r.step = [&](mech3::Mech3App& app, mech3::GameEngine& ge) {
+      if (!showing(app, mw1::game_loop_menu())) return false;
+      const std::vector<mw1::settings::Row> rs = mw1::settings::rows(ge, t);
+      size_t precise = rs.size(), rumble = rs.size();
+      for (size_t i = 0; i < rs.size(); ++i) {
+        labels += (i ? ", " : "") + rs[i].label;
+        if (rs[i].label == "PRECISE MOUSE") precise = i;
+        if (rs[i].label == "RUMBLE") rumble = i;
+        hints_ok = hints_ok && !rs[i].hint.empty() && rs[i].hint.size() <= mw1::chrome::kStatusLetters;
+      }
+      if (precise == rs.size() || rumble == rs.size()) return true;
+      zfix::options().precise_mouse = false;
+      mw1::settings::set(ge, t, precise, 1);
+      precise_on = zfix::options().precise_mouse && mw1::settings::rows(ge, t)[precise].index == 1;
+      precise_saved = switches.count("precisemouse") && switches["precisemouse"];
+      upgrades::rumble::set(true);
+      mw1::settings::set(ge, t, rumble, 0);
+      rumble_off = !upgrades::rumble::on() && mw1::settings::rows(ge, t)[rumble].index == 0;
+      rumble_saved = switches.count(upgrades::rumble::kKey) && !switches[upgrades::rumble::kKey];
+      mw1::settings::defaults(ge, t);
+      defaults_ok = !zfix::options().precise_mouse && upgrades::rumble::on() && mw1::settings::default_of(ge, t, precise) == 0 &&
+                    mw1::settings::default_of(ge, t, rumble) == 1;
+      return true;
+    };
+    menu_run(r);
+    mech3::options_upgrades_saver() = nullptr;
+    zfix::options().precise_mouse = false;
+    upgrades::rumble::set(upgrades::rumble::kDefault);
+    mw1::set_map_table({});
+    std::printf("  CONTROLS: %s\n  precise on %d saved %d; rumble off %d saved %d; defaults %d; hints %d\n", labels.c_str(), precise_on,
+                precise_saved, rumble_off, rumble_saved, defaults_ok, hints_ok);
+    EXPECT(labels == "MOUSE SENSITIVITY, RAW MOUSE, PRECISE MOUSE, INVERT MOUSE, RUMBLE, KEY BINDINGS");
+    EXPECT(precise_on && precise_saved);
+    EXPECT(rumble_off && rumble_saved);
+    EXPECT(defaults_ok && hints_ok);
   });
 }
 

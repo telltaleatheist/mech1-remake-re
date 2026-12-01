@@ -14,6 +14,7 @@
 #include "mech3/options_menu.h"
 #include "mw1_chrome.h"
 #include "mw1_music.h"
+#include "upgrades/settings/rumble.h"
 #include "upgrades/settings/upgrades.h"
 
 namespace mw1::settings {
@@ -246,9 +247,23 @@ std::vector<Item> items(mech3::Engine& e, Tab t) {
                            zfix::options().raw_mouse = v != 0;
                            save_switch(zfix::kRawMouseKey, v != 0);
                          }));
+      // mw3.cfg's precisemouse=, as MW3's Upgrades page (its docs/input.md section 15): local, never the host's.
+      v.push_back(on_off("PRECISE MOUSE", "PRECISE MOUSE: aim follows every small move, no easing.", false,
+                         [](mech3::Engine&) { return zfix::options().precise_mouse ? 1 : 0; },
+                         [](mech3::Engine&, int32_t v) {
+                           zfix::options().precise_mouse = v != 0;
+                           save_switch("precisemouse", v != 0);
+                         }));
       v.push_back(on_off("INVERT MOUSE", "INVERT MOUSE: the mouse forward looks down.", false,
                          [](mech3::Engine& e) { return e.mouse_accel_y() < 0.0f ? 1 : 0; },
                          [](mech3::Engine& e, int32_t v) { put_mouse(e, sens_of(index_of_sens(e.mouse_accel_x())), v != 0); }));
+      // mw3.cfg's rumble=, as MW3's game options (upgrades/settings/rumble.h): a pad's or stick's rumble, at once.
+      v.push_back(on_off("RUMBLE", "RUMBLE: a pad or stick shakes with hits and shots.", upgrades::rumble::kDefault,
+                         [](mech3::Engine&) { return upgrades::rumble::on() ? 1 : 0; },
+                         [](mech3::Engine&, int32_t v) {
+                           upgrades::rumble::set(v != 0);
+                           save_switch(upgrades::rumble::kKey, v != 0);
+                         }));
       Item keys;
       keys.row.label = "KEY BINDINGS", keys.row.kind = Kind::kAction, keys.row.hint = "KEY BINDINGS: the keys, joystick and mouse buttons.";
       v.push_back(std::move(keys));
