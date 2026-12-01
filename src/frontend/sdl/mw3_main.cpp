@@ -333,6 +333,7 @@ struct Args {
   long long net_drive = -1;
   bool net_staged = true;  // --net-staged 0: the drive stages no kills
   float net_ahead = 0;     // --net-ahead M: the pilot held M m from the nearest remote mech, facing it
+  float net_stop_overtime = -1;  // --net-stop-overtime S: the soak run ends S s of the mission's clock into overtime
   // The multiplayer screens' (ours, for the tests on loopback, where no
   // broadcast arrives): --net-discovery N the LAN search answered on N when
   // hosting, --net-lan IP:PORT the search's LAN probe sent there.
@@ -439,6 +440,7 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--net-soak") a.net_soak = true;
     else if (s == "--net-staged" && next(1)) a.net_staged = std::atoi(argv[++i]) != 0;
     else if (s == "--net-ahead" && next(1)) a.net_ahead = std::strtof(argv[++i], nullptr);
+    else if (s == "--net-stop-overtime" && next(1)) a.net_stop_overtime = std::strtof(argv[++i], nullptr);
     else if (s == "--net-lock") mech3::program_net_drive_lock(true);
     else if (s == "--net-discovery" && next(1)) a.net_discovery = std::atoi(argv[++i]);
     else if (s == "--net-lan" && next(1)) a.net_lan = argv[++i];
@@ -926,7 +928,9 @@ int print_status(Args& a) {
 // (mw3_recipe.h; pm: Pirate's Moon's) answers it as JSON lines on stdout, no window. The user folder is the start's; the copy a look finds
 // in place, or an install puts there, is saved as mw3.cfg's install=. Exit as the setup screen's.
 int serve_setup_ask(Args& a) {
-  if (a.write_dir.empty() && !sdlfe::data_folder_at_start(&a.write_dir, false)) {
+  // Ours (2026-11-29): a data folder that comes back empty (the system names none: XDG_DATA_HOME set but empty on
+  // Linux) is refused too; served, the install went to ".new" in the working folder and failed at its end.
+  if ((a.write_dir.empty() && !sdlfe::data_folder_at_start(&a.write_dir, false)) || a.write_dir.empty()) {
     rekit::SetupMessage m;
     m.done = true, m.summary = "The data folder cannot be used.";
     std::printf("%s\n", rekit::setup_message_json(m).c_str());
@@ -972,6 +976,7 @@ int program(int argc, char** argv) {
   if (sdlfe::crash_box_main(argc, argv)) return 0;
   zgame::set_game(pm::table());
   sdlfe::raise_open_file_limit();
+  sdlfe::portable_at_start();  // first: every folder and family lookup follows it (rekit/portable.h)
   // In order with the log on stderr. Windows' CRT has no line buffering (and takes size 0 as
   // an invalid argument): unbuffered there.
 #if defined(_WIN32)
@@ -1065,6 +1070,8 @@ int program(int argc, char** argv) {
 #if defined(MW3_PACKAGE_BUILD)
   clear_old_installs(a);
 #endif
+  if (const std::string& n = sdlfe::portable_start_note(); !n.empty() && !write_dir_given)  // portable: once, in the corner
+    std::printf("mw3: portable: %s\n", n.c_str()), a.start_note += (a.start_note.empty() ? "" : " ") + n;
   if (const std::string& own = sdlfe::program_name().start_note; !own.empty())
     a.start_note += (a.start_note.empty() ? "" : " ") + own;
   // Ours (docs/mods-campaigns-plan.md): a plain start mounts no mods, the main menu plays the original;
@@ -2073,14 +2080,18 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
           return zin::command(cmd) | (s_fire && cmd == 0x3e ? 1u : 0u);
         };
       // --net-drive SEED (ours, the soak test's): the pilot's commands a pattern
-      // from the first Core frame on (app_mech.h).
+      // from the first Core frame on (app_mech.h), timed by the mission's clock
+      // (2026-11-29: by the wall's, a loaded machine fired fewer game seconds).
       static double s_drive_from = -1;
+      static float s_drive_clock = 0;
       static uint32_t s_drive_seed = 0;
       if (a.net_drive >= 0) {
         s_drive_seed = static_cast<uint32_t>(a.net_drive);
         mech3::controls_calls().command = [](int cmd) {
           if (s_drive_from < 0) return zin::command(cmd);
-          return zin::command(cmd) | mech3::program_net_drive(cmd, SDL_GetTicks() / 1000.0 - s_drive_from, s_drive_seed);
+          const float c = mech3::missions().clock;
+          return zin::command(cmd) |
+                 mech3::program_net_drive(cmd, mech3::missions().clock_down ? s_drive_clock - c : c - s_drive_clock, s_drive_seed);
         };
       }
       bool net_core = false, net_over = false;
@@ -2094,6 +2105,7 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
           net_core = true;
           s_drive_from = SDL_GetTicks() / 1000.0;
           if (a.net_minutes > 0) mech3::missions().clock = a.net_minutes * 60.0f, mech3::missions().clock_down = 1;
+          s_drive_clock = mech3::missions().clock;
         }
         // --net-drive: a kill staged on the pilot every two minutes, from a
         // minute in, staggered by the seed (the scores' traffic, the respawn).
@@ -2121,6 +2133,14 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
           if (st != &mech3::states().core && st != &mech3::states().fade && st != &mech3::states().pause) {
             net_over = launch_done = true;
             std::printf("mw3: soak game over, scores %s\n", mech3::program_net_scores().c_str());
+          }
+          // --net-stop-overtime S (ours, 2026-11-29): a timed round with no kill goes to overtime and never ends (PM's
+          // rule); the run ends S s into it by the mission's clock, so the round's play is the same however fast the
+          // frames are drawn (a --frames stop gave a fast machine 26 s of a 60 s round).
+          if (a.net_stop_overtime >= 0 && st == &mech3::states().core && mech3::missions().clock_down &&
+              mech3::missions().clock <= -a.net_stop_overtime) {
+            net_over = launch_done = true;
+            std::printf("mw3: soak overtime %.1f s, the run ends\n", -mech3::missions().clock);
           }
         }
         // --valve-map DIR (ours, upgrades/valve_map): at the mission's first Core frame, its valve map

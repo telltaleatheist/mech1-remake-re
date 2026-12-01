@@ -5972,6 +5972,7 @@ TEST(sdl_lobby_host_alone_starts_a_game) {
 // machine decides hits on its own mech: B's own health falls, and A's view
 // of B (its states' damaged parts) agrees with it.
 TEST(sdl_network_damage_point_blank) {
+  const int failures_before = check::failures;
   const std::string install = MW3_GAME_DIR;
   std::error_code ec;
   if (!std::filesystem::exists(install + "/zbd/mechlib.zbd", ec)) return;
@@ -6007,9 +6008,11 @@ TEST(sdl_network_damage_point_blank) {
   // PM's c1mp1: around its spawn warehouse02 stands between the held mechs, or the hold drops A on its roof and
   // its level aim passes over B. c3mp1's ground is open: there A's shots, locked on B (--net-lock), take B to
   // 0.72 (three runs, 2026-11-08). A timed round with no kill goes to overtime and never ends (PM's rule), so
-  // both stop by frames, in the overtime.
+  // both stop 3 s into it by the mission's clock (2026-11-29: a stop at 15000 frames came 26 s into the round on
+  // a fast machine, leaving B at 0.88). The frames are only a backstop. A lands about half MW3's damage per
+  // second here (c3mp1, the lock), not looked into.
   const char* const world = "c3mp1";
-  const std::vector<std::string> stop = {"--frames", "15000", "--net-lock"};
+  const std::vector<std::string> stop = {"--net-stop-overtime", "3", "--frames", "100000", "--net-lock"};
 #else
   const char* const world = "c1mp1";
   const std::vector<std::string> stop;
@@ -6038,6 +6041,7 @@ TEST(sdl_network_damage_point_blank) {
   if (b > 0) waitpid(b, &st, 0);
   if (a > 0) waitpid(a, &st, 0);
   // The last line with 2 s left on each: B's own health, and A's view of it.
+  float low_a = 1e9f, low_b = 1e9f, *low = &low_a;  // each half's lowest clock of the round (>= 2 s)
   auto last = [&](const std::string& text, float* own, float* seen) {
     *own = *seen = -1;
     for (size_t at = 0; (at = text.find("mw3: soak 1", at)) != std::string::npos;) {
@@ -6046,6 +6050,7 @@ TEST(sdl_network_damage_point_blank) {
       at = end;
       float clock = 0;
       if (std::sscanf(line.c_str(), "mw3: soak %*lld rss %*zu clock %f", &clock) != 1 || clock < 2.0f) continue;
+      *low = std::min(*low, clock);
       const size_t h = line.find(" health ");
       if (h != std::string::npos) *own = std::strtof(line.c_str() + h + 8, nullptr);
       const size_t s2 = line.find("; sees ");
@@ -6055,11 +6060,41 @@ TEST(sdl_network_damage_point_blank) {
   };
   float a_own, a_sees_b, b_own, b_sees_a;
   last(read(dir + "/a.log"), &a_own, &a_sees_b);
+  low = &low_b;
   last(read(dir + "/b.log"), &b_own, &b_sees_a);
+  EXPECT(low_a < 3.0f && low_b < 3.0f);  // both played the round to its end, not cut short by a frame count
+#if defined(MW3_PM_SUITE)
+  EXPECT(read(dir + "/a.log").find("mw3: soak overtime") != std::string::npos);  // ended by the clock, not the backstop
+#endif
   std::printf("  B's health: its own %.3f, as A sees it %.3f; A's own %.3f\n", b_own, a_sees_b, a_own);
   EXPECT(b_own >= 0 && b_own < 0.95f);                 // A's shots hit B on B's machine
   EXPECT(a_sees_b >= 0 && std::fabs(a_sees_b - b_own) < 0.02f);  // and A's view of B carries it
   EXPECT(a_own > 0.999f);                              // B never fired
+  // A failure says what each machine saw (2026-11-29: one under a loaded night's suites left nothing to read): its
+  // network lines (the join, the players in), and its soak lines every 10 s of the clock, the last with 2 s left and
+  // the game's end: shots, positions, health.
+  if (check::failures > failures_before)
+    for (const char* who : {"a", "b"}) {
+      const std::string text = read(dir + "/" + who + ".log");
+      std::vector<std::string> said;
+      std::string last_live;
+      bool first = true;
+      for (size_t at = 0; at < text.size();) {
+        const size_t end = std::min(text.find('\n', at), text.size());
+        const std::string line = text.substr(at, end - at);
+        at = end + 1;
+        float clock = -1;
+        const bool soak = std::sscanf(line.c_str(), "mw3: soak %*lld rss %*zu clock %f", &clock) == 1;
+        if (soak && clock >= 2.0f) last_live = line;
+        if (line.find("mw3: network:") == 0 || line.find("mw3: soak game over") == 0 ||
+            (soak && (first || (clock >= 0 && std::fmod(clock, 10.0f) < 0.25f))))
+          said.push_back(line);
+        if (soak) first = false;
+      }
+      if (!last_live.empty()) said.push_back("(the last with 2 s left) " + last_live);
+      std::printf("  %s.log:\n", who);
+      for (size_t i = 0; i < said.size() && i < 40; ++i) std::printf("    %s\n", said[i].substr(0, 240).c_str());
+    }
 }
 #endif
 
@@ -6917,6 +6952,40 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
   };
   rekit::SetupMessage m = ask({"--describe"}, "describe");
   EXPECT(code == rekit::kSetupReady && m.ok && m.title == "MechWarrior 3" && m.into == into && m.pick_words.find("Mech3.exe") != std::string::npos);
+  // No data folder from the system (XDG_DATA_HOME set but empty on Linux, no HOME; 2026-11-29): the platform's
+  // default made and used, said; refused only when that cannot be made or written either, the folder named, never
+  // served with an empty folder (the install would go to ".new" in the working folder) or played with nothing saved.
+  {
+    const char* had_home = std::getenv("HOME");
+    const std::string old_home = had_home ? had_home : "", home = dir + "/no_folder_home";
+#if defined(__APPLE__)
+    const std::string base = home + "/Library/Application Support";
+#else
+    const std::string base = home + "/.local/share";
+#endif
+    const std::string fallback = (fs::path(base) / "BattleTech" / "MechWarrior 3").string();
+    fs::remove_all(home, ec);
+    fs::create_directories(home, ec);
+    setenv("HOME", home.c_str(), 1);
+    setenv("XDG_DATA_HOME", "", 1);
+    setenv("MW3_USUAL_FOLDER", "", 1);
+    m = said(run({"--setup", "--describe"}, dir + "/no_data_folder.log", &code));
+    EXPECT(code == rekit::kSetupReady && m.ok && m.into == (fs::path(fallback) / "install").make_preferred().string());
+    const std::string start = run({"--install", game, "--hidden", "--nosound", "--frames", "1"}, dir + "/fallback_start.log", &code);
+    EXPECT(code == 0 && start.find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
+    fs::remove_all(home, ec);
+    fs::create_directories(home, ec);
+    fs::permissions(home, fs::perms::owner_read | fs::perms::owner_exec, ec);  // nothing can be made there
+    m = said(run({"--setup", "--describe"}, dir + "/no_data_folder_ro.log", &code));
+    EXPECT(code == rekit::kSetupFailed && m.done && !m.ok && m.summary == "The data folder cannot be used.");
+    const std::string no_folder = run({"--hidden", "--nosound", "--frames", "1"}, dir + "/no_data_folder_start.log", &code);
+    EXPECT(code == 1 && no_folder.find(fallback + " cannot be made or written") != std::string::npos);
+    fs::permissions(home, fs::perms::owner_all, ec);
+    unsetenv("MW3_USUAL_FOLDER");
+    unsetenv("XDG_DATA_HOME");
+    if (had_home) setenv("HOME", old_home.c_str(), 1);
+    else unsetenv("HOME");
+  }
   // A verb this game does not know (a newer launcher's): the kit's refusal, never the find screen (2026-11-28).
   m = ask({"--a-later-verb"}, "later_verb");
   EXPECT(code == rekit::kSetupFailed && m.done && !m.ok && m.summary == "not a setup this game answers");
@@ -12917,6 +12986,42 @@ TEST(pm_program_crash_and_data_folder_say_pirates_moon) {
   EXPECT(text(out).find("Your Pirate's Moon data folder is not there") != std::string::npos);
   EXPECT(!std::filesystem::exists(dir + "/gone"));
 }
+
+// No folder from the system (XDG_DATA_HOME set but empty, no HOME; 2026-11-29): the platform's default made and
+// used, said, and a launcher's setup ask served from it; refused only when that cannot be made or written either,
+// the folder named (data_folder_start.h, the kit's fallback_data_folder).
+TEST(pm_program_without_a_system_folder_takes_the_default) {
+  namespace fs = std::filesystem;
+  const std::string dir = std::string(MW3_TEST_TMP) + "/pm_no_system_folder", home = dir + "/home";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(home, ec);
+#if defined(__APPLE__)
+  const std::string base = home + "/Library/Application Support";
+#else
+  const std::string base = home + "/.local/share";
+#endif
+  const std::string fallback = (fs::path(base) / "BattleTech" / "Pirate's Moon").string();
+  const auto text = [](const std::string& path) {
+    std::ifstream in(path);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  };
+  const auto code = [](const std::string& line) {
+    const int r = std::system(line.c_str());
+    return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
+  };
+  const std::string run = "HOME=\"" + home + "\" XDG_DATA_HOME= MW3_USUAL_FOLDER= \"" + MW3_BIN + "\" ";
+  EXPECT(code(run + "--setup --describe >\"" + dir + "/describe.log\" 2>&1") == rekit::kSetupReady);
+  EXPECT(text(dir + "/describe.log").find("cannot be used") == std::string::npos);
+  EXPECT(code(run + "--install \"" + MW3_GAME_DIR + "\" --hidden --nosound --frames 1 >\"" + dir + "/start.log\" 2>&1") == 0);
+  EXPECT(text(dir + "/start.log").find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
+  fs::remove_all(home, ec);
+  fs::create_directories(home, ec);
+  fs::permissions(home, fs::perms::owner_read | fs::perms::owner_exec, ec);  // nothing can be made there
+  EXPECT(code(run + "--hidden --nosound --frames 1 >\"" + dir + "/refused.log\" 2>&1") == 1);
+  EXPECT(text(dir + "/refused.log").find(fallback + " cannot be made or written") != std::string::npos);
+  fs::permissions(home, fs::perms::owner_all, ec);
+}
 #endif
 
 #if defined(MW3_PM_SUITE) && !defined(_WIN32)
@@ -15191,3 +15296,89 @@ TEST(sdl_menu_in_game_player_settings_override_the_shipped) {
   fs::remove_all(dir, ec);
 }
 #endif  // !_WIN32 (the in-game menu)
+
+// Pirate's Moon portable (rekit/portable.h, 2026-11-30; as MechWarrior 3's; the Mac reads the mark through the kit's test build): a copy with
+// portable.txt beside its program keeps its files in <program folder>/user-data. Its first start copies in, never moves,
+// the player's pilots, saved controls, key bindings and settings.reg from the usual folder (mw3.cfg stays out: it holds
+// paths), says so once, and writes nothing in the usual folder. A pointer there (MY DATA FOLDER) is followed, read
+// only. A copy whose folder can't be written uses the usual folder and says why in the corner once.
+#include "frontend/sdl/data_folder_start.h"
+#include "rekit/portable.h"
+TEST(pm_portable_start_copies_the_saves_in_once) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path top = fs::path(MW3_TEST_TMP) / "pm_portable", L = top / "Pirate's Moon", home = top / "home";
+  fs::remove_all(top, ec);
+  std::vector<std::pair<std::string, std::string>> was;
+  for (const char* n : {"REKIT_PORTABLE_ANY_SYSTEM", "MW3_USUAL_FOLDER", "HOME", "XDG_DATA_HOME"}) was.push_back({n, std::getenv(n) ? std::getenv(n) : "\x01"});
+  setenv("REKIT_PORTABLE_ANY_SYSTEM", "1", 1), setenv("HOME", home.c_str(), 1), setenv("XDG_DATA_HOME", (home / "share").c_str(), 1);
+  unsetenv("MW3_USUAL_FOLDER");
+  sdlfe::portable_at_start();  // this binary's own folder, unmarked: off; the test's copy is set below
+  const fs::path usual = fs::path(rekit::user_data_base()) / "BattleTech" / "Pirate's Moon";
+  auto put = [&](const fs::path& p, const std::string& text) {
+    fs::create_directories(p.parent_path(), ec);
+    std::ofstream(p, std::ios::binary) << text;
+  };
+  put(usual / "pilots" / "Jose.mw3", "a pilot");
+  put(usual / "configs" / "Mad Cat.mw3", "a saved loadout");
+  put(usual / "keys" / "mine.zrd", "key bindings");
+  put(usual / "settings.reg", "options");
+  put(usual / "mw3.cfg", "install=" + (usual / "install").string() + "\n");
+  put(L / "mw3", "the program");
+  put(L / rekit::kPortableMark, "keeps this copy's files in its folder\n");
+  auto listing = [&](const fs::path& d) {
+    std::string s;
+    for (fs::recursive_directory_iterator it(d, ec), end; !ec && it != end; it.increment(ec)) s += it->path().string() + "\n";
+    return s;
+  };
+  const std::string usual_before = listing(usual);
+  rekit::use_portable(rekit::portable_mode(L.string()));
+  std::string dir;
+  EXPECT(sdlfe::data_folder_at_start(&dir, false));
+  const std::string note = sdlfe::portable_start_note();
+  std::printf("write dir %s\nnote: %s\n", dir.c_str(), note.c_str());
+  EXPECT(fs::path(dir) == L / rekit::kPortableData);
+  // Nothing past here with a folder outside the test's (a broken portable branch gives SDL's real pref path, which
+  // ignores HOME; a launcher test's break once wrote mw3.cfg into it, 2026-11-30).
+  if (dir.rfind(top.string(), 0) != 0) {
+    rekit::use_portable(rekit::Portable{});
+    for (const auto& [n, v] : was) v == "\x01" ? unsetenv(n.c_str()) : setenv(n.c_str(), v.c_str(), 1);
+    return;
+  }
+  for (const char* f : {"pilots/Jose.mw3", "configs/Mad Cat.mw3", "keys/mine.zrd", "settings.reg"}) EXPECT(fs::is_regular_file(L / rekit::kPortableData / f, ec));
+  EXPECT(!fs::exists(L / rekit::kPortableData / "mw3.cfg", ec));
+  EXPECT(note.find("copied here from " + usual.string()) != std::string::npos);
+  EXPECT(listing(usual) == usual_before && fs::is_regular_file(usual / "pilots" / "Jose.mw3", ec));  // copied, never moved
+  // Once: the next start says nothing and copies nothing.
+  fs::remove(L / rekit::kPortableData / "settings.reg", ec);
+  EXPECT(sdlfe::data_folder_at_start(&dir, false) && sdlfe::portable_start_note().empty() && !fs::exists(L / rekit::kPortableData / "settings.reg", ec));
+  // A pointer in the usual folder: its folder's saves come in (read only).
+  const fs::path L2 = top / "second" / "Pirate's Moon", moved = top / "D" / "Pirate's Moon Data";
+  put(L2 / rekit::kPortableMark, "portable\n");
+  put(moved / mech3::data_folder::kMarker, "ours\n");
+  put(moved / "pilots" / "Elsewhere.mw3", "a moved pilot");
+  put(usual / mech3::data_folder::kPointer, moved.string() + "\n");
+  const std::string usual_before2 = listing(usual), moved_before = listing(moved);
+  rekit::use_portable(rekit::portable_mode(L2.string()));
+  EXPECT(sdlfe::data_folder_at_start(&dir, false));
+  std::printf("note with a pointer: %s\n", sdlfe::portable_start_note().c_str());
+  EXPECT(fs::is_regular_file(L2 / rekit::kPortableData / "pilots" / "Elsewhere.mw3", ec) && !fs::exists(L2 / rekit::kPortableData / "pilots" / "Jose.mw3", ec));
+  EXPECT(listing(usual) == usual_before2 && listing(moved) == moved_before);
+  // Can't be written: the usual folder (MW3_USUAL_FOLDER stands in), the note in the corner once for this copy.
+  const fs::path L3 = top / "locked" / "Pirate's Moon", stand_in = top / "usual";
+  put(L3 / rekit::kPortableMark, "portable\n");
+  fs::create_directories(stand_in, ec);
+  fs::permissions(L3, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write, fs::perm_options::remove, ec);
+  setenv("MW3_USUAL_FOLDER", stand_in.c_str(), 1);
+  rekit::use_portable(rekit::portable_mode(L3.string()));
+  sdlfe::portable_start_note().clear();
+  EXPECT(sdlfe::data_folder_at_start(&dir, false) && fs::path(dir) == stand_in);
+  std::printf("note when locked: %s\n", sdlfe::portable_start_note().c_str());
+  EXPECT(sdlfe::portable_start_note().find("can't be written") != std::string::npos);
+  sdlfe::portable_start_note().clear();
+  EXPECT(sdlfe::data_folder_at_start(&dir, false) && sdlfe::portable_start_note().empty());
+  fs::permissions(L3, fs::perms::owner_write, fs::perm_options::add, ec);
+  rekit::use_portable(rekit::Portable{});
+  for (const auto& [n, v] : was) v == "\x01" ? unsetenv(n.c_str()) : setenv(n.c_str(), v.c_str(), 1);
+  fs::remove_all(top, ec);
+}

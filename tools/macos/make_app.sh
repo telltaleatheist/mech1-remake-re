@@ -287,6 +287,29 @@ fi
 # The package carries mw3pm as the app's executable.
 for p in mw3pm; do [ -x "$APP/Contents/MacOS/$p" ] || { echo "no $p in the app" >&2; exit 1; }; done
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = mw3pm ] || { echo "the app does not start the launcher" >&2; exit 1; }
+PROGRAMS="mw3pm"
+# The smoke (2026-11-29): every program in the app starts as signed and answers --version, and the games --status
+# with a scratch write dir (nothing of the player's read or written). Run from an unlaunched ditto copy whose code
+# directory hash is the app's, never the app itself: a notarized bundle that has been launched can't be stapled
+# (stapler Error 73), and the images below staple it again.
+cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
+SMOKE=$(mktemp -d "${TMPDIR:-/tmp}/mw3pm-smoke.XXXXXX")
+ditto "$APP" "$SMOKE/app.app"
+WANT=$(cdhash "$APP")
+[ -n "$WANT" ] && [ "$(cdhash "$SMOKE/app.app")" = "$WANT" ] || { echo "smoke: the copy is not signed as the app is" >&2; rm -rf "$SMOKE"; exit 1; }
+for p in $PROGRAMS; do
+  BIN="$SMOKE/app.app/Contents/MacOS/$p"
+  ( cd "$SMOKE" && HOME="$SMOKE/home" SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=dummy "$BIN" --version ) > "$SMOKE/$p.version" 2>&1 \
+    || { echo "smoke: $p --version failed:" >&2; tail -20 "$SMOKE/$p.version" >&2; rm -rf "$SMOKE"; exit 1; }
+  case "$p" in mw3|mw3pm|mw1)
+    mkdir -p "$SMOKE/wd-$p"
+    ( cd "$SMOKE" && HOME="$SMOKE/home" SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=dummy "$BIN" --status --write-dir "$SMOKE/wd-$p" ) \
+      > "$SMOKE/$p.status" 2>&1 || { echo "smoke: $p --status failed:" >&2; tail -20 "$SMOKE/$p.status" >&2; rm -rf "$SMOKE"; exit 1; }
+    grep -q '"game"' "$SMOKE/$p.status" || { echo "smoke: $p --status said no status:" >&2; tail -20 "$SMOKE/$p.status" >&2; rm -rf "$SMOKE"; exit 1; } ;;
+  esac
+  echo "smoke: $p as signed: $(head -1 "$SMOKE/$p.version")"
+done
+rm -rf "$SMOKE"
 
 # The DMG: the app and a link to Applications, compressed, signed. Mech3-PM (2026-11-28; the kit's DESIGN.md, Release
 # file names) ships the game's folder, "Pirate's Moon/Pirate's Moon.app", so the folder dragged to Applications is the
