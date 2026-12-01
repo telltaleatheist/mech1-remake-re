@@ -1,4 +1,4 @@
-# Pirate's Moon Rebuild 1.5.0
+# Pirate's Moon Rebuild 1.5.0 (2026-12-01)
 
 A portable copy on Windows, three weapons' names, and the Medium and Small
 Lasers' firing sounds.
