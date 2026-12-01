@@ -1,4 +1,4 @@
-## MechWarrior 1 Remake 1.3.0
+## MechWarrior 1 Remake 1.3.0 (2026-12-01)
 
 - **Windows: a portable zip.** `Mech1-Remake-v1.3.0-win64-portable.zip` is the usual zip with a `portable.txt`
   beside `mw1.exe`. A copy made from it keeps your saves, settings and the log in `user-data` in its own folder, and
