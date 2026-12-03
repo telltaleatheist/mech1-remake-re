@@ -21159,13 +21159,19 @@ TEST(playtest_delete_pilot_through_the_games_message_box_headless) {
 // the controls menus left. Ours: a map an older build saved that way loads
 // with the button back on TRIGGER1; one the player rebound loads as it was.
 namespace {
-constexpr int32_t kW40Trigger1 = 0x3d, kW40FreeLook = 0x17;
+// Fire and the free look found by their names, as the program's table numbers them: Pirate's Moon's fire is 0x3e,
+// MW3's 0x3d (its commands run one higher from there). Filled by the program's controls_set_defaults.
+int32_t w40_trigger1() { return mech3::controls_command("CMD_TRIGGER1"); }
+int32_t w40_freelook() { return mech3::controls_command("CMD_FREELOOK"); }
 struct SavedMapHost : zin::Host {  // the SDL host's: the map is the settings' block
   uint32_t* settings_block(const char* name, uint32_t size) override {
     zreg::Entry* e = zreg::create(name, zreg::kBlock, size, zreg::kUser);
     return e ? reinterpret_cast<uint32_t*>(e->data) : nullptr;
   }
 };
+// The settings' key the last start used (zreg's: SOFTWARE\<company>\<product>\<version>; MW3's
+// product name differs from Pirate's Moon's).
+std::string w40_key;
 // One start of the program in `dir` to the main menu: `before` on the
 // settings first, `at_start` after the start, `frame` each frame until it
 // says done; then the program's end (the settings saved). The map saved.
@@ -21197,6 +21203,7 @@ std::vector<uint8_t> w40_run(const std::string& dir, const std::function<void(pl
     mech3::Mech3App app(&engine);
     mech3::set_app(&app);
     EXPECT(app.init_instance());
+    w40_key = zreg::key_path();
     if (at_start) at_start();
     bool done = false;
     engine.on_present = [&](int) {
@@ -21232,7 +21239,7 @@ void w40_set_mouse(std::vector<uint8_t>& m, int32_t cmd, uint32_t b) {
 // The saved map written as a start reads it.
 std::function<void(platform::RegFile&)> w40_saved(const std::vector<uint8_t>& m) {
   return [m](platform::RegFile& r) {
-    r.open("SOFTWARE\\MicroProse\\MechWarrior 3\\1.0", true, true);
+    r.open(w40_key, true, true);  // the program's own key, as the last start made it
     r.write(true, "DefaultCmdMap", 3, m.data(), static_cast<uint32_t>(m.size()));
     r.close(true);
   };
@@ -21266,33 +21273,36 @@ TEST(playtest_w40_quit_box_at_exit_keeps_the_mouse_fire_headless) {
   W40Setup w("w40_quit_box_write");
   zfix::set_all(false);  // where the box unbinds the button
   bool unbound = false, mended = false, rebound_kept = false;
+  size_t commands = 0;  // the map's (0xa7 in MW3, 0xb0 in Pirate's Moon)
   // The box up at the program's end.
   const std::vector<uint8_t> saved = w40_run(w.dir, nullptr, nullptr, [&](mech3::GameEngine& engine, mech3::Mech3App& app) {
     if (!at_main_menu(app)) return false;
-    EXPECT(zin::mouse_command(1) == kW40Trigger1);  // the defaults
+    commands = zin::state().map ? static_cast<size_t>(zin::state().map->count) : 0;
+    EXPECT(w40_trigger1() > 0 && w40_freelook() > 0);
+    EXPECT(zin::mouse_command(1) == w40_trigger1());  // the defaults
     engine.message_box_quit_prompt(engine.message_box_new("dlgMessage.zrd", "MESSAGEBOX"));
-    unbound = zin::mouse_command(1) == 0 && zin::mouse_of(kW40Trigger1) == 0;
+    unbound = zin::mouse_command(1) == 0 && zin::mouse_of(w40_trigger1()) == 0;
     return true;
   });
   EXPECT(unbound);                                // the box took the button (0x0048e2d0)
-  EXPECT(w40_mouse(saved, kW40Trigger1) == 1);    // and the map saved is the one loaded
-  EXPECT(saved.size() == 0xa7 * 4);
-  if (saved.size() != 0xa7 * 4) return;
+  EXPECT(w40_mouse(saved, w40_trigger1()) == 1);    // and the map saved is the one loaded
+  EXPECT(commands >= 0xa7 && saved.size() == commands * 4);
+  if (saved.size() != commands * 4) return;
   // A map an older build saved with the box up.
   std::vector<uint8_t> broken = saved;
-  w40_set_mouse(broken, kW40Trigger1, 0);
+  w40_set_mouse(broken, w40_trigger1(), 0);
   const std::vector<uint8_t> after = w40_run(w.dir, w40_saved(broken), [&] {
-    mended = zin::mouse_of(kW40Trigger1) == 1 && zin::mouse_command(1) == kW40Trigger1 && zin::mouse_of(kW40FreeLook) == 2;
+    mended = zin::mouse_of(w40_trigger1()) == 1 && zin::mouse_command(1) == w40_trigger1() && zin::mouse_of(w40_freelook()) == 2;
   }, [](mech3::GameEngine&, mech3::Mech3App& app) { return at_main_menu(app); });
   EXPECT(mended);
-  EXPECT(w40_mouse(after, kW40Trigger1) == 1);  // and saved mended
+  EXPECT(w40_mouse(after, w40_trigger1()) == 1);  // and saved mended
   // Fire moved to the right button by the player (free look's taken from it).
   std::vector<uint8_t> rebound = saved;
-  w40_set_mouse(rebound, kW40Trigger1, 2);
-  w40_set_mouse(rebound, kW40FreeLook, 0);
+  w40_set_mouse(rebound, w40_trigger1(), 2);
+  w40_set_mouse(rebound, w40_freelook(), 0);
   w40_run(w.dir, w40_saved(rebound), [&] {
-    rebound_kept = zin::mouse_of(kW40Trigger1) == 2 && zin::mouse_command(2) == kW40Trigger1 &&
-                   zin::mouse_command(1) == 0 && zin::mouse_of(kW40FreeLook) == 0;
+    rebound_kept = zin::mouse_of(w40_trigger1()) == 2 && zin::mouse_command(2) == w40_trigger1() &&
+                   zin::mouse_command(1) == 0 && zin::mouse_of(w40_freelook()) == 0;
   }, [](mech3::GameEngine&, mech3::Mech3App& app) { return at_main_menu(app); });
   EXPECT(rebound_kept);  // the player's own binding left alone (the reverse table rebuilt after the read)
 }
@@ -21328,24 +21338,24 @@ TEST(playtest_w40_controls_screen_accept_saves_cancel_does_not_headless) {
   };
   int stage = 0;
   const std::vector<uint8_t> accepted = w40_run(w.dir, nullptr, nullptr, in_controls(stage, [](mech3::ControlsScreen& c) {
-    zin::bind_mouse(2, kW40Trigger1);  // as the screen's mouse column binds it (0x0042cb00)
+    zin::bind_mouse(2, w40_trigger1());  // as the screen's mouse column binds it (0x0042cb00)
     c.dirty = 0;                       // no file asked for first
     c.accept.on_left_up();
   }));
   EXPECT(stage == 3);
-  EXPECT(w40_mouse(accepted, kW40Trigger1) == 2);
+  EXPECT(w40_mouse(accepted, w40_trigger1()) == 2);
   bool read_back = false;
   stage = 0;
   const std::vector<uint8_t> cancelled = w40_run(w.dir, nullptr, [&] {
-    read_back = zin::mouse_of(kW40Trigger1) == 2 && zin::mouse_command(2) == kW40Trigger1;
+    read_back = zin::mouse_of(w40_trigger1()) == 2 && zin::mouse_command(2) == w40_trigger1();
   }, in_controls(stage, [](mech3::ControlsScreen& c) {
-    zin::bind_mouse(3, kW40Trigger1);  // fire on the middle button, then CANCEL
+    zin::bind_mouse(3, w40_trigger1());  // fire on the middle button, then CANCEL
     c.dirty = 1;
     c.cancel.on_left_up();
   }));
   EXPECT(stage == 3);
   EXPECT(read_back);                                // the accepted map, at the next start
-  EXPECT(w40_mouse(cancelled, kW40Trigger1) != 3);  // the cancelled change never saved
+  EXPECT(w40_mouse(cancelled, w40_trigger1()) != 3);  // the cancelled change never saved
 }
 
 // MOUSE SENSITIVITY (ours, 2026-11-02): a slider on the game options (our
