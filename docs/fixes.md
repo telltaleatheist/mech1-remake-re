@@ -740,7 +740,7 @@ Kept:
   - No outside account: web searches of reviews and mod pages found nothing on TAG's sound, and nothing in
     community-issues.md or the questions the community has asked us touches it (not asked of them directly).
   The code shows a "losing the lock" cue was planned. Its pitch was never chosen, and it was never tested, since it
-  could never play. A fix would pick the pitch for the designers, so keep the steady hum (Owen to decide, BT-35).
+  could never play. A fix would pick the pitch for the designers, so keep the steady hum (left for a decision, BT-35).
 - **LRM_BG's missiles can't be shot down by gunfire** (2026-11-30, the weapons check; discoveries.md,
   Weapons). Its `FLYOUT_HEALTH [1.0]` is read as an int (0x583880: `(float)item.i`), so the health is
   1,065,353,216, not 1; the AMS still downs them (it zeroes the health, 0x004b3bb0). The only weapon with
