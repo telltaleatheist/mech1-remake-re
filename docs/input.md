@@ -229,9 +229,19 @@ the probes (`zfix fixed`):
   16..63, and `joy_last_button()` gives 63, so the reads, the callbacks,
   `command()`, the controls screen's wait and the names (`Button N`, the
   `MSG_JBTN_N` fallback) reach them; SdlInput already copies a raw stick's
-  first 128 buttons. A pad still has only 1..16. A controls file keeps the
-  number (`joybtn(0x3f)`); the original and older rebuilds keep its low
-  four bits (17 reads as 1, 32 as none). Past 63 it wraps the same way.
+  first 128 buttons. A controls file keeps the number (`joybtn(0x3f)`);
+  the original and older rebuilds keep its low four bits (17 reads as 1,
+  32 as none). Past 63 it wraps the same way.
+- A pad's raw buttons as 17..63 (2026-12-03). SdlInput reads a device SDL
+  maps as a gamepad through the mapping (1..10, 11..16 above), and a stick
+  or HOTAS SDL maps that way lost every button its mapping doesn't name.
+  The gamepad path now also copies the device's raw buttons
+  (`SDL_GetGamepadJoystick`): raw button i is button 17+i, for i < 47. A
+  mapped button reads as both its 1..16 number and its 17+i; `joy_wait_button`
+  scans from 1, so the controls screen binds the 1..16 number and an
+  ordinary pad binds as before. The hat, the trigger axes and
+  `joystick_bound` (bits 11..16) are as they were. In the probes
+  `joy_last_button()` is 10, so none of it reaches the original's path.
 - A stick plugged in after the start. The original opens a stick only in
   `start()`; with none, `joy_flags` stays 0 and `joy_use` counts no user,
   and the app's start (0x00480570) turns UseJoystick off and the axes to

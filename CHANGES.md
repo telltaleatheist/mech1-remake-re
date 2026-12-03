@@ -450,7 +450,9 @@ These change how the game talks to the computer, not how it plays.
   setups did nothing. In the controls screen they bind like the others. I
   raised the limit from 16 to 63 after a player's HOTAS had buttons past 16
   that it could not bind; a controls file with a button past 15 reads in
-  the original and in older rebuilds as a different button or none.
+  the original and in older rebuilds as a different button or none. A
+  stick or HOTAS the system sees as a gamepad also has its other buttons,
+  from 17 up, besides the pad buttons its mapping names.
 - **A gamepad's d-pad and triggers can be bound as buttons** (issue #14).
   The original saw a pad's d-pad only as the free look and its triggers only
   as the throttle, so a pad could not reach enough commands. In the controls
