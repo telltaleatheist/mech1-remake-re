@@ -1,5 +1,7 @@
 # MechWarrior 3 Rebuild
 
+**Website:** [reverse-engineered.com/mechwarrior-3](https://reverse-engineered.com/mechwarrior-3/), with the downloads, the other BattleTech games, and the campaign to play in your web browser.
+
 An unofficial fan rebuild of **MechWarrior 3** (Zipper Interactive and
 MicroProse, 1999) for today's computers: Windows 10 and 11, macOS and Linux,
 with no Wine, DirectX wrappers, DDrawCompat or dgVoodoo.
