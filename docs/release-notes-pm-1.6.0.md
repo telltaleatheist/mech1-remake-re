@@ -10,7 +10,7 @@ A gamepad's d-pad and triggers bind as buttons, and a HOTAS's buttons up to
   the throttle, so a pad couldn't reach enough commands. In the controls
   screen's joystick column they now bind like any button, shown as D-pad Up,
   D-pad Right, D-pad Down, D-pad Left, Left Trigger and Right Trigger (a
-  trigger counts as pressed half way down). A d-pad direction bound to a
+  trigger counts as pressed halfway down). A d-pad direction bound to a
   command stops moving the view, and a trigger bound to one stops moving the
   throttle; the ones you leave unbound work as before.
 - **Joystick buttons up to 63 bind.** The original read ten buttons and the
@@ -27,7 +27,7 @@ A gamepad's d-pad and triggers bind as buttons, and a HOTAS's buttons up to
 
 - **LAUNCH no longer pauses before a mission with lancemates.** The start
   waited a moment while the map of the ground your lancemates find their way
-  by was made round you. It is now made as it is first needed, over the
+  by was made around you. It is now made as it is first needed, over the
   first moments of play. They walk the same.
 - **The mobile field bases forget the last mission's dock point when a
   mission starts.** It pointed at memory that mission had let go. Nothing in

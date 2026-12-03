@@ -488,7 +488,7 @@ These change how the game talks to the computer, not how it plays.
   as the throttle, so a pad could not reach enough commands. In the controls
   screen's joystick column they now bind like buttons, shown as D-pad Up,
   D-pad Right, D-pad Down, D-pad Left, Left Trigger and Right Trigger (a
-  trigger counts as pressed half way down). A d-pad direction bound to a
+  trigger counts as pressed halfway down). A d-pad direction bound to a
   command stops moving the view, and a trigger bound to one stops moving
   the throttle; the ones left unbound work as before. The controls file
   keeps them; the original and older rebuilds read a right trigger
