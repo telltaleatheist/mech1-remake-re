@@ -114,6 +114,7 @@ add_library(mw3core STATIC
   src/gamez/zutil/zutl_reg.cpp
   src/platform/reg_file.cpp
   src/platform/mipmaps.cpp
+  src/platform/render_record.cpp
   src/mech3/data_folder.cpp
   src/mech3/data_version.cpp
   src/mech3/patch12.cpp
@@ -436,6 +437,7 @@ add_library(mw3core STATIC
   src/upgrades/settings/upgrades.cpp
   src/upgrades/settings/rumble.cpp
   src/upgrades/settings/reset.cpp
+  src/upgrades/saves/save_archive.cpp
   src/upgrades/valve_map/valve_map.cpp
   src/upgrades/mods/mod_report.cpp
   src/upgrades/mods/found_worlds.cpp
@@ -773,6 +775,7 @@ add_executable(mw3tests
   tests/test_mods.cpp
   tests/test_mod_install.cpp
   tests/test_import_folder.cpp
+  tests/test_save_archive.cpp
   tests/test_found_worlds.cpp
   tests/test_mod_export_world.cpp
   tests/test_entry_archives.cpp
@@ -1028,8 +1031,59 @@ if(MW3_BUILD_PM)
   target_sources(pmprobe PRIVATE tests/probe_objectives.cpp)
 endif()
 
-# The SDL3 front end and the programs on it.
-find_package(SDL3 CONFIG QUIET)
+# The browser build (docs/web-trial.md), a feasibility test: Emscripten only
+# (emcmake cmake -B build-web), SDL3 and SDL3_ttf from Emscripten's ports.
+# Two builds from the same objects: mw3-jspi.js (JSPI, the browser's own stack
+# switching: smaller and faster) and mw3.js (Asyncify, every browser); the page
+# loads the first where the browser has JSPI (docs/web-trial.md, How the loop runs).
+if(EMSCRIPTEN)
+  add_library(mw3web_objs OBJECT
+    src/frontend/web/web_main.cpp
+    src/frontend/web/web_render3d.cpp
+    src/frontend/web/web_files.cpp
+    src/frontend/web/web_input.cpp
+    src/frontend/web/web_saves.cpp
+    src/frontend/web/web_music.cpp
+    src/upgrades/web/web_install.cpp
+    src/frontend/sdl/campaign_chain.cpp
+    src/frontend/sdl/sdl_input.cpp
+    src/frontend/sdl/sdl_platform.cpp
+    src/frontend/sdl/sdl_twod_host.cpp
+    src/frontend/sdl/font_search.cpp
+    src/frontend/sdl/gdi_font_size.cpp
+    src/frontend/sdl/held_keys.cpp
+    src/frontend/sdl/sdl_focus.cpp
+    src/frontend/sdl/sdl_sound.cpp)
+  target_compile_options(mw3web_objs PRIVATE --use-port=sdl3 --use-port=sdl3_ttf)
+  target_link_libraries(mw3web_objs PRIVATE mw3core)
+  foreach(variant mw3web mw3web_jspi)
+    add_executable(${variant} $<TARGET_OBJECTS:mw3web_objs>)
+    target_link_libraries(${variant} PRIVATE mw3core)
+    # The native builds' main thread has megabytes of stack; the game's frames need it.
+    target_link_options(${variant} PRIVATE --use-port=sdl3 --use-port=sdl3_ttf -sSTACK_SIZE=8MB
+                        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -Wl,--wrap=fopen -lidbfs.js -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sFORCE_FILESYSTEM
+                        -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,UTF8ToString,stringToNewUTF8,HEAPU8,addRunDependency,removeRunDependency)
+  endforeach()
+  target_link_options(mw3web PRIVATE -sASYNCIFY -sASYNCIFY_STACK_SIZE=1MB)
+  target_link_options(mw3web_jspi PRIVATE -sJSPI)
+  set_target_properties(mw3web PROPERTIES OUTPUT_NAME mw3 SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web")
+  set_target_properties(mw3web_jspi PROPERTIES OUTPUT_NAME mw3-jspi SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web")
+  foreach(f index.html game-folder.js mw3-page.js read-test.html)
+    configure_file(src/frontend/web/page/${f} "${CMAKE_BINARY_DIR}/web/${f}" COPYONLY)
+  endforeach()
+  # The launcher's two fonts and their licence, for the page's look (docs/web-trial.md, The page).
+  foreach(f font.ttf font_body.ttf font-OFL.txt)
+    configure_file(assets/launcher/${f} "${CMAKE_BINARY_DIR}/web/${f}" COPYONLY)
+  endforeach()
+endif()
+
+# The SDL3 front end and the programs on it. Not in the web build, which
+# has its own above: Emscripten's ports cache holds an SDL3 package once the
+# ports are built, and finding it would configure these native programs
+# (and require glslangValidator on its UNIX).
+if(NOT EMSCRIPTEN)
+  find_package(SDL3 CONFIG QUIET)
+endif()
 if(SDL3_FOUND)
   # Platform implementations on SDL (docs/program.md): window and message
   # pump, input, render3d, sound, music; the debug world loader.
@@ -1477,6 +1531,9 @@ if(SDL3_FOUND)
   else()
     message(STATUS "FFmpeg's libraries not found: mw3import is not built (brew install ffmpeg; Windows: docs/windows.md)")
   endif()
+  # A renderer recording played into the SDL GPU renderer (docs/web-trial.md, The renderers compared).
+  add_executable(mw3r3dreplay tools/r3dreplay/r3dreplay.cpp)
+  target_link_libraries(mw3r3dreplay PRIVATE mw3core mw3sdl SDL3::SDL3)
   # Plays one game sound through zSound and SDL audio (docs/sound.md).
   add_executable(mw3soundcheck tools/soundcheck/soundcheck.cpp)
   target_link_libraries(mw3soundcheck PRIVATE mw3core mw3sdl SDL3::SDL3)

@@ -793,6 +793,45 @@ TEST(setup_add_from_disc_takes_the_movies_and_the_music) {
 // the drive): the install is game/mw3-1.0's files byte for byte (unshield's,
 // every file group merged) with the disc's VIDEO, its data the 1.0 disc's by
 // assets.md's hashes; with the patch, 1.2's.
+// For tests/web/test_disc_web.py (MW3_DISC_FIXTURE=<folder>; nothing otherwise): the disc above as an image, a cue
+// sheet with an audio track and a folder, and the native install of each (native-iso, native-cue with its music in
+// native-cue-music, native-drive, native-iso-patch with the 1.2 patch's folder), for the page's install of the same
+// disc to be compared with file for file.
+TEST(disc_fixture_for_the_web) {
+  const char* to = std::getenv("MW3_DISC_FIXTURE");
+  const std::string folder = std::string(MW3_SOURCE_DIR) + "/game/patch-1.2/MechWarrior-3_Patch_Win_EN_Patch-12-US";
+  if (!to || !std::filesystem::exists(folder + "/data1.cab")) return;
+  const std::string dir = to;
+  std::error_code ec;
+  std::filesystem::create_directories(dir + "/drive/VIDEO", ec);
+  MadeDisc disc;
+  disc.root = {{"DATA1.CAB", slurp_file(folder + "/data1.cab")}, {"DATA1.HDR", slurp_file(folder + "/data1.hdr")},
+               {"SETUP.EXE", std::vector<uint8_t>(3000, 7)}};
+  std::vector<uint8_t> movie(5000);
+  for (size_t i = 0; i < movie.size(); ++i) movie[i] = static_cast<uint8_t>(i * 31);
+  disc.video = {{"C1.AVI", movie}, {"INTRO.AVI", std::vector<uint8_t>(2048 * 3, 9)}};
+  const std::vector<uint8_t> iso = disc.iso();
+  spit_file(dir + "/disc.iso", iso);
+  spit_file(dir + "/disc (Track 1).bin", raw_mode1(iso));
+  std::vector<uint8_t> audio(2352 * 160);
+  for (size_t i = 0; i < audio.size(); ++i) audio[i] = static_cast<uint8_t>(i < 2352 * 150 ? 0 : i * 7);
+  spit_file(dir + "/disc (Track 2).bin", audio);
+  const std::string cue = "FILE \"disc (Track 1).bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
+                          "FILE \"disc (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00\n";
+  spit_file(dir + "/disc.cue", std::vector<uint8_t>(cue.begin(), cue.end()));
+  for (const auto& [name, d] : disc.root) spit_file(dir + "/drive/" + name, d);
+  for (const auto& [name, d] : disc.video) spit_file(dir + "/drive/VIDEO/" + name, d);
+  for (const char* src : {"iso", "cue", "drive", "iso-patch"}) {
+    const std::string s = src, form = s.substr(0, s.find('-'));
+    const std::string from = dir + (form == "drive" ? "/drive" : "/disc." + form);
+    // The cue's audio track as the music; "iso-patch": with the 1.2 patch's folder.
+    const mech3::setup::Result r = mech3::setup::install_from_disc(from, dir + "/native-" + s, s == "iso-patch" ? folder : "",
+                                                                   form == "cue" ? dir + "/native-cue-music" : "", nullptr);
+    std::printf("  %s: %s, %d files, %d movies, %d music\n", src, r.summary.c_str(), r.files, r.movies, r.music_tracks);
+    EXPECT(r.ok && r.files == 31 && r.music_tracks == (form == "cue" ? 1 : 0));
+  }
+}
+
 TEST(disc_install_from_the_mw3_disc) {
   const char* src = std::getenv("MW3_DISC");
   const std::string root = std::string(MW3_SOURCE_DIR) + "/game";
@@ -985,6 +1024,47 @@ TEST(music_tracks_found_through_the_mounts) {
   EXPECT(zsnd_cd::state().num_tracks == 3);  // the highest track is the disc's count
   zsnd_cd::close();
   zsnd_cd::set_backend(nullptr, nullptr, "music");
+}
+
+// The browser build's hook (docs/web-trial.md): each found file is named
+// before it is opened, by an exact name, by its letters and through zutl::open;
+// a file that is not there is not; unset, the finds are as before.
+namespace {
+std::vector<std::string>& found_names() {
+  static std::vector<std::string> v;
+  return v;
+}
+}  // namespace
+TEST(mounts_found_hook_names_each_found_file) {
+  SavedMounts keep;
+  struct RestoreHook {
+    zutl::FoundHook was = zutl::on_found();
+    ~RestoreHook() { zutl::on_found() = was; }
+  } restore;
+  const std::string d = temp_dir("found_hook");
+  touch(d + "/install/zbd/interp.zbd");
+  touch(d + "/install/Mech3Msg.dll");
+  zutl::mounts() = zutl::Mounts{};
+  zutl::mount(d + "/install");
+  found_names().clear();
+  zutl::on_found() = [](const std::string& p) { found_names().push_back(p); };
+  EXPECT(zutl::find("zbd\\interp.zbd") == d + "/install/zbd/interp.zbd");
+  EXPECT(found_names().size() == 1 && found_names().back() == d + "/install/zbd/interp.zbd");
+  const std::string by_letters = zutl::find("mech3msg.dll");  // its own case, or as asked on a disk that ignores case
+  EXPECT(!by_letters.empty());
+  EXPECT(!found_names().empty() && found_names().back() == by_letters);
+  const size_t before = found_names().size();
+  EXPECT(zutl::find("zbd\\none.zbd").empty());
+  EXPECT(found_names().size() == before);  // nothing found, nothing named
+  std::FILE* f = zutl::open("zbd\\interp.zbd", "rb");
+  EXPECT(f != nullptr);
+  if (f) std::fclose(f);
+  EXPECT(found_names().size() > before && found_names().back() == d + "/install/zbd/interp.zbd");
+  zutl::on_found() = nullptr;
+  found_names().clear();
+  EXPECT(zutl::find("zbd\\interp.zbd") == d + "/install/zbd/interp.zbd");
+  EXPECT(!zutl::any_case(d + "/install", "mech3msg.dll").empty());
+  EXPECT(found_names().empty());
 }
 
 namespace {

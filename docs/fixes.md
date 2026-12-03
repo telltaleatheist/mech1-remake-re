@@ -120,6 +120,8 @@ fire, and the port runs that.
 | A stick plugged in after the start, zInput 0x0051b0a0 / 0x0051b360 and the app's start 0x00480570 (input.md section 4; 2026-11-20) | The stick is opened only at zInput's start; without one the app turns UseJoystick off and the axes to the mouse's | (B) sticks and pads come and go by USB and Bluetooth today; one plugged in later did nothing until a restart | `poll()` opens it when the platform says one arrived (SdlInput's device added), with the users asked for meanwhile; the saved UseJoystick, the axes (unless changed since) and the force feedback put back (`mech3::stick_arrived`). `sdl_input_stick_plugged_in_later_and_its_high_buttons` |
 | Joystick buttons 11..15, 0x0051dd20, 0x0051c270, 0x0051c370, 0x0051d020 (input.md section 4; 2026-11-20) | Buttons 1..10 read, bound, named and run | (B) today's pads and sticks have more; the binding word holds 15 | `zin::joy_last_button()`: 15 (10 in the probes); 16 since mw3-re #14 (below). `sdl_input_stick_plugged_in_later_and_its_high_buttons` |
 | A pad's d-pad and triggers as buttons, mw3-re #14: the read 0x0051dc20, the binding word 0x0051beb0 / 0x0051c0b0 / 0x0051bca0 / 0x0051bf40, the names 0x0051c5d0 (input.md section 4; 2026-12-01) | DirectInput gave an XInput pad's d-pad as the hat (the free look, 0x00427870's camera commands) and its triggers as the one Z axis (the throttle); neither could be bound to a command | (B) a modern pad has 14 buttons the game can't otherwise reach; the player's layout in #14 needs the d-pad and triggers for commands | SdlInput reports them as buttons 11..16 too (up, right, down, left, the left and right triggers, half way down); a direction bound to a command leaves the hat and a bound trigger leaves Z (`joystick_bound`, given by zInput before each read), the unbound ones as before. Button 16 takes bit 28 of the binding word (the field's four bits end at 15) and a slot past the original's table; `joybtn(0x10)` in the controls file reads as no button in the original and in older rebuilds, as 16 everywhere else. On a pad 11..16 are named D-pad Up .. Right Trigger. Off in the probes (`fixed`). `sdl_input_issue14_pad_dpad_and_triggers_are_buttons`, `controls_issue14_pad_buttons_saved_and_loaded`, `issue14_controls_screen_binds_the_pad_triggers_and_dpad_headless` |
+| Joystick buttons 17..63, the binding word 0x0051beb0 / 0x0051c0b0 / 0x0051bca0 / 0x0051bf40 and the reads, callbacks and names 0x0051dd20 / 0x0051c270 / 0x0051c370 / 0x0051d020 (input.md section 4; 2026-12-03) | A four-bit button field (bits 22..25), buttons 1..10 read | (B) a HOTAS has more than 16 buttons; a player's past 16 could not be bound | The field is six bits, bits 28..29 the high two (nothing else in the word uses 28..31): `pack` writes them, `joy_field` reads them, `bind_joy` clears them; `kJoyButtons` 64, `joy_high` holds 16..63, `joy_last_button()` 63 (10 in the probes). The controls file keeps the number (`joybtn(0x3f)`); the original and older rebuilds keep its low four bits. A pad's raw buttons reach 17..63 too (below). Off in the probes (`fixed`). `controls_joy_buttons_to_63_bound_saved_and_loaded` |
+| A pad's unmapped buttons as 17..63, SdlInput's gamepad read (platform side of 0x0051dc20; input.md section 4; 2026-12-03) | DirectInput gives a device all its buttons | (B) SdlInput reads a device SDL maps as a gamepad through its mapping, buttons 1..16 only, so a stick or HOTAS SDL maps that way lost the rest | The gamepad path also copies the raw buttons: raw i is 17+i, for i < 47. A mapped one reads as its 1..16 number too, which `joy_wait_button`'s scan from 1 finds first, so pads bind as before; the hat, the trigger axes and `joystick_bound` unchanged. Off in the probes (`fixed`: `joy_last_button()` 10). `sdl_input_pad_unmapped_raw_buttons_are_17_up` |
 | The silent sound output's play cursor (platform/silent_sound.h) | DirectSound's cursor moves as a buffer plays | (A) the stand-in for running without a device (`--nosound`) kept it at 0, and the movie player takes its frame from it (the movies ended at once) | With a clock a playing buffer's cursor moves at its byte rate and wraps when looping |
 | The movie scripts' screen copies, [0x0072f358] / [0x0072f35c] / [0x0072f360] (fmv.md) | DirectDraw Blts between the back buffer and the 2D surface [0x008027e8]; LOADIMAGE's stretched image a Blt onto the 2D surface | (A) the program has one 16-bit 2D buffer and Render3D | The copies are nothing to do (the blur works on the buffer in place); the stretch draws the image onto the buffer, nearest pixel (`GameEngine::fmv_stretch`); `test_fmv.py` checks the calls |
 | The Action screen's wave, 0x0048a810 (menus.md section 13) | Lists the enemies of the wave asked for from the 20-wave table (0x005e33a8) | (bug) the reset asks for the pilot's best wave, 20 once all are won: the row past the table, strings read as mechs ("notmech") before the step back to Wave 1 | A wave outside the table reads as no mechs; `test_actionscreen.py` hooks the original the same way |
@@ -153,7 +155,8 @@ fire, and the port runs that.
 | The nav waynet's frame, 0x00479c50 (vehicles.md, The nav waynet) | The watched points' loop compares the point before with the selected one | (bug) once past the selected point the rest of the list is skipped: those nav points are not marked reached (their voice line unsaid) until selected | Only the selected point is left to the end; behind `bugs` (`test_nav_hud.py` checks the original's path) |
 | The mission waynet's selected element, 0x00479c50 / 0x00479ef0 / the radar 0x0043e879 | Its place (vt+0x18) read unchecked, its +0x0c read as a point's | (bug) the default behaviour (the mcbwaynet's element 0, which the MFB picking's N / Shift+N wraps onto) or a null step has no place: read through null (a crash) | Only a point with a place: no reached test, no arrow, no radar marker otherwise |
 | The MFB command's second press, 0x0047a7a0 (vehicles.md, The mcbwaynet) | The selected element sent as the dock's point, vt+0x78 not checked | (bug) N / Shift+N wrap onto element 0, the default behaviour (an empty op point); asked for it, the bases are sent nowhere, never report in, and the dock refuses every call for the rest of the mission (issue #10) | The press with no point selected only repeats `mcb_pos_wait` and waits for a point; behind `fixed` (`fix_mfb_command_waits_for_a_point`; `test_veh_waynet.py` checks the original's path) |
-| The reticle's pick, 0x00444350 (hud.md section 10) | The ray runs from the player camera's near plane to its far clip, 800 m | (bug) six weapons reach past it (ER large laser and NARC 1000 m, ER PPC 920, Gauss 880, LB 2-X 870, Ultra AC/2 810): a mech beyond 800 m, in the selected group's range, is never picked, so the reticle stays green and never locks, though the shot hits (W33; the original did it too) | Pirate's Moon reaches the group's range itself (0x00445cf0, hud.md section 10); no fix on `pm` |
+| The field bases' mission start, 0x00459e80 with the registry's clear 0x00459e50 (vehicles.md, The mcbwaynet) | The dock's point (+0x7c) is left from the last mission, a pointer into that mission's mcbwaynet, freed with it; the game reads it only after the next MFB call sets it again | (A) our accessor `program_dock_point` read it in the next mission before an M and cast the freed point (BT-33: `mission_c1m4_lance_orders_in_the_log_headless` crashed after a field base test in one process); play unchanged | Cleared at each mission's start (`fix_field_bases_mission_start_forgets_the_dock_point`) |
+| The reticle's pick, 0x00444350 (hud.md section 10) | The ray runs from the player camera's near plane to its far clip, 800 m | (bug) six weapons reach past it (ER large laser and NARC 1000 m, ER PPC 920, Gauss 880, LB 2-X 870, Ultra AC/2 810): a mech beyond 800 m, in the selected group's range, is never picked, so the reticle stays green and never locks, though the shot hits (W33; the original did it too) | The query reaches the selected group's longest range (0x004b1bd0) when that is past the far clip; a miss aims at the query's end and reads the farther of the far clip and the group's range in the zoom window, as Pirate's Moon's 0x00445cf0 (2026-11-13; the original's miss read 800 m whatever the group); behind `bugs`. `mission_c1m1_reticle_picks_out_to_the_weapons_range_headless`: the Owens 854 m off, green without, yellow with; at the sky every group reads 800 m without, and with the fixes the ER lasers' group 1000 m and the rest 800 |
 | The radar's contacts, 0x0043dd00 (from 0x0043e445; hud.md section 15) | A contact's place on the radar and the map is its object's node (0x005a85e0, +0x04's world position) | (bug) a targets.zrd building's node is at the world's origin, its mesh in world co-ordinates, so a targeted building's triangle (they are on the radar only when targeted) points at the origin, at the contact's range; c3m1's Clan HQ 400 m ahead showed 55 degrees to the right (W32) | A targets.zrd object (or trap) is placed by the record's centroid (the HUD's, +0x14; its node without one); behind `bugs`. `mission_c3m1_hq_targeted_is_ahead_on_the_radar_headless`: straight ahead with, the exe's 55 degrees right without |
 | The nav waynet's build, 0x004be690 | Links translated through the slot map unchecked; an edge node's links into a buffer sized for the positioned nodes; points written from slot 0 without a bound | (bug) a link to a node that is not there reads the map at -1 or past its end, the buffer and the elements are written past their ends; no shipped file has any | -1 for such a link, a buffer for any node, a point past the slots dropped (`test_nav_waynet.py`) |
 | The fall's force feedback, 0x00433090 (input.md section 7) | Makes the fall's effect by the name "i_fall"; 1.2's force_eff.ifr names it "impact fall" (1.0's has none: its "impact fall" is the landing) | (bug) the effect patch 1.2 added for falling over never plays | When the file has no "i_fall", "impact fall" is taken; behind `bugs` (`force_feedback_effects_and_the_games_calls_headless`: off, nothing; on, the fall plays it). On 1.0's file that is its landing bump, the one effect of the name |
@@ -827,12 +830,43 @@ Kept:
   and MW3's own 0x0057c700 queued them too. A lit coloured model fading out vanishes at once
   where an unlit one fades. Ported as written. Options: keep it (as played), or queue them as
   MW3 does.
+- **TAG's hum never changes pitch** (2026-11-30, from a Remake log's 18 DSERR_CONTROLUNAVAIL lines;
+  discoveries.md, Weapons). TAG's beam (0x581230 and its update) calls 0x56f280 to retune its FLYOUT sound
+  `wep_slaser_on` (0 as it starts and on open sky; on the ground, the count left over DESIGNATE's 1 s as it runs
+  back down; on the target itself, not at all), but no
+  sound in either game's sounds.zrd has `FREQUENCY`, so the buffer has no frequency control and every call fails
+  (reported at zsnd_parm.cpp:218, as the original's mech3.err did). No data sets a pitch range either: every
+  sound gets 20,000-90,000 Hz (0x56f280's +0x28/+0x24), so turning the control on would sweep a 22 kHz hum
+  across that whole range. The sound the designers wanted is a guess. Not changed; the log lines stay.
+  Decided (2026-12-01): changed only if the designers' intent is certain; BT-35 looks for the evidence.
+  BT-35's finding (2026-12-01): the intent can't be made certain, and the evidence says the sweep was never heard,
+  so the recommendation is to keep it.
+  - Nobody ever heard it. The buffer's flags are volume and pan (0x80, 0x40), plus frequency (0x20) only with
+    `FREQUENCY` (zsnd_create.cpp, 0x20 at line 193); never the old CTRLDEFAULT. DirectSound refuses SetFrequency
+    without that control on every version, so the 1999 game on Win98 failed the same way. No `FREQUENCY` in any
+    sounds.zrd, MW3 1.0, 1.2 or Pirate's Moon (the reader archives' 179, 179 and 199 files have none).
+  - The range is an engine default, not TAG's. 20,000 and 90,000 Hz are stored for every sound by both sound
+    readers, in MW3 1.0, 1.2 and PM and in Recoil (Zipper's earlier game, same zSound: `D:\Proj\GameZRecoil\
+    zSound`); no reader takes a range from the data (Recoil's words are MW3's).
+  - The range doesn't fit the sound. It is absolute Hz, but `wep_slaser_on.wav` is 22,050 Hz in soundsH and
+    11,025 Hz in soundsL (0.28 s loop, the same in 1.0, 1.2 and PM). As the beam starts (t = 0) it would play at
+    0.91 times its pitch in high quality and 1.81 in low; slipping off a target after a 0.9 s hold would jump it to
+    3.8 times (high) or 7.5 times (low) and slide back down as the count runs out. Holding on a target never calls it,
+    so the rising count makes no sound.
+  - The hum is every laser's. `wep_slaser_on` is the FLYOUT sound of all nine lasers and `mine_turr` too, so turning
+    the control on means marking that shared sound (nothing else retunes it: TAG's beam is the only caller of
+    0x56f280, its three calls at 0x581272, 0x581ce1, 0x581d9c; the doppler path reaches only vehicles' sounds).
+  - No outside account: web searches of reviews and mod pages found nothing on TAG's sound, and nothing in
+    community-issues.md or the questions the community has asked us touches it (not asked of them directly).
+  The code shows a "losing the lock" cue was planned. Its pitch was never chosen, and it was never tested, since it
+  could never play. A fix would pick the pitch for the designers, so keep the steady hum (Owen to decide, BT-35).
 - **LRM_BG's missiles can't be shot down by gunfire** (2026-11-30, the weapons check; discoveries.md,
   Weapons). Its `FLYOUT_HEALTH [1.0]` is read as an int (0x583880: `(float)item.i`), so the health is
   1,065,353,216, not 1; the AMS still downs them (it zeroes the health, 0x004b3bb0). The only weapon with
   FLYOUT_HEALTH, fired by the `triturret` turret. Whether one point of health (any hit downs a missile) was
   meant to play is a guess: changing it makes that turret's missiles easy to shoot down. A fix would read a
   typed decimal as a decimal there, behind the bug-fixes switch. Not changed.
+  Decided (2026-12-01): kept as the original.
 - **The torso twist and free look carry on through a power-down** (issue #10 item 7, 2026-11-27;
   discoveries.md, Heat). Asked to power down, the controls' stop 0x426c10 zeroes the throttle,
   turn and pitch (+0x14, +0x18, +0x24, +0x28) but not the twist (+0x1c) or the look axes
@@ -843,6 +877,7 @@ Kept:
   port matches the exe (test_controls.py, test_player.py). Not changed: whether a power-down
   was meant to hold the torso as it was is a guess. A fix would zero +0x1c, +0x2c and +0x30
   in the stop (or ease them to 0 while vt+0xa0 is set), under SMALL FIXES.
+  Decided (2026-12-01): kept as the original.
 
 - **Effects named in weapons.zrd that no world has** (data, not code; found
   2026-11-10 by the check below in modding.md, Animations a def at a time,
@@ -896,6 +931,7 @@ Kept:
   delay (c1m1: the Owens 534 m off). Raising it to half the height (8 m)
   would be the mechs' rule; the intent is a guess, so kept as the exe has it
   (the lead, 2026-10-31: not behind the bugs switch).
+  Decided (2026-12-01): kept as the original.
 
 - A missile launcher put into a part with no firepoint that scatters
   (dev, 2026-10-26, mechlab.md The item rules): 0x00454600 still fits it
@@ -915,6 +951,7 @@ Kept:
   a click while the bar is still filling does nothing and is forgotten;
   It read as lost clicks. Remembering the click until the charge is
   full (or for a short time) would fire it then. Not changed.
+  Decided (2026-12-01): kept as the original.
 
 - How the player's allies fight (mac 4, 2026-10-22, ai.md 17.8b;
   proposal, a balance change, not coded): as the exe has it, allies shoot

@@ -799,6 +799,80 @@ TEST(sdl_input_issue14_pad_dpad_and_triggers_are_buttons) {
   SDL_DetachVirtualJoystick(id);
 }
 
+// A HOTAS that SDL maps as a gamepad: its mapping names 15 raw buttons, the
+// device has 50. Raw button i is also button 17+i (up to 63), so an unmapped
+// one binds and fires a command; a mapped one still reads, and is captured
+// by the controls screen (0x0051dd20, then bind_joy), as its 1..16 number.
+// With the fixes off only 1..10 count.
+TEST(sdl_input_pad_unmapped_raw_buttons_are_17_up) {
+  EXPECT(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
+  SDL_VirtualJoystickDesc d;
+  SDL_INIT_INTERFACE(&d);
+  d.type = SDL_JOYSTICK_TYPE_GAMEPAD, d.naxes = SDL_GAMEPAD_AXIS_COUNT, d.nbuttons = 50;
+  d.button_mask = (1u << (SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1)) - 1;  // raw 0..14: South .. D-pad Right
+  d.name = "mw3 test hotas pad";
+  const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+  EXPECT(id != 0 && SDL_IsGamepad(id));
+  SDL_Joystick* v = SDL_OpenJoystick(id);
+  const zfix::Options saved = zfix::options();
+  zfix::options().fixed = true;
+  zin::init(0xa7, "DefaultCmdMap");
+  zin::make_joy_names();
+  sdlfe::SdlInput in;
+  platform::Input* was = zin::state().di;
+  zin::state().di = &in;
+  EXPECT(zin::joy_init(0) == 1 && zin::joy_gamepad());
+  auto press = [&](int raw, bool down) {
+    SDL_SetJoystickVirtualButton(v, raw, down);
+    SDL_UpdateJoysticks();
+    return zin::joy_read(false);
+  };
+  // Unmapped raw 20: button 37, captured, bound, its command fires.
+  const platform::JoyState* j = press(20, true);
+  std::printf("  raw 20: buttons 37 %x, 1..16 %d pressed\n", j ? j->buttons[36] : 0,
+              j ? static_cast<int>(std::count(j->buttons, j->buttons + 16, 0x80)) : -1);
+  EXPECT(j && j->buttons[36] == 0x80 && std::count(j->buttons, j->buttons + 16, 0x80) == 0);
+  EXPECT(zin::joy_button(37) == zin::kPressed && zin::joy_wait_button(false) == 37);
+  char name[64] = {};
+  EXPECT(std::strcmp(zin::joy_button_name(37, name, sizeof name), "Button 37") == 0);
+  zin::bind_joy(37, 0x3d);  // fire
+  press(20, false);
+  press(20, true);
+  EXPECT(zin::command(0x3d) == zin::kPressed);
+  press(20, false);
+  // The last raw button copied, 46, is 63; raw 47 would be 64 and is left out.
+  j = press(46, true);
+  EXPECT(j && j->buttons[62] == 0x80 && zin::joy_wait_button(false) == 63);
+  press(46, false);
+  j = press(47, true);
+  EXPECT(j && j->buttons[63] == 0 && zin::joy_wait_button(false) == 0);
+  press(47, false);
+  // Mapped: South is button 1 (raw 0 is also 17), the scan finds 1 first.
+  j = press(SDL_GAMEPAD_BUTTON_SOUTH, true);
+  EXPECT(j && j->buttons[0] == 0x80 && j->buttons[16] == 0x80);
+  const int32_t b = zin::joy_wait_button(false);  // the controls screen's capture (controls_menu)
+  std::printf("  South: captured as %d\n", b);
+  EXPECT(b == 1);
+  zin::bind_joy(static_cast<uint32_t>(b), 0x27);  // Next weapon
+  EXPECT(zin::state().map->joy_cmd(1) == 0x27 && zin::state().map->joy_cmd(17) == 0);
+  press(SDL_GAMEPAD_BUTTON_SOUTH, false);
+  press(SDL_GAMEPAD_BUTTON_SOUTH, true);
+  EXPECT(zin::command(0x27) == zin::kPressed);
+  press(SDL_GAMEPAD_BUTTON_SOUTH, false);
+  // A mapped d-pad button: 11 first, and still the hat while unbound.
+  j = press(SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+  EXPECT(j && j->pov[0] == 0 && zin::joy_wait_button(false) == 11);
+  press(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+  zfix::options().fixed = false;  // the original: 1..10 only
+  press(20, true);
+  EXPECT(zin::joy_wait_button(false) == 0);
+  zfix::options() = saved;
+  zin::joy_close();
+  zin::state().di = was;
+  SDL_CloseJoystick(v);
+  SDL_DetachVirtualJoystick(id);
+}
+
 // Issue #16 (a DualSense on the Mac, a DualSense and an XInput pad on
 // Windows: "rumble works but I can't bind any controls"): a pad that rumbles
 // is taken exclusive and foreground (cooperative level 5, as zInput asks for
