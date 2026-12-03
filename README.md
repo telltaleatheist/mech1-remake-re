@@ -48,6 +48,11 @@ Every release's full notes are on the [Releases](../../releases) page, and
 [CHANGES.md](CHANGES.md) lists everything the rebuild changes from the
 original.
 
+**1.10.0 (2026-12-03)** (the full notes are in
+[docs/release-notes-1.10.0.md](docs/release-notes-1.10.0.md)): a gamepad's
+d-pad and triggers bind as buttons, a HOTAS's buttons up to 63 bind, and
+LAUNCH no longer pauses before a mission.
+
 **1.9.0 (2026-12-01)** (the full notes are in
 [docs/release-notes-1.9.0.md](docs/release-notes-1.9.0.md)): a portable zip on
 Windows that keeps everything in its own folder, and the Medium and Small
