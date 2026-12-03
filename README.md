@@ -1,5 +1,7 @@
 # MechWarrior 1 Remake
 
+**Website:** [reverse-engineered.com/mechwarrior-1-remake](https://reverse-engineered.com/mechwarrior-1-remake/), with the downloads and the other BattleTech games.
+
 A fan remake of **MechWarrior** (Dynamix and Activision, 1989), played on the
 engine of the [MechWarrior 3 rebuild](https://github.com/telltaleatheist/mech3-re),
 on Windows 10 and 11, macOS and Linux. MW1's mercenary campaign (the worlds,
