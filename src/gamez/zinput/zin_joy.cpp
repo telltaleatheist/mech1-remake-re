@@ -122,7 +122,7 @@ uint32_t joy_button(int32_t b) {
 }
 
 // Mech3.exe 1.2 @ 0x0051dd20
-// The first button pressed this read, 1..10 (15: joy_last_button); with wait, reads until one is.
+// The first button pressed this read, 1..10 (63: joy_last_button); with wait, reads until one is.
 int32_t joy_wait_button(bool wait) {
   int32_t found = 0;
   do {

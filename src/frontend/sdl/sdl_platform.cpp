@@ -278,7 +278,7 @@ void SdlScreen2D::present_16(const uint16_t* pixels, int width, int height, int 
   // FIX (B), playtest W22: the 3D's viewport back after the layer. On a canvas
   // (16:9 past mode 10) the menus' 853x480 left on it made the mission after
   // the pause draw the frame's top-left corner over the whole window.
-  int vx, vy, vw, vh;
+  int vx = 0, vy = 0, vw = 640, vh = 480;  // unknown: the frame's
   render_->viewport(&vx, &vy, &vw, &vh);
   render_->set_viewport(0, 0, width, height);
   render_->clear(true, 0, 0, 0);
@@ -299,7 +299,7 @@ void SdlScreen2D::overlay_16(const uint16_t* pixels, int width, int height, int 
   keep_canvas(pixels, width, height, pitch, true, key, alpha);
   const uint8_t* clear = before_layer ? before_layer(pixels, width, height, pitch, rgb565, true, key) : nullptr;
   upload(pixels, width, height, pitch, rgb565, true, key, alpha, colour, clear);
-  int vx, vy, vw, vh;
+  int vx = 0, vy = 0, vw = 640, vh = 480;  // unknown: the frame's
   render_->viewport(&vx, &vy, &vw, &vh);
   render_->set_viewport(0, 0, width, height);
   draw_layer(width, height, true);

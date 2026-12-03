@@ -394,6 +394,7 @@ unusual happens.
 - A vehicle whose weapon list (`vehicle.zrd`) names a weapon the game does not know no longer crashes the mission start; that weapon slot stays empty.
 - A modded mission with more than three mobile field bases no longer overwrites the first base's valve; the extra bases are put out of play as the original does, without the stray write. No shipped mission has more than three.
 - A mobile field base hit while there is no player's mech no longer crashes the game (it cannot happen in the shipped game).
+- The mobile field bases forget the last mission's dock point when a mission starts. It pointed at memory that mission had let go; nothing in the game read it before your next MFB call set it again, so play is unchanged.
 - A modded mission with fewer than three mobile field bases no longer crashes when a repair starts.
 - An AI "deploy", "mcbwait" or "valve_assign" waypoint without its switches named no longer crashes the game; the missing switches read as off and are not set.
 - An AI jump waypoint that does not lead to a path node no longer crashes the game; the pilot jumps without turning.
@@ -474,9 +475,14 @@ These change how the game talks to the computer, not how it plays.
   for a joystick only at its start, so one plugged in later did nothing
   until the game was started again. Now it is taken when it is plugged in,
   with your joystick setting and axes as they were saved.
-- **Joystick buttons 11 to 16 can be bound.** The original read only the
-  first ten buttons, so the extra buttons on today's pads and sticks did
-  nothing. In the controls screen they bind like the others.
+- **Joystick buttons 11 to 63 can be bound.** The original read only the
+  first ten buttons, so the extra buttons on today's pads, sticks and HOTAS
+  setups did nothing. In the controls screen they bind like the others. I
+  raised the limit from 16 to 63 after a player's HOTAS had buttons past 16
+  that it could not bind; a controls file with a button past 15 reads in
+  the original and in older rebuilds as a different button or none. A
+  stick or HOTAS the system sees as a gamepad also has its other buttons,
+  from 17 up, besides the pad buttons its mapping names.
 - **A gamepad's d-pad and triggers can be bound as buttons** (issue #14).
   The original saw a pad's d-pad only as the free look and its triggers only
   as the throttle, so a pad could not reach enough commands. In the controls
@@ -832,7 +838,7 @@ Known quirks the rebuild deliberately keeps:
 - Pirate's Moon: light maps (pools of light on the ground) are drawn the same way on every graphics card and every LIGHT MAPS setting, with their fade at the edge of the light's range. The original's choice depended on the card, and one of its paths reads as losing the fade.
 - Pirate's Moon: a clutter settings file with a range too short no longer reads past its end (only a modded file could do this).
 - A lancemate no longer gets thrown back by his own feet when you are in another part of a mission (bug fixes on): he used to lose sight of the floor under him and read the land above as a wall. In the mission where you meet Epona Rhi he now follows you through the tunnel instead of standing at its mouth for ever.
-- Lancemates find their way when their straight walk fails (bug fixes on, single player): round walls and parked vehicles, up ramps and along narrow walkways, and across a river at its bridge or ford, for follow, attack and repair orders. A lancemate will now come to you inside the areas the original told the AI to keep out of, if there is a way. They notice doors opening and buildings falling. On open ground they walk exactly as before.
+- Lancemates find their way when their straight walk fails (bug fixes on, single player): round walls and parked vehicles, up ramps and along narrow walkways, and across a river at its bridge or ford, for follow, attack and repair orders. A lancemate will now come to you inside the areas the original told the AI to keep out of, if there is a way. They notice doors opening and buildings falling. On open ground they walk exactly as before. The map of the ground they walk by is made as they first need it, in the first moments of play, so LAUNCH no longer waits for it; they walk the same either way.
 - With no joystick attached, a saved controls file with axes on the stick no longer makes your mech walk or its torso turn by itself (bug fixes on). The original moved the axes off the stick only for a file exactly like the defaults; a slider, or just a changed deadzone, kept them. The binding is kept for when the stick is back.
 - On fast machines, small bumps throw vehicles much less: the suspension's reaction to the ground is capped at what it is at 30 fps. On rough ground they still tip more than at 30 fps, and they still jump off steep banks at full speed now and then, as in the original.
 - A controls file whose first axis names no source, with no key list, gets no axis source; Pirate's Moon took the file name's address as one.
