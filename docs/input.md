@@ -206,8 +206,8 @@ the probes (`zfix fixed`):
 - Buttons 11..15. The binding word's joystick field (bits 22..25) and the
   map's 16 slots hold 15, but the reads, the callbacks, `command()` and the
   names stop at 10. `zin::joy_last_button()` gives 15 (10 in the probes;
-  16, then 63, below); the reset clears through it, keeping the quirk's
-  shape.
+  16, then 63, then 128, below); the reset clears through it, keeping the
+  quirk's shape (but not past the 128th byte).
 - A pad's d-pad and triggers (mw3-re #14, 2026-12-01). DirectInput gives
   an XInput pad's d-pad as the hat and its triggers as one Z axis (left
   less right); the game reads the hat as the free look and Z as the
@@ -231,12 +231,25 @@ the probes (`zfix fixed`):
   `MSG_JBTN_N` fallback) reach them; SdlInput already copies a raw stick's
   first 128 buttons. A controls file keeps the number (`joybtn(0x3f)`);
   the original and older rebuilds keep its low four bits (17 reads as 1,
-  32 as none). Past 63 it wraps the same way.
-- A pad's raw buttons as 17..63 (2026-12-03). SdlInput reads a device SDL
-  maps as a gamepad through the mapping (1..10, 11..16 above), and a stick
-  or HOTAS SDL maps that way lost every button its mapping doesn't name.
+  32 as none). Past 63 it wrapped the same way (until 128, below).
+- Buttons 64..128 (2026-12-04, BT-41: a stick with add-on modules has more
+  than 63). The field is eight bits: bits 28..31 the high four (`pack`,
+  `joy_field`, `bind_joy`'s mask), 1..128 with 0 none; 128, DirectInput's
+  ceiling (DIJOYSTATE2's `rgbButtons[128]`), is where SDL's DirectInput
+  backend stops too (its RawInput, IOKit and evdev backends report every
+  button). `kJoyButtons` is 129, `joy_high` holds 16..128 and
+  `joy_last_button()` gives 128. `pack` makes a number past 128 none
+  (eight bits would hold 255, past the tables). The reset's byte past each
+  button stops at the array's end, so 128 clears no byte outside it. A
+  controls file keeps the number (`joybtn(0x80)`); the 63 rebuild keeps
+  its low six bits (0x80 reads as none), the original and older rebuilds
+  its low four. A pad's raw buttons reach 128 too (below).
+- A pad's raw buttons as 17..128 (2026-12-03; 63 until 2026-12-04).
+  SdlInput reads a device SDL maps as a gamepad through the mapping
+  (1..10, 11..16 above), and a stick or HOTAS SDL maps that way lost
+  every button its mapping doesn't name.
   The gamepad path now also copies the device's raw buttons
-  (`SDL_GetGamepadJoystick`): raw button i is button 17+i, for i < 47. A
+  (`SDL_GetGamepadJoystick`): raw button i is button 17+i, for i < 112. A
   mapped button reads as both its 1..16 number and its 17+i; `joy_wait_button`
   scans from 1, so the controls screen binds the 1..16 number and an
   ordinary pad binds as before. The hat, the trigger axes and

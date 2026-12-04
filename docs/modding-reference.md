@@ -125,7 +125,7 @@ A reader file: `KEY value` pairs and `( ... )` lists. Keys match exactly, case i
 | `FREEZE` | IMPACT | list: six floats | none | six values | Cools what it hits. |
 | `DESIGNATE` | IMPACT | list: six floats | none | six values | Marks a point (the sixth is the detonation distance). |
 | `KILL_ANIMATION` | IMPACT | an animation | none | - | Played when it kills. |
-| `DAMAGE_ANIMATION` | IMPACT | an animation | none | - | Played when it damages. |
+| `DAMAGE_ANIMATION` | IMPACT | an animation | none | - | Played on every hit that damages, on anything. Read once per weapon, from the first place it appears in IMPACT, a ground type's block included. |
 | `DAMAGE_ANIM_ON_HEALTH` | IMPACT | list of (health animation) | none | 4 at most; hardware rendering only | Animations by the target's health left. |
 | `HEAT` | a weapon, IMPACT | list (a weapon: two floats; IMPACT: six) | 0 | IMPACT: six values | A weapon: the heat it makes firing. In IMPACT: heats what it hits. |
 | `EFFECT` | FIRE, FLYOUT, IMPACT's soils | an effect's name | none | - | A particle effect. |

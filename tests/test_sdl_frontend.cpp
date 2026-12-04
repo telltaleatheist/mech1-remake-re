@@ -808,7 +808,7 @@ TEST(sdl_input_issue14_pad_dpad_and_triggers_are_buttons) {
 }
 
 // A HOTAS that SDL maps as a gamepad: its mapping names 15 raw buttons, the
-// device has 50. Raw button i is also button 17+i (up to 63), so an unmapped
+// device has 120. Raw button i is also button 17+i (up to 128), so an unmapped
 // one binds and fires a command; a mapped one still reads, and is captured
 // by the controls screen (0x0051dd20, then bind_joy), as its 1..16 number.
 // With the fixes off only 1..10 count.
@@ -816,7 +816,7 @@ TEST(sdl_input_pad_unmapped_raw_buttons_are_17_up) {
   EXPECT(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
   SDL_VirtualJoystickDesc d;
   SDL_INIT_INTERFACE(&d);
-  d.type = SDL_JOYSTICK_TYPE_GAMEPAD, d.naxes = SDL_GAMEPAD_AXIS_COUNT, d.nbuttons = 50;
+  d.type = SDL_JOYSTICK_TYPE_GAMEPAD, d.naxes = SDL_GAMEPAD_AXIS_COUNT, d.nbuttons = 120;
   d.button_mask = (1u << (SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1)) - 1;  // raw 0..14: South .. D-pad Right
   d.name = "mw3 test hotas pad";
   const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
@@ -848,13 +848,15 @@ TEST(sdl_input_pad_unmapped_raw_buttons_are_17_up) {
   press(20, true);
   EXPECT(zin::command(0x3d) == zin::kPressed);
   press(20, false);
-  // The last raw button copied, 46, is 63; raw 47 would be 64 and is left out.
-  j = press(46, true);
-  EXPECT(j && j->buttons[62] == 0x80 && zin::joy_wait_button(false) == 63);
-  press(46, false);
-  j = press(47, true);
-  EXPECT(j && j->buttons[63] == 0 && zin::joy_wait_button(false) == 0);
-  press(47, false);
+  // The last raw button copied, 111, is 128; raw 112 would be 129 and is
+  // left out (DIJOYSTATE2 has 128).
+  EXPECT(SDL_GetNumJoystickButtons(v) == 120);
+  j = press(111, true);
+  EXPECT(j && j->buttons[127] == 0x80 && zin::joy_wait_button(false) == 128);
+  press(111, false);
+  j = press(112, true);
+  EXPECT(j && zin::joy_wait_button(false) == 0);
+  press(112, false);
   // Mapped: South is button 1 (raw 0 is also 17), the scan finds 1 first.
   j = press(SDL_GAMEPAD_BUTTON_SOUTH, true);
   EXPECT(j && j->buttons[0] == 0x80 && j->buttons[16] == 0x80);
@@ -873,6 +875,67 @@ TEST(sdl_input_pad_unmapped_raw_buttons_are_17_up) {
   press(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
   zfix::options().fixed = false;  // the original: 1..10 only
   press(20, true);
+  EXPECT(zin::joy_wait_button(false) == 0);
+  zfix::options() = saved;
+  zin::joy_close();
+  zin::state().di = was;
+  SDL_CloseJoystick(v);
+  SDL_DetachVirtualJoystick(id);
+}
+
+// BT-41: a stick with more than 63 buttons (a VKB Gladiator with two add-on
+// modules), not a gamepad. SDL reports all 130; buttons 1..128 read, are
+// captured, named, bound and fire; 129 and up are left out (DIJOYSTATE2's
+// 128), and the reset's byte past each button stops at the array's end.
+// With the fixes off only 1..10 count.
+TEST(sdl_input_stick_buttons_to_128_bind) {
+  EXPECT(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
+  const SDL_JoystickID id = attach_stick("mw3 test 130 button stick", 4, 130, 1);
+  EXPECT(id != 0 && !SDL_IsGamepad(id));
+  SDL_Joystick* v = SDL_OpenJoystick(id);
+  std::printf("  SDL reports %d buttons\n", v ? SDL_GetNumJoystickButtons(v) : -1);
+  EXPECT(v && SDL_GetNumJoystickButtons(v) == 130);
+  const zfix::Options saved = zfix::options();
+  zfix::options().fixed = true;
+  zin::init(0xa7, "DefaultCmdMap");
+  zin::make_joy_names();
+  sdlfe::SdlInput in;
+  in.hid_usages = [](SDL_Joystick*) { return std::vector<uint16_t>{}; };
+  platform::Input* was = zin::state().di;
+  zin::state().di = &in;
+  EXPECT(zin::joy_init(0) == 1 && !zin::joy_gamepad());
+  auto press = [&](int raw, bool down) {
+    SDL_SetJoystickVirtualButton(v, raw, down);
+    SDL_UpdateJoysticks();
+    return zin::joy_read(false);
+  };
+  // Button 128 is raw 127: read, captured (the reset leaves the bytes past
+  // the buttons alone), named, bound, and its command fires.
+  const platform::JoyState* j = press(127, true);
+  EXPECT(j && j->buttons[127] == 0x80 && zin::joy_button(128) == zin::kPressed);
+  zin::state().joy.rest[0] = zin::state().joy_prev.rest[0] = 0x5a5a5a5a;
+  const int32_t b = zin::joy_wait_button(false);
+  std::printf("  raw 127: captured as %d, past the buttons %#x %#x\n", b, zin::state().joy.rest[0],
+              zin::state().joy_prev.rest[0]);
+  EXPECT(b == 128 && zin::state().joy.rest[0] == 0x5a5a5a5a && zin::state().joy_prev.rest[0] == 0x5a5a5a5a);
+  char name[64] = {};
+  EXPECT(std::strcmp(zin::joy_button_name(128, name, sizeof name), "Button 128") == 0);
+  zin::bind_joy(128, 0x3d);  // fire
+  EXPECT(zin::joy_of(0x3d) == 128 && zin::joy_command(128) == 0x3d);
+  press(127, false);
+  press(127, true);
+  EXPECT(zin::command(0x3d) == zin::kPressed);
+  press(127, false);
+  // Button 100 (raw 99), between the 63 limit and 128.
+  press(99, true);
+  EXPECT(zin::joy_wait_button(false) == 100);
+  press(99, false);
+  // Raw 128, button 129: SDL has it, the game does not.
+  j = press(128, true);
+  EXPECT(j && zin::joy_wait_button(false) == 0);
+  press(128, false);
+  zfix::options().fixed = false;  // the original: 1..10 only
+  press(127, true);
   EXPECT(zin::joy_wait_button(false) == 0);
   zfix::options() = saved;
   zin::joy_close();

@@ -735,11 +735,11 @@ int32_t SdlInput::joystick_state(platform::JoyState* out) {
     const int32_t a = kAngles[hat];
     out->pov[0] = a < 0 ? 0xffffffffu : static_cast<uint32_t>(a);
     // FIX (B): a stick or HOTAS seen as a gamepad keeps the buttons its
-    // mapping doesn't name: raw button i is 17+i, up to 63. A mapped one reads
+    // mapping doesn't name: raw button i is 17+i, up to 128. A mapped one reads
     // as its 1..16 too, which the controls screen's scan finds first.
     SDL_Joystick* raw = SDL_GetGamepadJoystick(pad_);
     const int nb = raw ? SDL_GetNumJoystickButtons(raw) : 0;
-    for (int i = 0; i < 47 && i < nb; ++i) out->buttons[16 + i] = SDL_GetJoystickButton(raw, i) ? 0x80 : 0;
+    for (int i = 0; i < 112 && i < nb; ++i) out->buttons[16 + i] = SDL_GetJoystickButton(raw, i) ? 0x80 : 0;
   } else {
     const int nh = SDL_GetNumJoystickHats(joy_);
     for (int i = 0; i < 4 && i < nh; ++i) {
