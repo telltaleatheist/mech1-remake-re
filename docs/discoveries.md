@@ -740,6 +740,12 @@ From the weapon code (weapons.md).
   that. So the autocannons', Gauss rifle's, missiles' and machine gun's
   surface marks for those three ground types are read and shown (28 weapons
   have one).
+- **Only the first DAMAGE_ANIMATION in a weapon's IMPACT counts, for every
+  hit.** The game reads it once per weapon, from the first place it appears
+  in IMPACT, even inside a ground type's block such as "default", and plays
+  it on every hit that damages, on anything (0x556930). A second one in
+  another ground type's block, say "mech", is never read. KILL_ANIMATION
+  works the same way.
 - **Lasers lose up to a quarter of their damage with distance**, on a cosine
   curve: full damage up close, 75% at maximum range (`DAMAGE_AT_MAX_RANGE`
   0.75, 0x583020). A short laser shot deals its damage once, to the first
