@@ -445,14 +445,16 @@ These change how the game talks to the computer, not how it plays.
   for a joystick only at its start, so one plugged in later did nothing
   until the game was started again. Now it is taken when it is plugged in,
   with your joystick setting and axes as they were saved.
-- **Joystick buttons 11 to 63 can be bound.** The original read only the
+- **Joystick buttons 11 to 128 can be bound.** The original read only the
   first ten buttons, so the extra buttons on today's pads, sticks and HOTAS
   setups did nothing. In the controls screen they bind like the others. I
   raised the limit from 16 to 63 after a player's HOTAS had buttons past 16
-  that it could not bind; a controls file with a button past 15 reads in
-  the original and in older rebuilds as a different button or none. A
-  stick or HOTAS the system sees as a gamepad also has its other buttons,
-  from 17 up, besides the pad buttons its mapping names.
+  that it could not bind, then to 128, the most Windows gives one device,
+  for a stick with add-on modules that has more than 63; a controls file
+  with a button past 15 reads in the original and in older rebuilds as a
+  different button or none. A stick or HOTAS the system sees as a gamepad
+  also has its other buttons, from 17 up, besides the pad buttons its
+  mapping names.
 - **A gamepad's d-pad and triggers can be bound as buttons** (issue #14).
   The original saw a pad's d-pad only as the free look and its triggers only
   as the throttle, so a pad could not reach enough commands. In the controls
