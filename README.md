@@ -48,6 +48,10 @@ Every release's full notes are on the [Releases](../../releases) page, and
 [CHANGES.md](CHANGES.md) lists everything the rebuild changes from the
 original.
 
+**1.10.1 (2026-12-04)** (the full notes are in
+[docs/release-notes-1.10.1.md](docs/release-notes-1.10.1.md)): joystick
+buttons up to 128 bind.
+
 **1.10.0 (2026-12-03)** (the full notes are in
 [docs/release-notes-1.10.0.md](docs/release-notes-1.10.0.md)): a gamepad's
 d-pad and triggers bind as buttons, a HOTAS's buttons up to 63 bind, and
