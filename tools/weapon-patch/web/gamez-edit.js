@@ -16,7 +16,22 @@
   function EditError(what, choices) { this.what = what; this.choices = choices || null; this.message = what; }
   EditError.prototype = Object.create(Error.prototype);
 
-  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  // A deep copy of parsed JSON. (Not JSON.parse(JSON.stringify(v)): that turns -0 into 0, and unzbd's files hold -0.0
+  // in thousands of places, where the sign is a bit of the file rezbd writes.)
+  function clone(v) {
+    if (Array.isArray(v)) return v.map(clone);
+    if (v !== null && typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = clone(v[k]); });
+      return o;
+    }
+    return v;
+  }
+  var NEG_ZERO = '\u0000-0.0';
+  function negZero(k, v) { return v === 0 && 1 / v === -Infinity ? NEG_ZERO : v; }
+  function toJson(v) {  // JSON.stringify's pretty form (like serde_json's), but -0 written as -0.0
+    return JSON.stringify(v, negZero, 2).split('"\\u0000-0.0"').join('-0.0');
+  }
   function isInt(v) { return typeof v === 'number' && Number.isInteger(v); }
   function dump(v) {  // json.dumps' text for a value: lists as [a, b]
     if (Array.isArray(v)) return '[' + v.map(dump).join(', ') + ']';
@@ -470,7 +485,7 @@
 
   function worldToFiles(world) {
     var out = {};
-    FILES.forEach(function (name) { out[name] = JSON.stringify(world[name.replace('.json', '')], null, 2) + '\n'; });
+    FILES.forEach(function (name) { out[name] = toJson(world[name.replace('.json', '')]) + '\n'; });
     return out;
   }
 
@@ -605,16 +620,42 @@
     ['bullets', 'Bigger machine-gun bullets', 'The machine gun\'s bullet is one point of light and can\'t be made bigger. This swaps it for a thin streak like the autocannon\'s.']
   ];
 
+  var SELF = document.currentScript ? document.currentScript.src : '';
+  var WASM = SELF.replace(/[^\/]*$/, '') + 'mech3ax-gamez.wasm';
+  var zbdTool = null;  // a promise of the gamez.zbd reader and writer, fetched the first time it is needed
+
+  function zbd() {
+    if (!zbdTool) {
+      zbdTool = (typeof GamezZbd === 'undefined' ? Promise.reject(new Error('gamez-zbd.js isn\'t loaded')) :
+        fetch(WASM).then(function (r) {
+          if (!r.ok) throw new Error('mech3ax-gamez.wasm wasn\'t found');
+          return r.arrayBuffer();
+        }).then(function (b) { return GamezZbd.load(b); }));
+      zbdTool.catch(function () { zbdTool = null; });
+    }
+    return zbdTool;
+  }
+
+  function download(name, bytes, type) {
+    var url = URL.createObjectURL(new Blob([bytes], { type: type }));
+    var a = el('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+
   function start(box) {
-    var entries = [], files = {}, world = null, weapons = null, changes = [], busy = 0, said = '', lastOp = 'look';
+    var entries = [], files = {}, world = null, weapons = null, changes = [], busy = 0, said = '', lastOp = 'look', fromZbd = false;
     box.classList.add('wcheck');
     box.textContent = '';
     var input = el('input');
-    input.type = 'file'; input.multiple = true; input.accept = '.zip,.json'; input.id = 'ge-files'; input.className = 'wc-input';
+    input.type = 'file'; input.multiple = true; input.accept = '.zbd,.zip,.json'; input.id = 'ge-files'; input.className = 'wc-input';
     var drop = el('label', 'wc-drop');
     drop.htmlFor = input.id;
     drop.appendChild(el('span', 'wc-name display', 'A world\'s files'));
-    drop.appendChild(el('span', 'wc-what', 'The zip unzbd wrote for the world\'s gamez.zbd (or its five .json files), and weapons.json from reader.zbd for the weapon edit'));
+    drop.appendChild(el('span', 'wc-what', 'The world\'s gamez.zbd from the game\'s folder (or, if you use unzbd, its zip or five .json files), and weapons.json for the weapon edit'));
     var status = el('span', 'wc-status', 'Drop them here, or click to choose');
     drop.appendChild(status);
     var card = el('div', 'wc-slot');
@@ -633,7 +674,7 @@
     box.addEventListener('drop', function (e) { e.preventDefault(); take(Array.prototype.slice.call(e.dataTransfer.files)); });
 
     function take(list) {
-      list = list.filter(function (f) { return /\.(zip|json)$/i.test(f.name); });
+      list = list.filter(function (f) { return /\.(zbd|zip|json)$/i.test(f.name); });
       if (!list.length) return;
       busy++;
       said = '';
@@ -641,6 +682,13 @@
       Promise.all(list.map(function (f) {
         return f.arrayBuffer().then(function (buf) {
           var bytes = new Uint8Array(buf);
+          if (/\.zbd$/i.test(f.name)) {
+            return zbd().then(function (z) {
+              var unpacked = z.unpack(bytes);
+              fromZbd = true;
+              return FILES.map(function (n) { return [f.name + '/' + n, unpacked[n]]; });
+            }).then(null, function (e) { said = f.name + ': ' + (e.message || e); return []; });
+          }
           if (/\.zip$/i.test(f.name)) {
             return Check.readZip(bytes, f.name + '/').then(function (r) { if (r.why) said = f.name + ': ' + r.why; return r.entries; });
           }
@@ -656,6 +704,7 @@
     function reset() {  // parse the files again: the world as given, no edits
       files = Check.classify(entries);
       world = null; weapons = null; changes = [];
+      if (!entries.length) fromZbd = false;
       var have = FILES.every(function (f) { return f in files; });
       if (have) {
         try { world = worldFromFiles(files); } catch (e) {
@@ -849,26 +898,40 @@
         checked.textContent = errs.length ? 'The world check found ' + errs.length + ' problem' + (errs.length === 1 ? '' : 's') + ' in the result: ' +
           errs.slice(0, 3).map(function (p) { return p.text; }).join(' ') : 'The world check found nothing wrong with the result.';
       }, function () { checked.textContent = 'The result wasn\'t checked (the check failed to run).'; });
-      var dl = el('button', 'wc-btn', 'Download the edited files (zip for rezbd)');
-      dl.type = 'button';
-      dl.addEventListener('click', function () {
-        var zip = makeZip(FILES.map(function (f) { return [f, texts[f]]; }).concat([['what-was-changed.txt', reportText(all)]]));
-        var url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-        var a = el('a');
-        a.href = url; a.download = 'gamez-edited.zip';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      var note = el('p', 'wc-hint', '');
+      function button(label, run) {
+        var b = el('button', 'wc-btn', label);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          note.textContent = '';
+          try { run(); } catch (e) { note.textContent = 'That didn\'t work: ' + (e.message || e); }
+        });
+        return b;
+      }
+      var dlZbd = button('Download the edited gamez.zbd', function () {
+        note.textContent = 'Writing gamez.zbd…';
+        zbd().then(function (z) {
+          download('gamez.zbd', z.pack(texts), 'application/octet-stream');
+          note.textContent = 'Put it in the world\'s folder in the game (keep the original, renamed, to go back).';
+        }).then(null, function (e) { note.textContent = 'Couldn\'t write gamez.zbd: ' + (e.message || e); });
+      });
+      var dlTxt = button('Download what-was-changed.txt', function () {
+        download('what-was-changed.txt', reportText(all), 'text/plain');
+      });
+      var dl = button('Download the edited JSON files (zip for rezbd)', function () {
+        download('gamez-edited.zip', makeZip(FILES.map(function (f) { return [f, texts[f]]; }).concat([['what-was-changed.txt', reportText(all)]])), 'application/zip');
       });
       var again = el('button', 'wc-btn', 'Start over');
       again.type = 'button';
       again.addEventListener('click', reset);
       var bar = el('div', 'wc-bar');
+      bar.appendChild(dlZbd);
+      bar.appendChild(dlTxt);
       bar.appendChild(dl);
       bar.appendChild(again);
       out.appendChild(bar);
-      out.appendChild(el('p', 'wc-hint', 'Next: put the zip back into a gamez.zbd with rezbd (rezbd mw gamez gamez-edited.zip gamez.zbd), once for each world you give this edit. Each world has its own copy, and the weapon model\'s name has to exist in every world a mission of yours plays in. The zip also holds what-was-changed.txt, the list above.'));
+      out.appendChild(note);
+      out.appendChild(el('p', 'wc-hint', 'Do this once for each world you give the edit to: each world has its own gamez.zbd, and the weapon model\'s name has to exist in every world a mission of yours plays in. The zip of JSON files is for people who use unzbd and rezbd (rezbd mw gamez gamez-edited.zip gamez.zbd); it also holds what-was-changed.txt, the list above.'));
     }
 
     render();

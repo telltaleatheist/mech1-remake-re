@@ -3,7 +3,7 @@
  * Template Name: Weapons Check
  *
  * The MechWarrior 3 weapons.json, world (gamez) and mech checks: the tools are assets/js/weapon-check.js,
- * assets/js/gamez-check.js, assets/js/gamez-edit.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
+ * assets/js/gamez-check.js, assets/js/gamez-zbd.js (with mech3ax-gamez.wasm beside gamez-edit.js), assets/js/gamez-edit.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
  * Source: mech3-re, tools/weapon-patch/web/.
  */
 get_header();
@@ -39,9 +39,9 @@ get_header();
     it starts), and every animation and model a weapon names is there.</p>
   <div id="gamez-check"><p>This check needs JavaScript.</p></div>
   <h2 class="display" id="edit">Edit a world's models (own texture, copied weapons, bigger bullets)</h2>
-  <p>Drop in a world's files and pick what you want done, by weapon or node name: no hunting through
-    nodes.json and models.json. You get the edited files back as a zip for rezbd,
-    and a list of everything that was changed, where, and why.</p>
+  <p>Drop in a world's gamez.zbd and pick what you want done, by weapon or node name: no hunting through
+    nodes.json and models.json. You get the edited gamez.zbd back,
+    and a list of everything that was changed, where, and why. (If you use unzbd and rezbd, the JSON files go in and out too.)</p>
   <div id="gamez-edit"><p>This tool needs JavaScript.</p></div>
   <details class="ge-how">
     <summary>How this works, and what a new texture name needs</summary>
@@ -56,11 +56,16 @@ get_header();
       in the game's texture files. If no texture file has one, nothing crashes: the game shows a small red and green
       placeholder square instead. So a new texture name looks right in game only once a picture of that name has been
       added to a texture file; this tool doesn't add pictures yet, so until then the new name shows the placeholder.</p>
-    <p>Unpacking and packing the .zbd files is done by
-      <a href="https://github.com/TerranMechworks/mech3ax">mech3ax</a> (unzbd and rezbd), by
-      the MechWarrior 3 modding community, under the
-      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>.
-      This tool only edits the JSON between them.</p>
+    <p><strong>Where the .zbd work comes from.</strong> Reading and writing gamez.zbd is done by
+      <a href="https://github.com/TerranMechworks/mech3ax">mech3ax</a>, the MechWarrior 3 modding community's
+      unzbd and rezbd: this page runs mech3ax's own gamez reader and writer, compiled to
+      WebAssembly (mech3ax-gamez.wasm, served with this page), so it unpacks and packs in your browser, and
+      nothing is uploaded. It is built from a copy of mech3ax that also relinks the free node slots when it writes a world
+      (<a href="https://github.com/telltaleatheist/mech3ax/tree/free-chain">source of that copy</a>, commit
+      5ea564c), plus a small wrapper that calls it (in mech3-re, tools/weapon-patch/wasm).
+      mech3ax is under the
+      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>,
+      and so is that wasm. The edits on this page are made on the JSON between unpacking and packing.</p>
   </details>
   <h2 class="display" id="mechs">Mechs, sounds and missions (dfn, sounds.zrd, mechlib, targets, aiv, detail, interp)</h2>
   <p>Give it a mech's dfn_&lt;mech&gt;.zrd.json from reader.zbd and its models from

@@ -254,7 +254,8 @@ def run_py(path, all_cases):
         if kind == 'ok':
             files = m.world_to_files(w)
             m.locate(got, files)
-            got = {'report': got, 'world': w, 'text': m.report_text(got), 'check': check_py(files)}
+            got = {'report': got, 'world': w, 'text': m.report_text(got), 'check': check_py(files),
+                   'negzeros': sum(t.count('-0.0') for t in files.values())}
         else:
             got = {'refused': got, 'unchanged': w == before}
         out.append(json.loads(json.dumps({'kind': kind, 'got': got})))
@@ -282,7 +283,8 @@ const out = cases.map((c) => {
     const files = E.worldToFiles(w);
     E.locate(r, files);
     const problems = C.check(files).problems.filter((p) => p.severity !== 'note').map((p) => [p.code, p.severity, p.text]);
-    return { kind: 'ok', got: { report: r, world: w, text: E.reportText(r), check: problems } };
+    const negzeros = Object.values(files).reduce((n, t) => n + t.split('-0.0').length - 1, 0);
+    return { kind: 'ok', got: { report: r, world: w, text: E.reportText(r), check: problems, negzeros } };
   } catch (e) {
     if (!(e instanceof E.EditError)) throw e;
     return { kind: 'refused', got: { refused: { what: e.what, choices: e.choices }, unchanged: JSON.stringify(w) === before } };
@@ -320,6 +322,8 @@ def judge_case(name, expect, got):
     if g['check']:
         bad.append(f'{name}: the gamez check isn\'t quiet on the result: {g["check"][:2]}')
     n = w['nodes']
+    if not g['negzeros']:
+        bad.append(f'{name}: no -0.0 in the written files (the sign of a negative zero is a bit of the .zbd)')
     for key, k in (('textures', 'textures'), ('materials', 'materials'), ('models', 'models'), ('nodes', 'nodes')):
         if key in expect and len(w[k]) != expect[key]:
             bad.append(f'{name}: {k} has {len(w[k])}, wanted {expect[key]}')
@@ -421,6 +425,9 @@ def against_zip(js=JS):
 # ---- breaks: each step switched off in turn (file, the text, its replacement) ----
 
 BREAKS = [
+    (JS, "return v === 0 && 1 / v === -Infinity ? NEG_ZERO : v;", "return v;"),
+    (JS, "    if (Array.isArray(v)) return v.map(clone);\n    if (v !== null && typeof v === 'object') {\n      var o = {};\n      Object.keys(v).forEach(function (k) { o[k] = clone(v[k]); });\n      return o;\n    }\n    return v;",
+     "    return JSON.parse(JSON.stringify(v));"),
     (PY, "models[mo]['parent_count'] += 1", "models[mo]['parent_count'] += 0"),
     (JS, "models[mo].parent_count += 1;", "models[mo].parent_count += 0;"),
     (PY, "models[mo]['parent_count'] = max(0, models[mo]['parent_count'] - len(who))", "pass"),
