@@ -3,7 +3,7 @@
  * Template Name: Weapons Check
  *
  * The MechWarrior 3 weapons.json, world (gamez) and mech checks: the tools are assets/js/weapon-check.js,
- * assets/js/gamez-check.js, assets/js/gamez-zbd.js (with mech3ax-gamez.wasm beside gamez-edit.js), assets/js/gamez-edit.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
+ * assets/js/gamez-check.js, assets/js/gamez-zbd.js (with mech3ax-gamez.wasm and mech3ax-LICENSE.txt beside gamez-edit.js), assets/js/gamez-edit.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
  * Source: mech3-re, tools/weapon-patch/web/.
  */
 get_header();
@@ -64,8 +64,8 @@ get_header();
       (<a href="https://github.com/telltaleatheist/mech3ax/tree/free-chain">source of that copy</a>, commit
       5ea564c), plus a small wrapper that calls it (in mech3-re, tools/weapon-patch/wasm).
       mech3ax is under the
-      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>,
-      and so is that wasm. The edits on this page are made on the JSON between unpacking and packing.</p>
+      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>
+      (<a href="<?php echo esc_url( get_theme_file_uri( 'assets/js/mech3ax-LICENSE.txt' ) ); ?>">its license text, served with this page</a>), and so is that wasm. The edits on this page are made on the JSON between unpacking and packing.</p>
   </details>
   <h2 class="display" id="mechs">Mechs, sounds and missions (dfn, sounds.zrd, mechlib, targets, aiv, detail, interp)</h2>
   <p>Give it a mech's dfn_&lt;mech&gt;.zrd.json from reader.zbd and its models from

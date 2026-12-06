@@ -1,9 +1,9 @@
 # The check on the website
 
-The site shows `../weapon-check.js`, `../gamez-check.js`, `../gamez-zbd.js`, `../mech3ax-gamez.wasm`, `../gamez-edit.js`, `../mech-check.js` and `../weapon-check.css` through a page
+The site shows `../weapon-check.js`, `../gamez-check.js`, `../gamez-zbd.js`, `../mech3ax-gamez.wasm`, `../mech3ax-LICENSE.txt`, `../gamez-edit.js`, `../mech-check.js` and `../weapon-check.css` through a page
 template:
 
-1. Copy `page-weapons-check.php` into the theme, `weapon-check.js`, `gamez-check.js`, `gamez-zbd.js`, `mech3ax-gamez.wasm`, `gamez-edit.js` and `mech-check.js` to `assets/js/` (the .wasm beside `gamez-edit.js`: the page fetches it from the folder it was loaded from) and
+1. Copy `page-weapons-check.php` into the theme, `weapon-check.js`, `gamez-check.js`, `gamez-zbd.js`, `mech3ax-gamez.wasm`, `mech3ax-LICENSE.txt`, `gamez-edit.js` and `mech-check.js` to `assets/js/` (the .wasm beside `gamez-edit.js`: the page fetches it from the folder it was loaded from; `mech3ax-LICENSE.txt`, mech3ax's EUPL 1.2 text, must be served with it, and the template's credit links it from `assets/js/`) and
    `weapon-check.css` to `assets/css/`.
 2. In the theme's `functions.php`, inside the `wp_enqueue_scripts` action beside the other templates' files:
 

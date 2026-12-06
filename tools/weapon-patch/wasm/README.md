@@ -6,8 +6,9 @@ nothing uploaded. `web/mech3ax-gamez.wasm` is served beside the page; `web/gamez
 
 - **Source:** the mech3ax fork `https://github.com/telltaleatheist/mech3ax`, branch `free-chain`, commit `5ea564c` ("rezbd mw
   gamez: rebuild the node free chain when packing", 0.7.0-rc3-fix4), on top of mech3ax 0.7.0-rc3 from
-  `https://github.com/TerranMechworks/mech3ax`. Licence: European Union Public Licence 1.2
+  `https://github.com/TerranMechworks/mech3ax`. License: European Union Public Licence 1.2
   (`https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12`), which applies to the .wasm too.
+- **License:** the wrapper (`mech3ax-wasm/`) links mech3ax into one work, so it and `web/mech3ax-gamez.wasm` are under the EUPL 1.2; the rest of the page is under this repository's license. mech3ax's license text, copied from the fork at `5ea564c`, is `web/mech3ax-LICENSE.txt`, and goes wherever the .wasm goes.
 - **The wrapper:** `mech3ax-wasm/` (a C interface over those two functions, no wasm-bindgen; `alloc`, `gamez_unpack`,
   `gamez_pack`, `out_ptr`/`out_len`, `err_ptr`/`err_len`). `build.sh` copies it into `crates/` of a checkout of the fork, builds
   it for `wasm32-unknown-unknown` (size-optimized, LTO) and copies the result to `web/mech3ax-gamez.wasm` (about 740 KB):
