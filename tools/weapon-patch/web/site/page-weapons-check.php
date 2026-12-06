@@ -3,7 +3,7 @@
  * Template Name: Weapons Check
  *
  * The MechWarrior 3 weapons.json, world (gamez) and mech checks: the tools are assets/js/weapon-check.js,
- * assets/js/gamez-check.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
+ * assets/js/gamez-check.js, assets/js/gamez-edit.js and assets/js/mech-check.js with assets/css/weapon-check.css, enqueued for this template only (functions.php). It reads the files in the browser; nothing is uploaded or kept.
  * Source: mech3-re, tools/weapon-patch/web/.
  */
 get_header();
@@ -38,6 +38,30 @@ get_header();
     every node an animation names is in that world (an anim.zbd beside a world without its nodes crashes the mission as
     it starts), and every animation and model a weapon names is there.</p>
   <div id="gamez-check"><p>This check needs JavaScript.</p></div>
+  <h2 class="display" id="edit">Edit a world's models (own texture, copied weapons, bigger bullets)</h2>
+  <p>Drop in a world's files and pick what you want done, by weapon or node name: no hunting through
+    nodes.json and models.json. You get the edited files back as a zip for rezbd,
+    and a list of everything that was changed, where, and why.</p>
+  <div id="gamez-edit"><p>This tool needs JavaScript.</p></div>
+  <details class="ge-how">
+    <summary>How this works, and what a new texture name needs</summary>
+    <p>Everything runs in your browser; your files aren't uploaded. The edits are made on the JSON files
+      unzbd writes, following the recipes modders have worked out by hand. Nothing shared is ever edited:
+      a texture slot of its own means a new texture entry, a copy of the material and a copy of the model, and only the
+      node you picked points at the copies. When nodes are added, the chain of free node slots in
+      nodes.json is moved past them, so the game doesn't overwrite them. The page then runs the world check
+      above on the result.</p>
+    <p><strong>The texture's picture.</strong> A texture in textures.json is only a name. When a mission
+      loads, the game looks for a picture with that name (without the .tif, capital letters don't matter)
+      in the game's texture files. If no texture file has one, nothing crashes: the game shows a small red and green
+      placeholder square instead. So a new texture name looks right in game only once a picture of that name has been
+      added to a texture file; this tool doesn't add pictures yet, so until then the new name shows the placeholder.</p>
+    <p>Unpacking and packing the .zbd files is done by
+      <a href="https://github.com/TerranMechworks/mech3ax">mech3ax</a> (unzbd and rezbd), by
+      the MechWarrior 3 modding community, under the
+      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>.
+      This tool only edits the JSON between them.</p>
+  </details>
   <h2 class="display" id="mechs">Mechs, sounds and missions (dfn, sounds.zrd, mechlib, targets, aiv, detail, interp)</h2>
   <p>Give it a mech's dfn_&lt;mech&gt;.zrd.json from reader.zbd and its models from
     mechlib.zbd (mech_&lt;mech&gt;.flt.json and mech_&lt;mech&gt;_1.flt.json),
