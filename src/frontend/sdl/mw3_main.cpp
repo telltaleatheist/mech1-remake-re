@@ -119,6 +119,7 @@
 #include "mech3/options.h"
 #include "mech3/pause_menu.h"
 #include "mech3/options_menu.h"
+#include "gamez/zclass/cls_node.h"
 #include "gamez/zutil/ztimer.h"
 #include "frontend/sdl/sdl_update.h"
 #include "mech3/game_setup.h"
@@ -181,7 +182,6 @@ extern "C" const char mw3_version_tag[] = "MW3-PROGRAM-VERSION:" MW3_VERSION;
 #include "mech3/patch_import.h"
 #include "mech3/mission.h"
 #include "gamez/zclass/class.h"
-#include "gamez/zclass/cls_node.h"
 #include "gamez/zclass/list.h"
 #include "mech3/app_sensors.h"
 #include "mech3/turret.h"
@@ -243,6 +243,12 @@ void fight_at() {
   std::printf("mw3: %s", fclock::fight_report(t).c_str());
   std::fflush(stdout);
 }
+// --pin-start (ours, BT-51, docs/fixed-clock.md, What a mission starts from): at each mission's start the frame
+// counter and ztimer's totals set alike, so runs at two frame rates start the same whatever the menus ran.
+void pin_start() {
+  zcls::frames().frame = 1000000;
+  ztimer::state().total_scaled = ztimer::state().total_raw = 1000.0f;
+}
 void step_end(uint64_t s) {
   if (g_step_state > 0) step_mouse(s);
   if (g_fight_secs > 0) fight_at();
@@ -288,6 +294,7 @@ struct Args {
   int precise_mouse = -1, cfg_precise_mouse = -1;  // --precise-mouse / --no-precise-mouse, mw3.cfg's precisemouse= (ours)
   int fixed_clock = -1, cfg_fixed_clock = -1;  // --fixed-clock / --no-fixed-clock, mw3.cfg's fixedclock= (ours, BT-47)
   float fight_report = 0;  // --fight-report S (ours, BT-48): the fight's totals after S mission seconds
+  bool pin_start = false;  // --pin-start (ours, BT-51): the frame counter and the clock's total set at each mission's start
   int step_state = 0;  // --step-state N (ours, BT-47's test): scripted controls by step, the state after N steps, quit
   int cfg_rumble = -1;  // mw3.cfg's rumble= (ours, issue #22: upgrades/settings/rumble.h)
   bool debug_camera = false;  // --debug-camera (ours, docs/editor.md S4): the game editor anywhere; developers only
@@ -614,6 +621,7 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--blend-at" && next(1)) fclock::state().blend_at = static_cast<float>(std::atof(argv[++i]));
     else if (s == "--step-state" && next(1)) a.step_state = std::atoi(argv[++i]);
     else if (s == "--fight-report" && next(1)) a.fight_report = static_cast<float>(std::atof(argv[++i]));
+    else if (s == "--pin-start") a.pin_start = true;
     else if (s == "--debug-camera") a.debug_camera = true;
     else if (s == "--no-wide-menus") a.wide_menus = 0;
     else if (s == "--raw-mouse") a.raw_mouse = 1;
@@ -1260,6 +1268,7 @@ int program(int argc, char** argv) {
   std::printf("mw3: game clock: %s (%s)\n", zfix::options().fixed_clock ? "fixed, 1/30 s steps" : "a step a frame",
               a.fixed_clock >= 0 ? "command line" : a.cfg_fixed_clock >= 0 ? "mw3.cfg" : clock_default ? "MW3_CLOCK_DEFAULT" : "default");
   if (a.fight_report > 0) g_fight_secs = a.fight_report, fclock::step_end_hook() = step_end;
+  if (a.pin_start) fclock::start_hook() = pin_start;
   if (a.step_state > 0) step_state_start(a.step_state);
   zfix::options().raw_mouse = a.raw_mouse >= 0 ? a.raw_mouse != 0
                              : a.cfg_raw_mouse >= 0 ? a.cfg_raw_mouse != 0

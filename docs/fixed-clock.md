@@ -143,6 +143,60 @@ in mode 0, 1,242 drawings previewed: the same state after 600 steps on and off, 
 the next step's (17 px a step), the cockpit with it; the reticle in mode 2 is drawn at the next step's place. The
 same-state digest now has the torso's yaw and pitch and the pointer's place.
 
+## The AI (BT-51)
+
+Every AI runs in the steps: the brains from the vehicles' controls (0x004e96f0) in the entities' updates of the
+action lists, the valves' timers from the missions' update (0x0048f470), the turrets in their own entity updates.
+What they read:
+
+- The frame's time: the dt their update is given, the step's (1/30 s) under the clock.
+- The game time ([0x0060991c], the brains' `now`): the missions' update adds the step's dt to it.
+- The game clock ([0x0072c530], ztimer's total: the turrets' fire times and the AMS's): the step clock under the
+  clock, set at each step (`sync_frame_step`).
+- The frame counter, a step each under the clock as the exe's at 30 fps: a turret's turn to pick a target (the frame
+  number over the turrets made, 0x004a7b40; the per-second fix's game-time turn is the old path's), and zAInet's
+  stamp (0x004d1360).
+- Counts of updates: the avoid's swerve (8 updates when another mech closes in) lasts 0.27 s, the exe's at 30 fps,
+  and is left so; on the old path at 144 Hz it lasted 55 ms. The lance's commands read none of these but the
+  brains'.
+- The improved AI's grid (`zai_nav`, BT-10): its work once a new game time, so once a step: 768 places, on c3m1
+  about 2.0 ms on average and 4.9 ms at worst (a tile in about 11 steps). Without the clock it runs once a frame, as
+  before, so at 144 Hz the grid was built about 4.8 times as fast in game time; under the clock it is built at the
+  pace it had at 30 fps. On c3m1, Op 3's world and the largest (4.6 x 10.5 km), the queue held at most 9 tiles and a
+  batch took about 3.1 s of game time to finish; in 300 s of c1m4 nothing was queued. The budget stays at 768: an
+  unbuilt tile has the lancemate walk the exe's way meanwhile, a larger budget would hitch at high refresh rates
+  (3840 took 20 ms a step) and costs most in the web page, and the grid stays built by work, not time.
+
+No AI code reads ztimer's frame time directly, the drawn frame's time or a wall clock.
+
+## What a mission starts from (BT-51)
+
+A mission starts from what the menus and the load left, as in the exe: the frame counter (a turret's turn to pick
+falls where the frame number over the turrets made is its id) and the game clock's total, which the step clock
+starts from. A turret's next shot is that clock plus its rate; a rate of whole steps (0.2 s) lands on the edge of a
+step, where the float sum from a different start rounds to the step before or after it. So the same mission played
+at two frame rates, which ran the menus a different number of frames, parts once a turret picks or fires. Starting
+both alike at every rate would change what the exe does, so it is only a candidate (`docs/fixes.md`).
+
+The comparisons pin both at the mission's start (`--pin-start`: the counter 1000000, the totals 1000 s, through
+`fclock::start_hook`), so their runs compare frame rate against frame rate. With them pinned, Pirate's Moon's c1m1
+fight ran 300 s the same to the shot and the metre at 33 and 7 ms (BT-48).
+
+## The tests under the clock (BT-51)
+
+The tests written before BT-50 keep the path they were written for (`MW3_CLOCK_DEFAULT=0` in `tests/main.cpp`).
+The ones that best cover play have a twin with the clock on: the campaign, action and training chains
+(`..._fixed_clock`, `--fixed-clock` at their 33 ms frame, about a step a frame, so their waits counted in frames
+shown hold), and c1m1's LRM lock and the laser's aim, still and turning (`..._fixed_clock_headless`, the switch
+on in the process for the run). The reticle's colour test has none: it asks the HUD's aim itself, off the frame. The same-state tests cover the frame rate; these, the path. The in-process
+fake clock draws a frame each 16 ms, two frames a step, so the lock's and the laser's scripts run once a step under
+the clock (what they count is updates: the sensors' sweeps before a target can be picked), and the turn after the
+lock is held for the same 0.4 s, 12 steps for 25 frames.
+
+The same-state and preview tests compare the state's lines, up to its hash. The log goes on after them with lines
+that are not the game's: the mouse's report (`SdlInput::note_mouse_state`) prints whenever the window's focus or
+capture changes, which another window on the desktop can do at any moment, and once failed Pirate's Moon's run.
+
 ## The MW1 Remake (BT-48)
 
 The same clock, switch and default: `mw1` runs Pirate's Moon's game main, and its `mw3.cfg` (in the Remake's own
@@ -192,6 +246,5 @@ The same-state test runs on a Remake battle: `mw1_fixed_clock_same_state_at_any_
 
 ## Not yet
 
-Pirate's Moon and the MW1 Remake take the clock after it is played (BT-48). The free look's preview. The tests
-written before BT-50 run with the clock off (`MW3_CLOCK_DEFAULT=0`); a chosen set with it on comes after the
-playtest.
+The free look's preview. The tests written before BT-50 run with the clock off (`MW3_CLOCK_DEFAULT=0`) but for
+the twins above.

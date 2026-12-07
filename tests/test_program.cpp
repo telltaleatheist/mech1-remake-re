@@ -143,6 +143,7 @@
 #include "gamez/znetwork/znet_session.h"
 #include "mech3/briefing.h"
 #include "gamez/zutil/zfix.h"
+#include "upgrades/clock/fixed_clock.h"
 #include "mech3/debriefing.h"
 #include "mech3/salvage_screen.h"
 #include "mech3/action_menu.h"
@@ -5387,6 +5388,13 @@ TEST(mission_c1m1_mfd_shows_the_mech_and_target_its_target_headless) {
 // object is dead; a building (a node with a damage record and no object) is
 // over at any range. Until W6 only a mech's flag was read: a turret, a
 // vehicle or a targets.zrd object stayed green.
+// BT-51 (docs/fixed-clock.md, The tests under the clock): a twin's run under the fixed clock, as a player's game
+// runs by default; the switch put back after.
+struct ClockOn {
+  zfix::Options was = zfix::options();
+  ClockOn() { zfix::options().fixed_clock = true; }
+  ~ClockOn() { zfix::options() = was; }
+};
 TEST(mission_c1m1_reticle_turns_yellow_over_each_kind_headless) {
   if (!have_game()) return;
   SavedMounts keep;
@@ -13378,8 +13386,11 @@ static LrmRun lrm_after_lock(bool turn_away) {
     uint32_t fire = 0, left = 0, next_enemy = 0;
     float yaw0 = 0;
     mech3::LaunchedMech o;
+    uint64_t stepped = ~0ull;  // BT-51: under the fixed clock the script runs once a step, its frames counted in steps
     engine.on_present = [&](int) {
       if (app.current() != &mech3::states().core) return;
+      if (fclock::on() && fclock::state().steps == stepped) return;
+      stepped = fclock::state().steps;
       ++frames;
       if (frames == 3) {
         player = engine.object_of(engine.field32(engine.pilot(), 0x14));
@@ -13412,7 +13423,9 @@ static LrmRun lrm_after_lock(bool turn_away) {
         yaw0 = me.yaw_sin;
         if (turn_away) keys.key(left, true);
       }
-      if (r.lock_frame > 0 && fire_frame < 0 && frames == r.lock_frame + (turn_away ? 25 : 1)) {
+      // The turn held 0.4 s: 25 of the fake clock's 16 ms frames, 12 steps under the clock.
+      const int turn = turn_away ? (fclock::on() ? 12 : 25) : 1;
+      if (r.lock_frame > 0 && fire_frame < 0 && frames == r.lock_frame + turn) {
         keys.key(left, false);
         mech3::LaunchedMech me;
         mech3::describe_mech(player, &me);
@@ -13445,7 +13458,7 @@ static LrmRun lrm_after_lock(bool turn_away) {
   mech3::options() = mech3::Options{};
   return r;
 }
-TEST(mission_c1m1_lrm_homes_on_the_lock_headless) {
+static void lrm_homes_check() {
   if (!have_game()) return;
   const LrmRun r = lrm_after_lock(true);
   std::printf("  lrm (%s): targeted %d, locked on frame %d, turned %.1f deg, still locked %d; the Owens' armour %.3f -> %.3f\n",
@@ -13453,6 +13466,11 @@ TEST(mission_c1m1_lrm_homes_on_the_lock_headless) {
   EXPECT(r.targeted && r.lock_frame > 0 && r.locked);
   EXPECT(std::fabs(r.turned) > 0.14f);  // the reticle off the Owens (8 degrees: 20 m at 150 m)
   EXPECT(r.armor1 < r.armor0);          // and the missiles found it
+}
+TEST(mission_c1m1_lrm_homes_on_the_lock_headless) { lrm_homes_check(); }
+TEST(mission_c1m1_lrm_homes_on_the_lock_fixed_clock_headless) {
+  ClockOn on;
+  lrm_homes_check();
 }
 
 // The Options screen's Difficulty reaches the damage (0x00608e5c, one store, options().intensity[2]; the differential
@@ -13861,8 +13879,11 @@ static LaserAim laser_on_the_reticle(bool turning) {
     void* player = nullptr;
     void* owens = nullptr;
     uint32_t fire = 0, left = 0;
+    uint64_t stepped = ~0ull;  // BT-51: under the fixed clock the script runs once a step, its frames counted in steps
     engine.on_present = [&](int) {
       if (app.current() != &mech3::states().core) return;
+      if (fclock::on() && fclock::state().steps == stepped) return;
+      stepped = fclock::state().steps;
       ++frames;
       if (frames == 3) {
         player = engine.object_of(engine.field32(engine.pilot(), 0x14));
@@ -13932,7 +13953,7 @@ static LaserAim laser_on_the_reticle(bool turning) {
   mech3::options() = mech3::Options{};
   return r;
 }
-TEST(mission_c1m1_laser_lands_on_the_reticle_headless) {
+static void laser_lands_check() {
   if (!have_game()) return;
   const LaserAim r = laser_on_the_reticle(false);
   std::printf("  laser (%s): the aim point (hit %d) %.3f m off the beam's line; the Owens' armour %.3f -> %.3f\n",
@@ -13941,10 +13962,15 @@ TEST(mission_c1m1_laser_lands_on_the_reticle_headless) {
   EXPECT(r.beam_off >= 0.0f && r.beam_off < 0.25f);  // the beam goes where the reticle points
   EXPECT(r.armor1 < r.armor0);                       // through the Owens in front
 }
+TEST(mission_c1m1_laser_lands_on_the_reticle_headless) { laser_lands_check(); }
+TEST(mission_c1m1_laser_lands_on_the_reticle_fixed_clock_headless) {
+  ClockOn on;
+  laser_lands_check();
+}
 // The same turning left: the beam fires at the aim point the click saw
 // (the HUD's of the frame before the tick), and while held follows the
 // reticle (0x004b41b0 re-aims each frame at the manager's aim).
-TEST(mission_c1m1_laser_turning_on_the_reticle_headless) {
+static void laser_turning_check() {
   if (!have_game()) return;
   const LaserAim r = laser_on_the_reticle(true);
   std::printf("  laser turning: off the fired beam's line, the click's aim point %.3f m, the fire frame's %.3f m; "
@@ -13952,6 +13978,11 @@ TEST(mission_c1m1_laser_turning_on_the_reticle_headless) {
   EXPECT(r.beam_off >= 0.0f && r.beam_off < 0.25f);
   EXPECT(r.beam_off2 > 1.0f);  // the turn moved the reticle meanwhile
   EXPECT(r.beam_held >= 0.0f && r.beam_held < 0.25f);
+}
+TEST(mission_c1m1_laser_turning_on_the_reticle_headless) { laser_turning_check(); }
+TEST(mission_c1m1_laser_turning_on_the_reticle_fixed_clock_headless) {
+  ClockOn on;
+  laser_turning_check();
 }
 // Playtest #28, recoil (WeaponCalls::recoil -> the part's vt+0x24): the
 // Bushwhacker (roster 3) fires each group in turn in c1m1; a projectile

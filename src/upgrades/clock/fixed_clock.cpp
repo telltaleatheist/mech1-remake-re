@@ -15,11 +15,13 @@ namespace {
 State g_state;
 StepHook g_hook = nullptr;
 StepHook g_end_hook = nullptr;
+StartHook g_start_hook = nullptr;
 }  // namespace
 
 State& state() { return g_state; }
 StepHook& step_hook() { return g_hook; }
 StepHook& step_end_hook() { return g_end_hook; }
+StartHook& start_hook() { return g_start_hook; }
 
 bool on() { return zfix::fixed_clock_on(); }
 
@@ -27,6 +29,7 @@ void start(bool fresh) {
   State& s = g_state;
   s.owed = 0;
   if (fresh) s.steps = 0, blend_forget();
+  if (fresh && g_start_hook) g_start_hook();
   s.total = ztimer::state().total_scaled;
 }
 
