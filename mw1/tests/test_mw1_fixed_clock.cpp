@@ -1,6 +1,7 @@
 // The fixed game clock in the Remake (BT-48, docs/fixed-clock.md, The MW1 Remake): mw1 is Pirate's Moon's game main, so
 // the clock, its switch and --step-state are the engine's; this runs them on a Remake battle. Built into
 // mw3pmsdltests (mw1/CMakeLists.txt), on its program helpers, as test_mw1_kit_menu.cpp.
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -43,6 +44,7 @@ TEST(mw1_fixed_clock_same_state_at_any_rate) {
         {{"MW1_SEED", "7"}, {"MW1_SCREEN", "mission"}}, &code, 400, MW1_BIN);
     const size_t at = text.find("mw3: state after 600 steps\n");
     *digest = at == std::string::npos ? std::string() : text.substr(at);
+    digest->resize(std::min(digest->size(), digest->find('\n', digest->find("hash ")) + 1));  // BT-51: to the hash line
     const size_t hash = digest->find("hash ");
     std::printf("--frame-ms %s, clock %s: %s (exit %d)\n", ms, on ? "on" : "off",
                 hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), code);
