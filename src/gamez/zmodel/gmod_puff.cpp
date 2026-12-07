@@ -300,7 +300,7 @@ void puff_tick() {
   else if (w.angle >= kTwoPi)
     w.angle = w.angle - kTwoPi;
   // FIX (B): the exe steps the speed by up to accel a frame; per 1/30 s here (puffers.md).
-  const float step = zfix::options().per_second ? w.accel * dt * zfix::kReferenceFps : w.accel;
+  const float step = zfix::step_fixes() ? w.accel * dt * zfix::kReferenceFps : w.accel;
   w.speed = (rand_unit() * 2.0f - 1.0f) * step + w.speed;
   if (!(w.speed >= 0.0f)) {
     w.angle = w.angle - -kPi;  // turned round, not wrapped again
@@ -324,7 +324,7 @@ void puff_tick() {
       // FIX (B): the exe's table truncates to steps of 1/51, so no drag at all
       // above ~51 fps for friction 1; e^-x computed here (puffers.md).
       const float x = ztimer::state().dt * q.friction;
-      const float f = zfix::options().per_second ? (x > 5.0f ? 0.0f : x < 0.0f ? 1.0f : std::exp(-x))
+      const float f = zfix::step_fixes() ? (x > 5.0f ? 0.0f : x < 0.0f ? 1.0f : std::exp(-x))
                                                  : zmth::exp_neg(x);
       for (int c = 0; c < 3; ++c) {
         const float target = w.current[c] * q.wind_factor;

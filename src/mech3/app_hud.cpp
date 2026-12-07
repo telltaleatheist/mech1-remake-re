@@ -1031,6 +1031,9 @@ void program_hud_update(float dt) {
   if (Mech* m = program_view_mech()) hud_handoff(*m, dt);
   else if (void* t = program_view_target()) program_vehicle_hud(t, dt);
 }
+void program_hud_step(float dt) {
+  if (Mech* m = program_view_mech()) hud_step(*m, dt);
+}
 
 void program_hud_force_over(bool on) { g_hooks.force_over = on; }
 

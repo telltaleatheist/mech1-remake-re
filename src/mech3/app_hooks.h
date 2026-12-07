@@ -681,6 +681,10 @@ class Engine : public zgame::AppHooks {
     return nullptr;
   }
   virtual void hud_update() { unported("0x0040fac0", {}); }
+  // Ours (BT-47, upgrades/clock): under the fixed clock, each step: the step's frame time into the modules' copies
+  // of it, and the HUD frame's play part (the missile lock and the aim at the reticle; its drawing stays per frame).
+  virtual void step_sync() {}
+  virtual void hud_step(float dt) { (void)dt; }
   // The GameZ Interpreter console on the script object (operator new 0x71c, 0x005960a0; debug command 0xa3).
   virtual Handle interp_console_new(Handle script) { return unported("0x005960a0", {script}); }
   virtual void hud_draw() { unported("0x0040e4b0", {}); }

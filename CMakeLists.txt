@@ -277,6 +277,8 @@ add_library(mw3core STATIC
   src/mech3/game_editor_tree.cpp
   src/mech3/game_editor_vehicles.cpp
   src/upgrades/sounds/menu_sounds.cpp
+  src/upgrades/clock/clock_check.cpp
+  src/upgrades/clock/fixed_clock.cpp
   src/upgrades/lance/repair_wait.cpp
   src/upgrades/lance/order_log.cpp
   src/upgrades/editor/ddx.cpp

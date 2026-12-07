@@ -17,6 +17,9 @@ struct State {
   float total_scaled = 0.0f; // 0x0072c530
   float raw_dt = 0.0f;       // 0x0072c534
   float total_raw = 0.0f;    // 0x0072c538
+  // Ours (BT-47): the clock in nanoseconds and this pass's share, for the fixed clock (fixed_clock.h).
+  uint64_t prev_ns = 0;
+  uint64_t raw_ns = 0;
 };
 
 State& state();

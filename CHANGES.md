@@ -57,6 +57,13 @@ it is clear what the designers meant.
 - **A vehicle driving over burning ground no longer crashes the game.** When a tank's collision check touched a floor marked as fire, the original wrote into memory it should not have and could crash.
 - **A vehicle gun's pitch limit is worked out with the right length.** The original's function for putting an aim on a vehicle gun's top or bottom angle used the wrong length (a slip of one letter), so the result missed the limit. Nothing in the game uses that result (the AI aims with the unclipped direction), so this changes nothing you can see; it matters only if a mod or later code relies on it.
 - **A vehicle with chassis pitch settings and no roll settings keeps its pitch.** The original zeroed the pitch values when the roll values were missing (a copy slip). No vehicle in the game has either setting, so this only matters for modded vehicles.
+- **A fixed game clock, to try (off for now).** With `fixedclock=1` in
+  mw3.cfg, or `--fixed-clock` for one run, a mission's game runs in steps of
+  exactly 1/30 of a second, the pace the original was made at, however fast
+  your screen draws: walking, jets, falls, heat, weapons, turrets and the
+  missile lock then play as the original did at 30 fps, at any frame rate.
+  It stays off until it has been played; `--no-fixed-clock` turns it off for
+  a run.
 - **Lava heats the same at any frame rate.** The original added heat on
   every frame a foot touched lava, so a faster computer cooked you faster
   (1.5 heat a second at 30 fps, over 7 at 144). It is now 1.5 a second

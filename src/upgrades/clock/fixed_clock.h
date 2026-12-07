@@ -1,0 +1,37 @@
+#pragma once
+#include <cstdint>
+
+// Ours (BT-47, docs/fixed-clock.md): a mission's logic in steps of exactly 1/30 s, the exe's 30 fps frame, however
+// fast it is drawn. The Core frame (mech3/app_states.cpp) runs the steps owed, then draws once. Only the frame time,
+// the counters and the random sequence the steps and the drawing see live here; no game code.
+namespace fclock {
+
+constexpr float kStep = 1.0f / 30.0f;
+constexpr uint64_t kStepUnits = 1000000000u;  // what is owed is counted in nanoseconds x 30: one step exactly
+
+struct State {
+  uint64_t owed = 0;      // nanoseconds x 30 not yet stepped
+  uint64_t steps = 0;     // steps run since the clock started
+  float total = 0;        // the step clock: ztimer's totals while it runs
+  float draw_dt = 0;      // this pass's frame time, for the drawing
+  float draw_raw = 0;
+  bool frame = false;     // a Core frame is running stepped: the flip leaves the step counter alone
+  bool drawing = false;   // its drawing
+};
+State& state();
+
+bool on();             // the switch (zfix fixed_clock), never on the probes' path
+void start(bool fresh);  // a mission entered or returned to: nothing owed, the step clock from ztimer's totals;
+                         // `fresh` (its start) counts the steps from 0
+int begin_frame();     // the steps due this pass (at most 4: ztimer's longest frame, 0.125 s)
+void begin_step();     // ztimer's frame time and totals the step's
+void end_step();       // the step counted ([0x0072f338] counts steps)
+void begin_draw();     // ztimer's frame time the pass's, the random numbers the drawing's own
+void end_frame();
+float alpha();         // how far the clock is into the next step, 0..1 (for the blending, BT-49)
+
+// For the tests (the same-state run): called at the start of each step with its number, from 1.
+using StepHook = void (*)(uint64_t step);
+StepHook& step_hook();
+
+}  // namespace fclock

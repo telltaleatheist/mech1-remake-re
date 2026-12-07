@@ -19,6 +19,7 @@
 #include "mech3/mech_objective.h"
 #include "mech3/message_panel.h"
 #include "mech3/options.h"
+#include "upgrades/clock/fixed_clock.h"
 
 #pragma STDC FP_CONTRACT OFF
 
@@ -2942,6 +2943,13 @@ void HudReticle::update(float dt) {
   Hud* h = static_cast<Hud*>(source);
   if (h && h->mech && hud_hooks().mech_dead(h->mech) && h->active == 0) return;
   if (zoom.flags & ztwod::kHidden) Image::update(dt);
+  if (!fclock::state().drawing) step(dt);  // ours (BT-47): the step's under the fixed clock
+}
+
+// 0x004441a0's timers (the lock's), split out for the fixed clock (BT-47).
+void HudReticle::step(float dt) {
+  Hud* h = static_cast<Hud*>(source);
+  if (h && h->mech && hud_hooks().mech_dead(h->mech) && h->active == 0) return;
   lock_timer -= dt;
   if (lock_timer < 0.0f) lock_timer = 0.0f;  // [0x005c007c]
   locked_for = lock == 3 ? locked_for + dt : 0.0f;  // ours (the shots' log)
@@ -3463,10 +3471,21 @@ void Hud::update(float dt) {
   timer.update(dt);
   objectives.update(dt);
   radar.update(dt);
-  if (reticle.state == 5) h.reticle_aim_state(&reticle, h.reticle_over_target(&target, reticle.get_x(), reticle.get_y()));
+  const bool stepped = fclock::state().drawing;  // ours (BT-47): the lock is the step's (Hud::step)
+  if (reticle.state == 5 && !stepped)
+    h.reticle_aim_state(&reticle, h.reticle_over_target(&target, reticle.get_x(), reticle.get_y()));
   reticle.update(dt);
-  reticle.state = 5;
+  if (!stepped) reticle.state = 5;
   h.network_hud();
+}
+
+// Ours (BT-47, docs/fixed-clock.md): under the fixed clock, 0x0043c820's play part once a step: the missile lock
+// (0x00443d20) and its timers (0x004441a0's); the reticle shows the last step's state.
+void Hud::step(float dt) {
+  if (!mech) return;
+  HudHooks& h = hud_hooks();
+  h.reticle_aim_state(&reticle, h.reticle_over_target(&target, reticle.get_x(), reticle.get_y()));
+  reticle.step(dt);
 }
 
 }  // namespace mech3

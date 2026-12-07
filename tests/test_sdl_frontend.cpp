@@ -3551,6 +3551,52 @@ bool waited(pid_t pid, int* status, int seconds = 120) {
 }
 }  // namespace
 
+// BT-47 (docs/fixed-clock.md): under the fixed clock the game is the same at any frame rate. c1m1 from its start
+// with the controls scripted by step (--step-state: throttle, turns, jump jets, fire, twist), drawn at 15, 30, 59 and
+// 143 frames a second (--frame-ms 67: two steps a frame; 7: a step every four or five frames): after 600 steps (20
+// s) every mech's matrix, velocity, heat, fuel, coolant, throttle, parts and reloads, the mission clock and the
+// game's random seed are the same to the bit. The control: the switch off, 33 and 7 end apart.
+TEST(sdl_program_fixed_clock_same_state_at_any_rate) {
+  if (!have_fonts()) return;
+  const auto run = [](const char* ms, bool on, std::string* digest) {
+    const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_fixed_clock_" + ms + (on ? "" : "_off");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string log = dir + "/out.txt";  // not mw3.log: the program's own log in its write dir
+    int status = 0;
+    const bool ended = waited(spawn_mw3({"--mission", "c1m1", on ? "--fixed-clock" : "--no-fixed-clock", "--step-state",
+                                         "600", "--frame-ms", ms, "--seed", "1999", "--frames", "1000000", "--nosound",
+                                         "--hidden", "--write-dir", dir},
+                                        log),
+                              &status, 180);
+    std::string text;
+    if (FILE* f = std::fopen(log.c_str(), "r")) {
+      char buf[4096];
+      for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) text.append(buf, n);
+      std::fclose(f);
+    }
+    const size_t at = text.find("mw3: state after 600 steps\n");
+    *digest = at == std::string::npos ? std::string() : text.substr(at);
+    const size_t hash = digest->find("hash ");
+    std::printf("--frame-ms %s, clock %s: %s (status %d)\n", ms, on ? "on" : "off",
+                hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), status);
+    if (hash == std::string::npos) std::printf("%s\n", text.substr(text.size() > 1500 ? text.size() - 1500 : 0).c_str());
+    return ended && WIFEXITED(status) && WEXITSTATUS(status) == 0 && hash != std::string::npos;
+  };
+  std::string d33, d67, d17, d7, off33, off7;
+  EXPECT(run("33", true, &d33));
+  EXPECT(d33.find("mech 1:") != std::string::npos);  // the player and the mission's other mechs
+  EXPECT(run("67", true, &d67));
+  EXPECT(run("17", true, &d17));
+  EXPECT(run("7", true, &d7));
+  EXPECT(d67 == d33);
+  EXPECT(d17 == d33);
+  EXPECT(d7 == d33);
+  EXPECT(run("33", false, &off33));
+  EXPECT(run("7", false, &off7));
+  EXPECT(off33 != off7);
+}
+
 // The program confines its names (zutl::Mounts::confined): a dialog named
 // "..\\secret.zrd" is refused though the file sits beside the write dir, and
 // The log says so; a dialog the game has still loads.

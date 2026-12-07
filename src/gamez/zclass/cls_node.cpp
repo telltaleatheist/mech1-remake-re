@@ -17,6 +17,7 @@
 #include "gamez/zclass/sound.h"
 #include "gamez/zerror/zerr.h"
 #include "gamez/zmodel/gmod_const.h"
+#include "gamez/zutil/zfix.h"
 #include "platform/platform.h"
 
 namespace zcls {
@@ -29,6 +30,7 @@ platform::Alert* g_alert = nullptr;
 
 NodePool& nodes() { return g_pool; }
 Frames& frames() { return g_frames; }
+uint32_t draw_frame() { return zfix::fixed_clock_on() ? g_frames.drawn : g_frames.frame; }
 
 // Mech3.exe 1.2 @ 0x004f8f20
 int32_t frames_reset() {

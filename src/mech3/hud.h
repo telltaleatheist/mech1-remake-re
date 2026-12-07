@@ -502,6 +502,7 @@ class HudReticle : public ztwod::Image {
   void draw3d(float dt) override;    // +0x28  0x00444230: the zoom window's
   void reset();                      // 0x00443cc0
   void update(float dt) override;    // +0x24  0x004441a0: the zoom, then itself while the zoom is away
+  void step(float dt);               // ours (BT-47): its lock timers, each fixed-clock step
   // 0x004445f0: at the display's centre plus (fx, fy) of its half size, the
   // aim worked out, the zoom window following.
   void place(float fx, float fy);
@@ -1079,6 +1080,7 @@ class Hud : public ztwod::Layer {
   bool power_down();             // 0x0043bb20: true when it was on
   void power_up(uint8_t saved);  // 0x0043bb50
   void update(float dt) override;    // +0x00  0x0043c820: the HUD's frame
+  void step(float dt);               // ours (BT-47): its play part, each fixed-clock step
   void draw3d(float dt);             // 0x0043c6b0: the Direct3D pass (from the mech's 0x0041cd90)
   void data_update(float dt);        // 0x0043c390: the game's numbers into the pieces (from 0x0040f8d0)
   void reset();                      // 0x0043be10

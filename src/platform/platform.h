@@ -15,6 +15,9 @@ class Clock {
   virtual ~Clock() = default;
   virtual uint32_t ticks_ms() = 0;
   virtual void sleep(uint32_t ms) { (void)ms; }  // Sleep()
+  // Ours (BT-47): the same clock in nanoseconds, for the fixed clock's steps; 0 for none (ztimer then takes
+  // ticks_ms's, so a clock is read once a frame).
+  virtual uint64_t ticks_ns() { return 0; }
 };
 
 // Stands in for the CD drive behind MCI "cdaudio". Plays one audio file at a time

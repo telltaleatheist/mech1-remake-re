@@ -63,8 +63,13 @@ struct Frames {
   uint32_t expiry = 0;             // 0x0073f3a8
   uint32_t update_frame = 1;       // 0x005e9e2c
   int32_t frozen = 0;              // 0x0060b94c
+  // Ours (BT-47): the flips, counted always. Under the fixed clock `frame` counts its steps (the logic's clock) and
+  // the drawing's once-a-frame guards read this (draw_frame).
+  uint32_t drawn = 0;
 };
 Frames& frames();
+// The counter the drawing's once-a-frame guards read: the flips under the fixed clock, else the exe's [0x0072f338].
+uint32_t draw_frame();
 // The frame counter reset to 1 and the stamps unfrozen; 0. Nothing calls it (ported for preservation).
 int32_t frames_reset();            // 0x004f8f20
 

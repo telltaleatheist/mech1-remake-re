@@ -1061,7 +1061,7 @@ float scroll_step(float d, float lo, float hi) {
 // nothing on its axis.
 int model_scroll_tick(Model* m) {
   if (!m) return -1;
-  const uint32_t frame = zcls::frames().frame;
+  const uint32_t frame = zcls::draw_frame();  // ours (BT-47): the flips under the fixed clock
   if (hget<uint32_t>(*m, 0x30) == frame) return 0;
   hput<uint32_t>(*m, 0x30, frame);
   const float su = hget<float>(*m, 0x28), sv = hget<float>(*m, 0x2c);
