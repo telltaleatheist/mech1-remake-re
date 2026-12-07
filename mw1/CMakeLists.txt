@@ -68,7 +68,7 @@ add_test(NAME mw1tests COMMAND mw1tests)
 # The setup kit's in-game menu in mw1 (its name, report page, releases; over the mech bay's pass), on the in-game menu
 # helpers of Pirate's Moon's SDL tests: built into mw3pmsdltests, which starts mw1 for them.
 if(TARGET mw3pmsdltests)
-  target_sources(mw3pmsdltests PRIVATE tests/test_mw1_kit_menu.cpp tests/test_mw1_old_installs.cpp)  # + the Remake's old installs (mw1_old_installs.h)
+  target_sources(mw3pmsdltests PRIVATE tests/test_mw1_kit_menu.cpp tests/test_mw1_old_installs.cpp tests/test_mw1_fixed_clock.cpp)  # + the Remake's old installs (mw1_old_installs.h)
   target_compile_definitions(mw3pmsdltests PRIVATE MW1_BIN="$<TARGET_FILE:mw1>" MW1_TEST_MW3_DIR="${MW3_GAME_DIR}")  # MW3_GAME_DIR is PM's there
   add_dependencies(mw3pmsdltests mw1)
 endif()
@@ -250,4 +250,10 @@ if(TARGET mw1)
                      DEPENDS ${MW3RE_DIR}/assets/launcher/badge_mw1.png)
   add_custom_target(mw1_badge DEPENDS ${MW1_BADGE_OUT})
   add_dependencies(mw1 mw1_badge)
+endif()
+# The fixed game clock off in every test here unless a test names it (BT-48), as tests/main.cpp sets it for the
+# programs the C++ suites start: the scripts check the path they were written for.
+get_directory_property(MW1_TESTS TESTS)
+if(MW1_TESTS)
+  set_tests_properties(${MW1_TESTS} PROPERTIES ENVIRONMENT "MW3_CLOCK_DEFAULT=0")
 endif()

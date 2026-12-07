@@ -214,6 +214,9 @@ MouseInfo* mouse_info();               // 0x0051b7b0
 void mouse_poll(bool callbacks);       // 0x0051b7c0
 int32_t mouse_read(bool callbacks);    // 0x0051b7d0
 void mouse_integrate();                // 0x0051b910
+// Ours (BT-50, docs/fixed-clock.md): the mouse as the next read would leave it (its place, its scaled motion), from
+// the host's motion so far (platform::Input::mouse_pending), nothing read or changed. False: none.
+bool mouse_preview(MouseInfo* out);
 int32_t mouse_copy(MouseInfo* out);    // 0x0051ba60: the last read's result
 void mouse_reset();                    // 0x0051ba80
 uint32_t set_mode(uint32_t mode);      // 0x0051bae0: the old one

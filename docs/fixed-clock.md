@@ -1,0 +1,197 @@
+# The fixed game clock (BT-47)
+
+Mech3.exe moves the game once per drawn frame, by that frame's time. The per-second fixes (`zfix per_second`,
+fixes.md, Frame rate) scale each per-frame step so play is close to 30 fps at any rate, but not the same: a
+step scaled by dt is not the step the exe takes at 1/30 s, and anything not yet found still follows the frame
+rate. The fixed clock runs a mission's game logic in steps of exactly 1/30 s, the exe's 30 fps frame, however
+fast the game is drawn. At any frame rate the game then plays as the exe at 30 fps.
+
+Ours, in `upgrades/clock/fixed_clock.*` and the Core state's frame (`mech3/app_states.cpp`, `frame_stepped`).
+**On by default** since BT-50: `mw3.cfg` `fixedclock=0` turns it off, `--no-fixed-clock` / `--fixed-clock` for a
+run (the command line, then mw3.cfg, then the default; the log's `mw3: game clock:` line says which and why).
+`zfix::fixed_clock_on()` (it needs `fixed`, so the probes never see it). The library's own default stays off, and
+the test binaries start every program with `MW3_CLOCK_DEFAULT=0` (`tests/main.cpp`), which makes the program's
+default off: the tests written before keep the path they were written for, and a test that wants the clock names
+it. `sdl_program_clock_default_and_what_names_it`.
+
+## The clock
+
+- ztimer keeps the time between passes as whole nanoseconds too (`raw_ns`, from `Clock::ticks_ns`, SDL's
+  counter), beside its float seconds.
+- What is owed is counted in nanoseconds x 30; each 10^9 is one step. No float drift: 30 steps a second, exactly.
+- A pass's time is capped as ztimer caps a frame (`max_dt`, 0.125 s): a stall slows the game rather than piling
+  up steps (at most 3 or 4 a pass).
+- ztimer's totals (`total_scaled`, `total_raw`) are the step clock for the whole pass, the steps and the drawing:
+  the sound's cue times and zWeapon's net clock read `total_raw`, and both are now the step's. The campaign
+  chain's stall check reads the same.
+- Entering a mission starts the clock from nothing owed and step 0; returning from the pause screen starts it
+  from nothing owed.
+
+## The Core frame split (0x00481e70)
+
+Each step: ztimer's dt 1/30 s; the mech, weapon and hit copies of the frame time (`sync_frame_step`); the mission
+clock; the input poll and the cursor; the network poll; the action lists (0x004f7d80: every mech, AI, weapon,
+shot); sensors, missions, the pilot; the HUD's play part (below). Then once: ztimer's dt is the drawn frame's,
+and the sound, the camera, the scene walk, the weather, the HUD, the message box and the flip run as before.
+
+The exe's frame counter [0x0072f338] counts steps under the clock: the game reads it (a turret's turn by
+`frame % n`, the static stamps, the net's collision window, zAInet, zWeapon). The drawing's once-a-frame guards
+(the material cycle 0x005376c0, the UV scroll 0x00541ad0 and Pirate's Moon's own 0x00547ab0, the sound listener 0x004f4370) read a drawn-frame counter instead
+(`zcls::draw_frame()`), so they run once a drawn frame as before.
+
+## The HUD
+
+The missile lock (0x00443d20 from Hud::update 0x0043c820), its timers (HudReticle::update 0x004441a0) and the
+torso's aim at the reticle's point (0x0041bd80 from 0x0041cd40) are play, not drawing. Under the clock they run
+once a step (`Hud::step`, `hud_step`); the drawn HUD shows the last step's lock. The reticle's pick already runs
+in the mech's own update.
+
+## Random numbers
+
+The game and its drawing share one CRT generator. Under the clock the drawing (weather, sound groups, the 2D
+primitives' tint, the HUD's static) draws from its own sequence (`crt::rand_draw_stream`), so the game's sequence
+is the same at any frame rate.
+
+## What the review asked to check
+
+- **World matrices with several steps a frame.** A node's world matrix is cached and marked dirty when it moves
+  (Object3d +0x60, node flag 0x80000, data flag 0x20); any read recomputes it. Nothing in the game reads a value
+  only the scene walk refreshes: the walk's drawn flag 0x80000000 is read by the animation tick for anim def flag
+  4 only, which no shipped anim.zbd sets, and the hit queries' detail test reads the model's own LOD data. So no
+  transform walk between steps; the same-state test runs at 15 fps (two steps a frame) to show it.
+- **Random numbers.** Above.
+- **The mouse.** The poll runs once a step, so the counts are read and cut toward zero once a step (the fraction
+  carried, fixes.md, Slow mouse motion). At 30 fps that is one read a drawn frame, as without the clock; above 30
+  fps the counts of several frames are read together, and the total motion is the same.
+- **Raw time readers.** Above: the sound's cue times, zWeapon's net clock and the campaign chain's stall check now
+  see the step clock.
+
+## The per-second fixes under the clock
+
+At 1/30 s most per-second fixes give the exe's value to the bit (the throttle, the jets, the gait, falls, the
+ground probes' pushes, the beam recharge, `exp_neg_dt`, the support rise). Five do not, and take the exe's own
+form while the clock is on (`zfix::step_fixes()`): lava heat (0.05 a step), smoke wind (`random_accel` a step) and
+drag (the e^-x table), the turrets' turn (`frame % n`, the step counter), and the ground probes' landing. The
+fixes for what is drawn once a frame (rain and snow, the message panel, the HUD's static, the coolant gauge, the
+pocket, and the menus outside a mission) keep `per_second`. With the clock off everything is as before.
+
+## The test
+
+`mw3 --step-state N` holds the player's controls by step number (throttle, turns, jets, fire, twist) and prints
+the game's state after N steps: every mech's matrix, velocity, heat, fuel, coolant, throttle, torso angles, the
+pointer's place, parts and reloads,
+the mission clock and the game's random seed, as hex bits, with a hash. `sdl_program_fixed_clock_same_state_at_any_rate`
+runs c1m1 for 600 steps at `--frame-ms` 67, 33, 17 and 7 and checks the four are the same to the bit; with the
+switch off, 33 and 7 differ.
+
+## The drawing between steps (BT-49)
+
+Drawn as they are, the steps would show motion at 30 Hz on a faster screen. The drawing shows the world between the
+last two steps instead, `alpha` of the way from the one before to the last (`fclock::alpha()`, how far the clock is
+into the next step), so what is drawn is up to a step behind the game.
+
+- After each step (`end_step`), `blend_snapshot` keeps every live node's own place: an object3d's local matrix
+  (data +0x30), a camera's place and euler angles (+0x14, +0x20) or its matrix (+0x80 with +0x10 bit 1). A slot
+  is live unless it is on the pool's free list (the live bit is set only for nodes read from the world file).
+- Before the drawing, `blend_apply` writes prev + (cur - prev) x alpha into each node that moved (a camera's angles
+  the short way round) and marks its subtree's world matrices stale (0x004fb600), so the walk, the shadows and the
+  camera are made from the drawn places. A lerp of a 3x4 is close enough for a step's turn.
+- Not blended, drawn where they are: a node more than 50 m from where it was a step before (placed, respawned), a
+  slot made again since the step (`Node::serial`, new at each node_alloc), a node changed since the step.
+- After the drawing, `blend_restore` puts each step's place back (unless the drawing itself moved the node, which
+  then keeps the drawing's), marks the subtrees stale again, and the player's camera is made again from them
+  (`view_settle`, 0x004b51f0): the HUD's camera place reads it. Every step checks no drawing is applied (an assert).
+- Smoke, fire and sparks are not nodes: each particle keeps its position a step before (`Particle::last`, set when
+  it is made and each tick) and is drawn between the two.
+- `--no-blend` draws the steps as they are; `--blend-at X` draws every frame at X between them (the shots).
+
+Checked: the same-state test's four rates still end in the same state to the bit with blending on; shots in a
+turn at alpha 0, 0.5 and 1 (1 the same as `--no-blend` to the pixel, 0.5 between); a run on the real clock drew
+about 190 frames a second while the mission clock ran 30 steps a second.
+`fixed_clock_blend_draws_between_steps_and_puts_the_steps_back`.
+
+## The aim between steps (BT-50)
+
+With the world drawn up to a step behind, the mouse would move the aim 30 times a second and a frame or two late.
+So the drawing shows what the mouse has done since the last step, as the next step will take it, without taking
+it: the motion stays in the input for that step to read, so the step's result is the same with the preview on or
+off.
+
+- The platform's `mouse_pending` gives what the next `mouse_state` will give (the motion unrounded and in whole
+  counts); with the Mac's raw source its counts come in at once and the read counts them as got.
+  `zin::mouse_preview` runs `mouse_integrate`'s arithmetic on it: the place and the scaled motion the next read
+  will leave, nothing changed.
+- Mouse mode 2 (the default: the pointer, `PlayerControls::view` 2): the reticle is drawn where the next step
+  places it (`preview_pointer`, the axes' value as `read_axes` takes it), only the sprite and its zoom window,
+  nothing aimed (`HudReticle::preview_at`); after the drawing it goes back (`preview_end`). The aim and the lock
+  stay the step's.
+- Modes 0 and 3 (the mouse's rates turn the torso) with PRECISE MOUSE: the torso's yaw and pitch the next step
+  reaches (`preview_turn`, `Torso::preview_angles`: the mouse's motion x `kMouseYaw` / `kMousePitch`, the slow
+  factor, the def's limits at +0x174..+0x17c; the torso's `max_yaw` ends each update as the free look's limit).
+  The torso is drawn at the last step's angles plus that, not between the last two steps: its node (rot x the turn
+  x the rest, 0x004659c0) and the cockpit camera (the mech's orientation x the turn, its place swung round the
+  torso's with it, 0x00421e40) are turned from the blended angles to the previewed ones (`program_aim_preview`;
+  `program_aim_step` keeps the torso's angles after each step), held by the blend (`blend_hold`, `blend_held`)
+  and put back with it. Drawing at the step's angles plus the motion keeps it continuous across a step: the step
+  lands where the last drawing showed it. With the eased mouse, a stick or a held twist key the torso eases, and
+  the blend draws that smooth; the free look (mode 1) is not previewed.
+- `--no-aim-preview` draws without it.
+
+Checked: `sdl_program_aim_preview_never_changes_the_step` (`--step-state`'s mouse moves the pointer, then the torso
+in mode 0, 1,242 drawings previewed: the same state after 600 steps on and off, at 7 and 17 ms frames). Shots at
+`--blend-at 1`: the torso's previewed yaw equals the next step's to 5 digits; a previewed frame is within 2 px of
+the next step's (17 px a step), the cockpit with it; the reticle in mode 2 is drawn at the next step's place. The
+same-state digest now has the torso's yaw and pitch and the pointer's place.
+
+## The MW1 Remake (BT-48)
+
+The same clock, switch and default: `mw1` runs Pirate's Moon's game main, and its `mw3.cfg` (in the Remake's own
+folder) takes `fixedclock=0`. What the Remake's engine adds to MechWarrior 3's was checked against the rules above.
+
+Pirate's Moon's code, which the Remake plays on:
+
+- Its UV scroll (0x00547ab0, its own model code) reads the drawn-frame counter, as MW3's.
+- Its model lights' blink (draw_model_lights) runs in the drawing by the drawn frame's time; a hit's animation
+  (0x0051b340) starts from the step's time.
+- Its fade from black (0x00484530, 0x004838b0) is drawing, stepped by the drawn frame's time; its Core frame is
+  MW3's order with drawing added (the fade, the console's close), so nothing more moves into the steps.
+- Its random draws in the drawing (the HUD's static kinds, 0x005e28b0) take the drawing's sequence; the others are
+  play in the steps, the world's load (the clutter, 0x00512000) or the menus.
+- What reads the frame counter as play stays on the step's: the shot's first move (0x005a6d3c), the collision
+  expiry, the static bake (as MW3's).
+- Its per-second fixes (the HUD's static, the 0.75 and 0.1 steps, the throttle's 0.6, the load stress) take
+  `frame_steps`, 1 at a step: the exe's values.
+- Its object3d is MW3's (class 5, data 0x90, the local matrix at +0x30), so the blend takes its nodes as they are.
+- Its AI (on unless `PM_AI=0`) is its own, not MW3's: the brains run from the entities' updates in the action lists,
+  so in the steps. Its times are the mission clock (`now`, [0x0062da90]: the attackers' memory, the drive's waits and
+  timeouts, the aim scan) and the game clock ([0x008c1b50], ztimer's total, the step's under the clock). Its frame
+  counts are the frame counter's, a step each under the clock as the exe's at 30 fps: a turret's turn to pick a
+  target (the frame number over the turrets made), the network stamp, the field base dock's waits, the shared
+  collision. No AI file reads ztimer's frame time or a wall clock.
+- A mission starts from what the menus and the load left, as in the exe: the frame counter (a turret's turn to pick,
+  the frame number over the turrets) and the game clock's total (the step clock starts from ztimer's). A turret's
+  next shot is that clock plus its rate, and a rate of whole steps (0.2 s) lands on the edge of a step, where the
+  float sum of a different start rounds to the step before or after. So the same mission played at two frame rates
+  parts once a turret picks or fires; with both set alike at the start, Pirate's Moon's c1m1 300 s fight at 33 and 7 ms ends the
+  same to the shot and the metre.
+
+The Remake's own:
+
+- The pause's picture (mw1/FIXES.md item 83): Escape draws the frame once more without moving the world. Under the
+  clock the drawing moves nothing anyway, and the camera is still made from the drawn places, so the picture is the
+  frame the player saw.
+- The screens' fade (mw1/FIXES.md item 52) steps once a frame shown by the frame's time, and runs on every frame
+  shown, a battle's too. It counted frames by the frame counter, which in a battle under the clock moves only with a
+  step: at 144 Hz a fade there went at about a fifth of its pace. It counts the drawn frames (`zcls::draw_frame`).
+- MASC's heat, the damage scale and the lance's orders are play in the steps; the hub, the briefing's load screen,
+  the menus, the movies, the music and the model viewer are outside missions.
+- Its AI is Pirate's Moon's (above) with two of its own, the walk's wider cone under way (FIXES 110) and far sight:
+  both distances and angles, no clock and no frame count.
+
+The same-state test runs on a Remake battle: `mw1_fixed_clock_same_state_at_any_rate`.
+
+## Not yet
+
+Pirate's Moon and the MW1 Remake take the clock after it is played (BT-48). The free look's preview. The tests
+written before BT-50 run with the clock off (`MW3_CLOCK_DEFAULT=0`); a chosen set with it on comes after the
+playtest.

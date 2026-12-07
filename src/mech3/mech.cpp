@@ -267,7 +267,7 @@ void update_heat(Mech& m, float dt) {
   }
   // The exe adds 0.05 a frame. FIX (B): 0.05 per 1/30 s (docs/heat.md, Frame rate).
   if (m.foot(0)->soil == kLava || m.foot(1)->soil == kLava)
-    m.heat_added += zfix::options().per_second ? dt * (0.05f * zfix::kReferenceFps) : 0.05f;
+    m.heat_added += zfix::step_fixes() ? dt * (0.05f * zfix::kReferenceFps) : 0.05f;
   m.heat_dissipation *= heat_sink_rate(m);  // Ours: upgrade hook (src/upgrades/kits): HeatSinks::rate, the kits' sinks too
   m.heat_dissipation *= cheat_rate(&m == g_world.mission_player);  // ours: operation cwal (cheats.h)
 

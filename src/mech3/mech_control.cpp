@@ -309,6 +309,31 @@ float AxisBinding::delta(const void* j, const void* m) const {
              scale + offset;
 }
 
+// Ours (BT-50, docs/fixed-clock.md): in views 0 and 3 with PRECISE MOUSE, the torso's turn (radians) the next
+// step takes from the mouse's motion so far, as read_axes and update take it (rate x dt); false while a twist or
+// pitch key is held, in the other views, or with the eased mouse (the blend draws that smooth).
+bool PlayerControls::preview_turn(float* yaw, float* pitch) const {
+  *yaw = *pitch = 0.0f;
+  const AxisBinding* ax = axis_table().axes;
+  if ((view != 0 && view != 3) || !zfix::precise_mouse_on() || ax[1].source < 9 || ax[2].source < 9) return false;
+  if (held(kTwistLeft) || held(kTwistRight) || held(kPitchUp) || held(kPitchDown)) return false;
+  zin::MouseInfo m;
+  if (!zin::mouse_preview(&m)) return false;
+  *yaw = ax[1].delta(nullptr, &m) * kMouseYaw;
+  *pitch = ax[2].delta(nullptr, &m) * kMousePitch;
+  return true;
+}
+
+// Ours (BT-50): in view 2, the pointer's place (the reticle's, look_x and look_y) after the next step's read.
+bool PlayerControls::preview_pointer(float* x, float* y) const {
+  const AxisBinding* ax = axis_table().axes;
+  zin::MouseInfo m;
+  if (view != 2 || ax[1].source < 9 || ax[2].source < 9 || !zin::mouse_preview(&m)) return false;
+  *x = ax[1].value(nullptr, &m);
+  *y = ax[2].value(nullptr, &m);
+  return true;
+}
+
 // Mech3.exe 1.2 @ 0x00427870. The bound axes: the turn, the throttle (its
 // sign flipped in reverse), and twist and pitch. With both on the mouse
 // (sources 9..11) they are motion turned into rates by the view state (+0x0c:

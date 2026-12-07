@@ -4069,6 +4069,147 @@ bool waited(pid_t pid, int* status, int seconds = 120) {
 }
 }  // namespace
 
+// BT-47 (docs/fixed-clock.md): under the fixed clock the game is the same at any frame rate. c1m1 from its start
+// with the controls scripted by step (--step-state: throttle, turns, jump jets, fire, twist), drawn at 15, 30, 59 and
+// 143 frames a second (--frame-ms 67: two steps a frame; 7: a step every four or five frames): after 600 steps (20
+// s) every mech's matrix, velocity, heat, fuel, coolant, throttle, parts and reloads, the mission clock and the
+// game's random seed are the same to the bit. The control: the switch off, 33 and 7 end apart.
+TEST(sdl_program_fixed_clock_same_state_at_any_rate) {
+  if (!have_fonts()) return;
+  const auto run = [](const char* ms, bool on, std::string* digest) {
+    const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_fixed_clock_" + ms + (on ? "" : "_off");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string log = dir + "/out.txt";  // not mw3.log: the program's own log in its write dir
+    int status = 0;
+    const bool ended = waited(spawn_mw3({"--mission", "c1m1", on ? "--fixed-clock" : "--no-fixed-clock", "--step-state",
+                                         "600", "--frame-ms", ms, "--seed", "1999", "--frames", "1000000", "--nosound",
+                                         "--hidden", "--write-dir", dir},
+                                        log),
+                              &status, 180);
+    std::string text;
+    if (FILE* f = std::fopen(log.c_str(), "r")) {
+      char buf[4096];
+      for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) text.append(buf, n);
+      std::fclose(f);
+    }
+    const size_t at = text.find("mw3: state after 600 steps\n");
+    *digest = at == std::string::npos ? std::string() : text.substr(at);
+    const size_t hash = digest->find("hash ");
+    std::printf("--frame-ms %s, clock %s: %s (status %d)\n", ms, on ? "on" : "off",
+                hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), status);
+    if (hash == std::string::npos) std::printf("%s\n", text.substr(text.size() > 1500 ? text.size() - 1500 : 0).c_str());
+    return ended && WIFEXITED(status) && WEXITSTATUS(status) == 0 && hash != std::string::npos;
+  };
+  std::string d33, d67, d17, d7, off33, off7;
+  EXPECT(run("33", true, &d33));
+  EXPECT(d33.find("mech 1:") != std::string::npos);  // the player and the mission's other mechs
+  EXPECT(run("67", true, &d67));
+  EXPECT(run("17", true, &d17));
+  EXPECT(run("7", true, &d7));
+  EXPECT(d67 == d33);
+  EXPECT(d17 == d33);
+  EXPECT(d7 == d33);
+  EXPECT(run("33", false, &off33));
+  EXPECT(run("7", false, &off7));
+  EXPECT(off33 != off7);
+}
+
+// BT-50: the fixed clock is on by default; a test run starts with MW3_CLOCK_DEFAULT=0 (tests/main.cpp), so the tests
+// written before keep their path, and what a test names wins: the command line, then mw3.cfg, then the variable.
+TEST(sdl_program_clock_default_and_what_names_it) {
+  if (!have_fonts()) return;
+  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_clock_default";
+  const auto run = [&](std::vector<std::string> flags, const char* cfg, const char* env) {
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    if (cfg)
+      if (std::FILE* f = std::fopen((dir + "/mw3.cfg").c_str(), "w")) std::fputs(cfg, f), std::fclose(f);
+    std::vector<std::string> args = {MW3_BIN, "--frames", "5", "--nosound", "--hidden", "--write-dir", dir};
+    args.insert(args.end(), flags.begin(), flags.end());
+    std::vector<char*> argv;
+    for (std::string& a : args) argv.push_back(a.data());
+    argv.push_back(nullptr);
+    std::vector<std::string> env_s;
+    for (char** e = environ; *e; ++e)
+      if (std::strncmp(*e, "MW3_CLOCK_DEFAULT=", 18) != 0) env_s.push_back(*e);
+    if (env) env_s.push_back(std::string("MW3_CLOCK_DEFAULT=") + env);
+    std::vector<char*> envp;
+    for (std::string& e : env_s) envp.push_back(e.data());
+    envp.push_back(nullptr);
+    const std::string out = dir + "/out.txt";
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, 1, out.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    posix_spawn_file_actions_adddup2(&fa, 1, 2);
+    pid_t pid = 0;
+    const int err = posix_spawn(&pid, MW3_BIN, &fa, nullptr, argv.data(), envp.data());
+    posix_spawn_file_actions_destroy(&fa);
+    int status = 0;
+    if (err || !waited(pid, &status, 60)) return std::string("no run");
+    std::ifstream in(out);
+    const std::string text((std::istreambuf_iterator<char>(in)), {});
+    std::string lines;  // every clock line: one per start, so a flag cannot land twice unseen
+    for (size_t at = 0; (at = text.find("mw3: game clock: ", at)) != std::string::npos; ++at)
+      lines += text.substr(at + 17, text.find('\n', at) - at - 17) + ";";
+    std::printf("  %s\n", lines.c_str());
+    return lines;
+  };
+  EXPECT(std::string(std::getenv("MW3_CLOCK_DEFAULT") ? std::getenv("MW3_CLOCK_DEFAULT") : "") == "0");
+  EXPECT(run({}, nullptr, "0") == "a step a frame (MW3_CLOCK_DEFAULT);");
+  EXPECT(run({}, nullptr, nullptr) == "fixed, 1/30 s steps (default);");
+  EXPECT(run({"--fixed-clock"}, nullptr, "0") == "fixed, 1/30 s steps (command line);");
+  EXPECT(run({"--no-fixed-clock"}, nullptr, nullptr) == "a step a frame (command line);");
+  EXPECT(run({}, "fixedclock=1\n", "0") == "fixed, 1/30 s steps (mw3.cfg);");
+  EXPECT(run({}, "fixedclock=0\n", nullptr) == "a step a frame (mw3.cfg);");
+  EXPECT(run({"--no-fixed-clock"}, "fixedclock=1\n", nullptr) == "a step a frame (command line);");
+}
+
+// BT-50 (docs/fixed-clock.md): the aim preview draws the mouse's motion since the last step (the reticle in mouse
+// mode 2, the torso and camera in mode 0 with PRECISE MOUSE) and never takes it: --step-state's script moves the mouse
+// in both modes, and the state after 600 steps is the same with the preview on and off, at 4 and at 2 drawings a step.
+TEST(sdl_program_aim_preview_never_changes_the_step) {
+  if (!have_fonts()) return;
+  const auto run = [](const char* ms, bool preview, std::string* digest, long* previews) {
+    const std::string dir =
+        std::string(MW3_TEST_TMP) + "/sdl_aim_preview_" + ms + (preview ? "" : "_off");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string log = dir + "/out.txt";
+    std::vector<std::string> args = {"--mission", "c1m1", "--fixed-clock", "--precise-mouse", "--step-state", "600",
+                                     "--frame-ms", ms, "--seed", "1999", "--frames", "1000000", "--nosound",
+                                     "--hidden", "--write-dir", dir};
+    if (!preview) args.push_back("--no-aim-preview");
+    int status = 0;
+    const bool ended = waited(spawn_mw3(args, log), &status, 180);
+    std::string text;
+    if (FILE* f = std::fopen(log.c_str(), "r")) {
+      char buf[4096];
+      for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) text.append(buf, n);
+      std::fclose(f);
+    }
+    const size_t p = text.find("mw3: aim previews ");
+    *previews = p == std::string::npos ? -1 : std::atol(text.c_str() + p + 18);
+    const size_t at = text.find("mw3: state after 600 steps\n");
+    *digest = at == std::string::npos ? std::string() : text.substr(at);
+    const size_t hash = digest->find("hash ");
+    std::printf("--frame-ms %s, preview %s: %s, %ld previewed (status %d)\n", ms, preview ? "on" : "off",
+                hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), *previews, status);
+    return ended && WIFEXITED(status) && WEXITSTATUS(status) == 0 && hash != std::string::npos;
+  };
+  std::string on7, off7, on17, off17;
+  long n_on7 = 0, n_off7 = 0, n_on17 = 0, n_off17 = 0;
+  EXPECT(run("7", true, &on7, &n_on7));
+  EXPECT(run("7", false, &off7, &n_off7));
+  EXPECT(run("17", true, &on17, &n_on17));
+  EXPECT(run("17", false, &off17, &n_off17));
+  EXPECT(n_on7 > 100 && n_on17 > 50);  // it drew the motion
+  EXPECT(n_off7 == 0 && n_off17 == 0);
+  EXPECT(on7 == off7);
+  EXPECT(on17 == off17);
+  EXPECT(on7 == on17);
+}
+
 // The program confines its names (zutl::Mounts::confined): a dialog named
 // "..\\secret.zrd" is refused though the file sits beside the write dir, and
 // The log says so; a dialog the game has still loads.

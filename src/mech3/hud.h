@@ -504,9 +504,13 @@ class HudReticle : public ztwod::Image {
   void draw3d(float dt) override;    // +0x28  0x00444230: the zoom window's
   void reset();                      // 0x00443cc0
   void update(float dt) override;    // +0x24  0x004441a0: the zoom, then itself while the zoom is away
+  void step(float dt);               // ours (BT-47): its lock timers, each fixed-clock step
   // 0x004445f0: at the display's centre plus (fx, fy) of its half size, the
   // aim worked out, the zoom window following.
   void place(float fx, float fy);
+  // Ours (BT-50, docs/fixed-clock.md): drawn at (fx, fy) as place puts it, nothing aimed, until preview_end.
+  void preview_at(float fx, float fy);
+  void preview_end();
   void aim();                        // 0x00444350: the ray through the reticle into the world
   void set_hit(const zwep::HitRecord* h, float d);  // 0x00444710
   void set_miss(const float* far_point, float far_z);  // 0x004446a0
@@ -524,6 +528,8 @@ class HudReticle : public ztwod::Image {
   int32_t lock = 0;                  // +0x950 the missile lock: 0 none, 1 acquiring, 2 waiting, 3 locked, 4 lost
   float lock_timer = 0.0f;           // +0x954 0.6 after a reset ([0x005e3a0c]); counts down in update
   float locked_for = 0.0f;           // ours: seconds the lock (state 3) has held, for the shots' log
+  bool previewed = false;            // ours (BT-50): preview_at's, and the place it keeps
+  int32_t kept_x = 0, kept_y = 0;
   void aim_state(bool over);         // 0x00443d20: the lock and the reticle's image
   uint32_t contacts_by_mesh(Mech* m, bool on, float reach_sq);  // Pirate's Moon 1.0 @ 0x00445c60
   void* source = nullptr;            // +0x958 (not set by the constructor)
@@ -1141,6 +1147,7 @@ class Hud : public ztwod::Layer {
   bool power_down();             // 0x0043bb20: true when it was on
   void power_up(uint8_t saved);  // 0x0043bb50
   void update(float dt) override;    // +0x00  0x0043c820: the HUD's frame
+  void step(float dt);               // ours (BT-47): its play part, each fixed-clock step
   void draw3d(float dt);             // 0x0043c6b0: the Direct3D pass (from the mech's 0x0041cd90)
   void data_update(float dt);        // 0x0043c390: the game's numbers into the pieces (from 0x0040f8d0)
   void reset();                      // 0x0043be10

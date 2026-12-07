@@ -35,6 +35,36 @@
     every node an animation names is in that world (an anim.zbd beside a world without its nodes crashes the mission as
     it starts), and every animation and model a weapon names is there.</p>
   <div id="gamez-check"><p>This check needs JavaScript.</p></div>
+  <h2 class="display" id="edit">Edit a world's models (own texture, copied weapons, bigger bullets)</h2>
+  <p>Drop in a world's gamez.zbd and pick what you want done, by weapon or node name: no hunting through
+    <code>nodes.json</code> and <code>models.json</code>. You get the edited <code>gamez.zbd</code> back,
+    and a list of everything that was changed, where, and why. (If you use <code>unzbd</code> and <code>rezbd</code>, the
+    JSON files go in and out too.)</p>
+  <div id="gamez-edit"><p>This tool needs JavaScript.</p></div>
+  <details class="ge-how">
+    <summary>How this works, and what a new texture name needs</summary>
+    <p>Everything runs in your browser; your files aren't uploaded. The edits are made on the JSON files
+      <code>unzbd</code> writes, following the recipes modders have worked out by hand. Nothing shared is ever edited:
+      a texture slot of its own means a new texture entry, a copy of the material and a copy of the model, and only the
+      node you picked points at the copies. When nodes are added, the chain of free node slots in
+      <code>nodes.json</code> is moved past them, so the game doesn't overwrite them. The page then runs the world check
+      above on the result.</p>
+    <p><strong>The texture's picture.</strong> A texture in <code>textures.json</code> is only a name. When a mission
+      loads, the game looks for a picture with that name (without the <code>.tif</code>, capital letters don't matter)
+      in the game's texture files. If no texture file has one, nothing crashes: the game shows a small red and green
+      placeholder square instead. So a new texture name looks right in game only once a picture of that name has been
+      added to a texture file; this tool doesn't add pictures yet, so until then the new name shows the placeholder.</p>
+    <p><strong>Where the .zbd work comes from.</strong> Reading and writing <code>gamez.zbd</code> is done by
+      <a href="https://github.com/TerranMechworks/mech3ax">mech3ax</a>, the MechWarrior 3 modding community's
+      <code>unzbd</code> and <code>rezbd</code>: this page runs mech3ax's own gamez reader and writer, compiled to
+      WebAssembly (<code>mech3ax-gamez.wasm</code>, served with this page), so it unpacks and packs in your browser, and
+      nothing is uploaded. It is built from a copy of mech3ax that also relinks the free node slots when it writes a world
+      (<a href="https://github.com/telltaleatheist/mech3ax/tree/free-chain">source of that copy</a>, commit
+      <code>5ea564c</code>), plus a small wrapper that calls it (in mech3-re, <code>tools/weapon-patch/wasm</code>).
+      mech3ax is under the
+      <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">European Union Public Licence 1.2</a>
+      (<a href="mech3ax-LICENSE.txt">its license text, served with this page</a>), and so is that wasm. The edits on this page are made on the JSON between unpacking and packing.</p>
+  </details>
   <h2 class="display" id="mechs">Mechs, sounds and missions (dfn, sounds.zrd, mechlib, targets, aiv, detail, interp)</h2>
   <p>Give it a mech's <code>dfn_&lt;mech&gt;.zrd.json</code> from <code>reader.zbd</code> and its models from
     <code>mechlib.zbd</code> (<code>mech_&lt;mech&gt;.flt.json</code> and <code>mech_&lt;mech&gt;_1.flt.json</code>),
@@ -51,6 +81,8 @@
 </main>
 <script src="weapon-check.js"></script>
 <script src="gamez-check.js"></script>
+<script src="gamez-zbd.js"></script>
+<script src="gamez-edit.js"></script>
 <script src="mech-check.js"></script>
 </body>
 </html>

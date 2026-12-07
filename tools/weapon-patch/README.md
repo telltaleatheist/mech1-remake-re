@@ -163,6 +163,46 @@ exist, which does nothing.
 The page has it too (`web/gamez-check.js`, below the weapons check). It takes zips, `.json` files and whole folders, and runs in a
 Web Worker: a whole world with its animations takes about two seconds there.
 
+### Editing a world's models (gamez)
+
+`edit_gamez.py` makes the model edits modders have been doing by hand in `nodes.json`, `models.json`, `materials.json` and
+`textures.json`, from the zip `unzbd` writes for a world's `gamez.zbd`, and writes a zip for `rezbd` plus a plain list of what it
+changed, where and why (`what-was-changed.txt`, also in the zip):
+
+    python tools/weapon-patch/edit_gamez.py gamez.zip -o out.zip look Laser_Large --weapons weapons.json
+    python tools/weapon-patch/edit_gamez.py gamez.zip -o out.zip texture laser_red.flt my_texture
+    python tools/weapon-patch/edit_gamez.py gamez.zip -o out.zip copy hvy_gauss.flt railgun.flt
+    python tools/weapon-patch/edit_gamez.py gamez.zip -o out.zip bullets
+
+- `look WEAPON`: a weapon's own look. Copies the node its FLYOUT MODEL names (with the nodes under it) under a new name and gives
+  the copy's model a texture of its own; the list ends with the line to change in `weapons.json`. A flyout several weapons share
+  (all the red lasers fly as `laser_red.flt`) is never edited, only copied.
+- `texture NODE TEXTURE`: a new texture entry, a copy of the material and a copy of the model, the node pointed at the copy. A node
+  with no model of its own (a weapon's top node) uses the nodes under it that have one; with several it refuses and lists them, and
+  `--only` takes the numbers to use.
+- `copy NODE NEW_NAME`: the node and everything under it, with no parent (like the weapon nodes the game finds by name).
+- `bullets`: the machine gun's tracer, one point of light, becomes the thin streak of the autocannon's (found by name).
+
+Nodes go at the end, so the chain of free node slots is moved past them (`docs/gamez.md`, Adding nodes: the last free slot's
+`parent_indices`, or `node_last_free` when the chain starts at the list's end), and a model's `parent_count` stays the number of
+nodes that use it. The sizes in `metadata.json` are raised when the new counts reach them. Every operation checks first and
+changes nothing when it refuses. Numbers come from the real array lengths.
+
+**A new texture name** is only a name in `textures.json`. At mission load the game looks for a picture of that name (without
+the extension, capitals ignored) in its texture files; a name no file has gets the 8 by 8 red and green placeholder
+(`zimg_texture.cpp`, `load_texture`), no crash. Adding a picture is not done by this tool.
+
+The page takes the world's `gamez.zbd` itself and gives back the edited `gamez.zbd` and `what-was-changed.txt` (the JSON files,
+as `unzbd` writes them, go in and out too, as a zip). It reads and writes the `.zbd` with mech3ax's own gamez code compiled to
+WebAssembly (`wasm/`, `web/mech3ax-gamez.wasm`, `web/gamez-zbd.js`): nothing is uploaded.
+
+The page has it too (`web/gamez-edit.js`, below the world check): the operations are plain functions over the five parsed files
+with no file access, so the code is the same in both. `test_gamez_edit.py` runs both twins on made-up worlds (counts, numbers,
+the chain, shared things untouched, refusals changing nothing, the gamez check quiet on every result, the same files and list
+from both) and switches off each step in turn; `test_gamez_edit.py --stock DIR --rezbd PROGRAM` runs every operation on the stock
+worlds (from `unzbd`) and writes each result with `rezbd`.
+`test_gamez_zbd.py` holds the wasm to `unzbd` and `rezbd` on the game's own worlds (`wasm/README.md`).
+
 ### Checking a mech (dfn_<mech>.zrd)
 
 `check_mech.py` reads the `dfn_<mech>.zrd.json` files `unzbd` writes from `reader.zbd` (a mod's new mech too), and
@@ -359,6 +399,8 @@ As of 2026-11-05:
     python tools/weapon-patch/test_new_weapon.py
     python tools/weapon-patch/test_weapon_check.py
     python tools/weapon-patch/test_gamez_check.py
+    python tools/weapon-patch/test_gamez_edit.py
+    python tools/weapon-patch/test_gamez_zbd.py --game GAME --unzbd P --rezbd P --weapons weapons.zrd.json
     python tools/weapon-patch/test_mech_check.py
 
 `test_weapon_check.py` needs Node and no game files: it runs `check_weapons.py` and the page's `web/weapon-check.js` on the same

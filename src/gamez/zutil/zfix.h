@@ -71,6 +71,10 @@ struct Options {
   // player's side on, the enemies off until decided (the game harder).
   bool nav_allies = true;
   bool nav_enemies = false;
+  // Ours (BT-47, docs/fixed-clock.md), with `fixed`: a mission's logic in steps of exactly 1/30 s, drawn once a frame;
+  // the program turns it on unless mw3.cfg says fixedclock=0 or --no-fixed-clock is given (BT-50); off here for the
+  // library's tests and the probes.
+  bool fixed_clock = false;
 };
 
 inline Options& options() {
@@ -99,5 +103,11 @@ inline bool precise_mouse_on() { return options().fixed && options().precise_mou
 // A per-frame step's share of this frame: 1 in the exe, dt * 30 with the fix
 // (exactly 1 at dt = 1/30).
 inline float frame_steps(float dt) { return options().per_second ? dt * kReferenceFps : 1.0f; }
+
+// The fixed clock in play: on, and never on the probes' original path.
+inline bool fixed_clock_on() { return options().fixed && options().fixed_clock; }
+// The per_second fixes on game logic that are not the exe's to the bit at a 1/30 s step: under the fixed clock its
+// steps are the exe's 30 fps frames, so those take the exe's own form (docs/fixed-clock.md).
+inline bool step_fixes() { return options().per_second && !fixed_clock_on(); }
 
 }  // namespace zfix

@@ -998,7 +998,7 @@
     return files;
   }
 
-  var api = { check: check, readZip: readZip, classify: classify, FILES: FILES, TABLE: TABLE };
+  var api = { check: check, readZip: readZip, classify: classify, runCheck: runCheck, FILES: FILES, TABLE: TABLE };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.GamezCheck = api;  // the mech check's page reads zips with readZip
 

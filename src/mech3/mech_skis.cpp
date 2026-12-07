@@ -192,7 +192,7 @@ bool Skis::integrate(float* y, float* vy, float dt, float ground, float gravity)
   // FIX (B): there in this step at any rate, as at 30 fps; the 1/30 s floor
   // left the probes under rising ground, eating the jets' climb (fixes.md).
   // The hard landing keeps the floor's speed.
-  *vy = zfix::options().per_second ? -(*y - ground) / dt : v;
+  *vy = zfix::step_fixes() ? -(*y - ground) / dt : v;
   *y = ground;
   return v > 20.0f;  // 0x005c3798
 }

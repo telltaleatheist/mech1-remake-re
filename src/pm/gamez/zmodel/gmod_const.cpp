@@ -64,7 +64,7 @@ int model_scroll_tick(Model* m) {
   const auto get = [&](int off) { float v; std::memcpy(&v, m->header + off, 4); return v; };
   uint32_t last;
   std::memcpy(&last, m->header + 0x30, 4);
-  const uint32_t frame = ::zcls::frames().frame;
+  const uint32_t frame = ::zcls::draw_frame();  // ours (BT-48): the flips under the fixed clock, as MW3's 0x00541ad0
   if (last == frame) return 0;
   std::memcpy(m->header + 0x30, &frame, 4);
   const float su = get(0x28), sv = get(0x2c);

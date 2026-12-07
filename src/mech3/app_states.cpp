@@ -15,6 +15,8 @@
 #include "mech3/app_shadows.h"
 #include "mech3/app_hud.h"
 #include "platform/pause_hud.h"
+#include "upgrades/clock/blend.h"
+#include "upgrades/clock/fixed_clock.h"
 
 #include <cstdio>
 
@@ -301,6 +303,7 @@ bool CoreState::enter() {
   }
   en.mouse_set_accel(en.mouse_accel_x(), en.mouse_accel_y());
   active_ = 1;
+  fclock::start(true);  // ours (BT-47)
   return true;
 }
 
@@ -425,6 +428,7 @@ void CoreState::start_mission() {
 // Mech3.exe 1.2 @ 0x00481e70, one mission frame. True when command 1 (Escape)
 // asks for the pause menu; in multiplayer the message box asks instead.
 bool CoreState::frame() {
+  if (fclock::on()) return frame_stepped();
   Engine& en = e();
   elapsed_ = en.frame_dt() + elapsed_;
   if (!paused_) {
@@ -459,6 +463,67 @@ bool CoreState::frame() {
   // The hardware path's, past its stop, is in its 2D with the HUD (W46).
   if (renderer_ != kHardware || stop) en.vcall(message_box_, 0x00, {zgame::bits(en.frame_dt())});
   en.video_flip(0, 0, 0, 0);
+  return false;
+}
+
+// Ours (BT-47, docs/fixed-clock.md): 0x00481e70 under the fixed clock. Its logic (the mission clock, the input,
+// the action lists, the sensors, missions and pilot, the HUD's lock and aim) runs once for each 1/30 s step owed;
+// the rest (sound, the drawing, the HUD, the message box, the flip) once, with the frame's own time.
+bool CoreState::frame_stepped() {
+  Engine& en = e();
+  const int steps = fclock::begin_frame();
+  for (int i = 0; i < steps; ++i) {
+    fclock::begin_step();
+    en.step_sync();
+    const float dt = en.frame_dt();
+    elapsed_ = dt + elapsed_;
+    if (!paused_) {
+      en.input_poll(1);
+      if (!a().fullscreen() && (a().input_mode_ & 0xc) == 8) {
+        int32_t x = 0, y = 0;
+        en.cursor_pos(&x, &y);
+        en.mouse_set_pos(x, y);
+      }
+    }
+    en.network_poll(-1, 0);
+    en.lists_update();
+    en.sensors_update();
+    en.missions_update(0x6098d0, dt);
+    en.pilot_update(en.pilot(), dt);
+    en.hud_step(dt);
+    fclock::end_step();
+    en.aim_step();  // ours (BT-50)
+  }
+  fclock::begin_draw();
+  fclock::blend_apply(fclock::draw_alpha());  // ours (BT-49): the world between its last two steps
+  if (fclock::state().preview) en.aim_preview();  // ours (BT-50): the mouse's motion since the step
+  en.sound_update(0, 1);
+  const Handle view = en.player_view();
+  const Handle target = en.field32(view, 0x64);
+  const Handle veh = target ? en.vcall(target, 0x50, {}) : 0;
+  bool flag = false;
+  if (veh) {
+    const Handle cam = en.field32(en.player_view(), 0x58);
+    flag = cam && en.field32(cam, 0x4) == 1;
+  }
+  bool stop = false;
+  switch (renderer_) {
+    case kSoftware: stop = draw_software(veh, flag); break;
+    case kDoubled: stop = draw_doubled(veh, flag); break;
+    case kHardware: stop = draw_hardware(veh, flag); break;
+    default: break;
+  }
+  en.aim_preview_end();     // ours (BT-50): the reticle back
+  fclock::blend_restore();  // the steps' matrices back, and the camera made from them (BT-49)
+  en.view_settle();
+  if (stop && en.vcall(en.field32(en.pilot(), 0x6c), 0x2c, {}) != 3) {
+    fclock::end_frame();
+    return true;
+  }
+  if (stop) en.message_box_quit_prompt(message_box_);
+  if (renderer_ != kHardware || stop) en.vcall(message_box_, 0x00, {zgame::bits(en.frame_dt())});
+  en.video_flip(0, 0, 0, 0);
+  fclock::end_frame();
   return false;
 }
 
@@ -514,6 +579,7 @@ void zoom_pass(Engine& en, Handle veh) {
   en.hud_zoom_pass(en.pilot_hud(en.field32(veh, 0x684)), en.frame_dt());
 }
 void world_tick(Engine& en) {
+  if (fclock::state().drawing) return en.camera_update();  // ours (BT-47): the rest ran in the steps
   en.sensors_update();
   en.missions_update(0x6098d0, en.frame_dt());
   en.pilot_update(en.pilot(), en.frame_dt());
@@ -679,7 +745,7 @@ bool CoreState::draw_hardware(Handle veh, bool flag) {
     if (flag && veh) en.node_set_active(en.vehicle_node(veh), 1);
     return true;
   }
-  if (!pausing) world_tick(en);
+  if (!pausing || fclock::state().drawing) world_tick(en);  // ours (BT-48): under the clock only the camera, from the drawn places
   en.weather_rect(0, window);
   en.video_begin_3d();
   en.weather_tick(en.frame_dt());
@@ -857,6 +923,7 @@ void CoreState::suspend(uint32_t) {
 // goes on the mech), 7 is the start of the mission.
 void CoreState::resume(uint32_t arg) {
   Engine& en = e();
+  fclock::start(arg == 7);  // ours (BT-47): the time away (a pause, the fade in) is not owed
   en.mouse_set_accel(en.mouse_accel_x(), en.mouse_accel_y());
   en.set_screen_mode(en.in_game_vmode());
   pick_renderer();

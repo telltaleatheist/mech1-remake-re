@@ -7,6 +7,7 @@
 #include "mech3/mech.h"
 #include "mech3/mech_control.h"
 #include "gamez/ztwod/twod.h"
+#include "upgrades/clock/fixed_clock.h"
 
 namespace mech3 {
 
@@ -44,12 +45,27 @@ void player_frame(Mech& m) {
     g_calls.zoom_camera(m, 0x14);
 }
 
+void hud_preview_pointer(Mech& m, float x, float y) {
+  if (Hud* h = viewed_hud(m)) h->reticle.preview_at(x, y);
+}
+void hud_preview_end(Mech& m) {
+  if (Hud* h = viewed_hud(m)) h->reticle.preview_end();
+}
+
 // Mech3.exe 1.2 @ 0x0041cd40: the HUD's frame, then the weapons aimed at the
 // reticle's point (not while +0x638 is set).
 void hud_handoff(Mech& m, float dt) {
   Hud* h = viewed_hud(m);
   if (!h) return;
   h->update(dt);  // vt+0x00, 0x0043c820
+  if (fclock::state().drawing) return;  // ours (BT-47): the aim is the step's (hud_step)
+  if (m.hud_fall == 0) aim_at_point(m, h->reticle.aim_point, true);
+}
+
+void hud_step(Mech& m, float dt) {
+  Hud* h = viewed_hud(m);
+  if (!h) return;
+  h->step(dt);
   if (m.hud_fall == 0) aim_at_point(m, h->reticle.aim_point, true);
 }
 

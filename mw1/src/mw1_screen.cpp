@@ -661,7 +661,7 @@ void Mw1State::set_pointer(int32_t left, int32_t top, int32_t right, int32_t bot
 // by this one (its screen is gone), and the next frame is the new screen's, black.
 namespace {
 uint32_t g_fade_frame = ~0u;
-uint32_t g_drawn_frame = ~0u;  // the last frame an MW1 screen drew while fading
+uint32_t g_drawn_frame = ~0u;  // the last frame an MW1 screen drew while fading (zcls::draw_frame: the flips, BT-48)
 // The black over the frame: the canvas's whole rect, on the frame's renderer (see fading_frame).
 void fade_tint(mech3::Engine& en, double alpha) {
   auto* ge = dynamic_cast<mech3::GameEngine*>(&en);
@@ -671,7 +671,7 @@ void fade_tint(mech3::Engine& en, double alpha) {
 }
 bool fade_step(float dt) {
   fade::Fade& f = fade::current();
-  const uint32_t now = static_cast<uint32_t>(zcls::frames().frame);
+  const uint32_t now = zcls::draw_frame();
   if (now == g_fade_frame) return false;
   g_fade_frame = now;
   const fade::Fade::Phase was = f.phase();
@@ -683,7 +683,7 @@ bool fade_step(float dt) {
 void fade_present(mech3::Engine& en) {
   fade::Fade& f = fade::current();
   if (!f.busy()) return;
-  const uint32_t now = static_cast<uint32_t>(zcls::frames().frame);  // counted at the flip: this frame's + 1
+  const uint32_t now = zcls::draw_frame();  // counted at the flip: this frame's + 1
   if (now == g_drawn_frame + 1) return;  // an MW1 screen drew it
   if (now - 1 != g_fade_frame) {
     g_fade_frame = now - 1;
@@ -696,7 +696,7 @@ float fade_frame(mech3::Engine& en) {
   fade::Fade& f = fade::current();
   if (!f.busy()) return 0.0f;
   const bool changed = fade_step(en.frame_dt());
-  g_drawn_frame = static_cast<uint32_t>(zcls::frames().frame);  // drawn here: fade_present leaves it be
+  g_drawn_frame = zcls::draw_frame();  // drawn here: fade_present leaves it be
   if (changed) {
     fade_tint(en, 1.0);  // the next screen's first frame black
     return -1.0f;
@@ -758,7 +758,7 @@ void Mw1State::draw_faded(bool step_dt) {
   mech3::Engine& en = e();
   const double alpha = fade::current().alpha();
   const float dt = step_dt ? en.frame_dt() : 0.0f;
-  g_drawn_frame = static_cast<uint32_t>(zcls::frames().frame);
+  g_drawn_frame = zcls::draw_frame();
   if (live_on()) return draw_live(dt, alpha);
   if (en.video_mode() != 0) {
     en.video_begin_3d();

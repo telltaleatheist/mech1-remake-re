@@ -461,6 +461,23 @@ void SdlInput::take_raw(float rx, float ry, bool got) {
 
 uint64_t SdlInput::clock() const { return now_ns ? now_ns() : SDL_GetTicksNS(); }
 
+// Ours (BT-50, docs/fixed-clock.md): the motion the next read will give, its carried fraction left out. The raw
+// source's counts come in now (the read then adds what follows), and the read counts them as got.
+bool SdlInput::mouse_pending(float* x, float* y, int32_t* whole_x, int32_t* whole_y) {
+  *x = *y = 0.0f, *whole_x = *whole_y = 0;
+  if (!opened_[kMouse] || !acquired_[kMouse] || muted() || absolute_) return false;
+  float rx = 0, ry = 0;
+  if (raw_source() && raw_counts(&rx, &ry) && (rx != 0 || ry != 0)) {
+    const float k = motion_scale();
+    dx_ += rx * k, dy_ += ry * k;
+    if (mission_) stats_.raw += std::fabs(rx) + std::fabs(ry);
+    raw_peeked_ = true;
+  }
+  *x = dx_ - carry_x_, *y = dy_ - carry_y_;
+  *whole_x = static_cast<int32_t>(dx_), *whole_y = static_cast<int32_t>(dy_);
+  return true;
+}
+
 // FIX (A), playtest W4 (sdl_input.h, has_focus): the focus as it really is.
 // A difference from what the events said is taken as the event that did not
 // come; a window in front that SDL has not noted is shown to SDL again.
@@ -643,7 +660,8 @@ bool SdlInput::mouse_exact(float* x, float* y) {
 int32_t SdlInput::mouse_state(platform::MouseState* out) {
   refresh();
   float rx = 0, ry = 0;  // the raw source's counts, taken at every read so none wait for a later one
-  const bool raw = raw_source() && raw_counts(&rx, &ry) && (rx != 0 || ry != 0);
+  bool raw = raw_source() && raw_counts(&rx, &ry) && (rx != 0 || ry != 0);
+  raw = raw || (raw_peeked_ && raw_source()), raw_peeked_ = false;  // counts mouse_pending took in
   if (!opened_[kMouse] || !acquired_[kMouse]) return lost_[kMouse] ? kInputLost : kNotAcquired;
   if (muted()) {  // let go in a mission: no motion, no buttons
     *out = platform::MouseState{};

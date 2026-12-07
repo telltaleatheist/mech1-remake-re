@@ -529,7 +529,7 @@ bool Turret::pick(Handle player) {
   Handle seen = 0;
   if (!ams_on) {
     const uint32_t n = static_cast<uint32_t>(g_count);  // at least this turret
-    const bool due = zfix::options().per_second ? turn_due(turn_seen, h.clock(), n, id)
+    const bool due = zfix::step_fixes() ? turn_due(turn_seen, h.clock(), n, id)
                                                 : n && h.frame_number() % n == static_cast<uint32_t>(id);
     if (due) pick_enemy();
     seen = target ? target->seen : 0;
