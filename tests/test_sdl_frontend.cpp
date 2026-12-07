@@ -3577,6 +3577,7 @@ TEST(sdl_program_fixed_clock_same_state_at_any_rate) {
     }
     const size_t at = text.find("mw3: state after 600 steps\n");
     *digest = at == std::string::npos ? std::string() : text.substr(at);
+    digest->resize(std::min(digest->size(), digest->find('\n', digest->find("hash ")) + 1));  // BT-51: to the hash line
     const size_t hash = digest->find("hash ");
     std::printf("--frame-ms %s, clock %s: %s (status %d)\n", ms, on ? "on" : "off",
                 hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), status);
@@ -3674,6 +3675,7 @@ TEST(sdl_program_aim_preview_never_changes_the_step) {
     *previews = p == std::string::npos ? -1 : std::atol(text.c_str() + p + 18);
     const size_t at = text.find("mw3: state after 600 steps\n");
     *digest = at == std::string::npos ? std::string() : text.substr(at);
+    digest->resize(std::min(digest->size(), digest->find('\n', digest->find("hash ")) + 1));  // BT-51: to the hash line
     const size_t hash = digest->find("hash ");
     std::printf("--frame-ms %s, preview %s: %s, %ld previewed (status %d)\n", ms, preview ? "on" : "off",
                 hash == std::string::npos ? "no state" : digest->substr(hash, 21).c_str(), *previews, status);

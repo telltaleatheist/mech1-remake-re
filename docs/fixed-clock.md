@@ -193,6 +193,10 @@ fake clock draws a frame each 16 ms, two frames a step, so the lock's and the la
 the clock (what they count is updates: the sensors' sweeps before a target can be picked), and the turn after the
 lock is held for the same 0.4 s, 12 steps for 25 frames.
 
+The same-state and preview tests compare the state's lines, up to its hash. The log goes on after them with lines
+that are not the game's: the mouse's report (`SdlInput::note_mouse_state`) prints whenever the window's focus or
+capture changes, which another window on the desktop can do at any moment, and once failed Pirate's Moon's run.
+
 ## Not yet
 
 The free look's preview. The tests written before BT-50 run with the clock off (`MW3_CLOCK_DEFAULT=0`) but for
