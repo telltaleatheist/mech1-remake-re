@@ -29,6 +29,7 @@ struct Node {                      // 0xd4-byte pool slot
   Node** parents = nullptr;        // +0x58
   Node** children = nullptr;       // +0x60
   ListItem* changed = nullptr;     // +0xcc  its item on list 7
+  uint32_t serial = 0;             // ours (BT-49): new at each node_alloc, so the drawing's blend knows a reused slot
 
   template <typename T> T get(int off) const {
     T v;

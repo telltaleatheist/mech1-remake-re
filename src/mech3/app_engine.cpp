@@ -995,6 +995,7 @@ void GameEngine::hud_update() {
 }
 void GameEngine::step_sync() { sync_frame_step(ztimer::state().dt, ztimer::state().total_scaled); }
 void GameEngine::hud_step(float dt) { program_hud_step(dt); }
+void GameEngine::view_settle() { program_view_settle(); }
 void GameEngine::hud_draw() {
   mods_edit_frame();  // ours: MODS's EDIT opens the editor on the mission's first frame
   editor_frame();

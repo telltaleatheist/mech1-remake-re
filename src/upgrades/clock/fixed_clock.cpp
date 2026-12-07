@@ -1,11 +1,13 @@
 #include "upgrades/clock/fixed_clock.h"
 
 #include <algorithm>
+#include <cassert>
 
 #include "crt/msvc_rand.h"
 #include "gamez/zclass/cls_node.h"
 #include "gamez/zutil/zfix.h"
 #include "gamez/zutil/ztimer.h"
+#include "upgrades/clock/blend.h"
 
 namespace fclock {
 
@@ -22,7 +24,7 @@ bool on() { return zfix::fixed_clock_on(); }
 void start(bool fresh) {
   State& s = g_state;
   s.owed = 0;
-  if (fresh) s.steps = 0;
+  if (fresh) s.steps = 0, blend_forget();
   s.total = ztimer::state().total_scaled;
 }
 
@@ -43,6 +45,7 @@ int begin_frame() {
 }
 
 void begin_step() {
+  assert(!blend_applied());  // no step reads a drawn matrix (BT-49)
   State& s = g_state;
   ztimer::State& t = ztimer::state();
   t.dt = t.raw_dt = kStep;
@@ -54,6 +57,7 @@ void begin_step() {
 void end_step() {
   ++g_state.steps;
   ++zcls::frames().frame;
+  blend_snapshot();
 }
 
 void begin_draw() {
@@ -73,5 +77,11 @@ void end_frame() {
 }
 
 float alpha() { return static_cast<float>(static_cast<double>(g_state.owed) / static_cast<double>(kStepUnits)); }
+
+float draw_alpha() {
+  const State& s = g_state;
+  if (!s.blend) return -1.0f;
+  return s.blend_at >= 0.0f ? std::min(s.blend_at, 1.0f) : alpha();
+}
 
 }  // namespace fclock

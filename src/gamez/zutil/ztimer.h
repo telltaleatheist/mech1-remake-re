@@ -20,6 +20,8 @@ struct State {
   // Ours (BT-47): the clock in nanoseconds and this pass's share, for the fixed clock (fixed_clock.h).
   uint64_t prev_ns = 0;
   uint64_t raw_ns = 0;
+  // Ours (BT-49): how far the drawing is between the last two steps, 0..1, while the fixed clock blends; else -1.
+  float blend = -1.0f;
 };
 
 State& state();

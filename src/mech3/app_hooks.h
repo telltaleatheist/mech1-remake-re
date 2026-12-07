@@ -685,6 +685,8 @@ class Engine : public zgame::AppHooks {
   // of it, and the HUD frame's play part (the missile lock and the aim at the reticle; its drawing stays per frame).
   virtual void step_sync() {}
   virtual void hud_step(float dt) { (void)dt; }
+  // Ours (BT-49): the player's camera made again from the scene as the steps left it, after a blended drawing.
+  virtual void view_settle() {}
   // The GameZ Interpreter console on the script object (operator new 0x71c, 0x005960a0; debug command 0xa3).
   virtual Handle interp_console_new(Handle script) { return unported("0x005960a0", {script}); }
   virtual void hud_draw() { unported("0x0040e4b0", {}); }

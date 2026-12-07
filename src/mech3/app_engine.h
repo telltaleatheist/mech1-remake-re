@@ -606,6 +606,7 @@ class GameEngine : public Engine {
   void hud_update() override;  // 0x0040fac0: the HUD frame, its parts in the exe's order
   void step_sync() override;   // ours (BT-47): sync_frame_step with the step's time
   void hud_step(float dt) override;  // ours (BT-47): program_hud_step
+  void view_settle() override;
   Handle interp_console_new(Handle script) override;  // 0x005960a0 on the interp ([0x006040b0])
   void hud_draw() override;    // 0x0040e4b0: the game editor's frame (game_editor)
   Handle pilot_hud(Handle data) override;          // 0x00430aa0 on the MechData

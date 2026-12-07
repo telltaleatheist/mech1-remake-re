@@ -80,6 +80,7 @@ struct Particle {
   std::vector<PuffColorKey> colors;      // +0x6c
   std::vector<PuffGrowthKey> growth;     // +0x7c
   size_t growth_at;                // +0x8c
+  float last[3] = {};              // ours (BT-49): its position a step before, for the fixed clock's drawing
 };
 
 // The global wind (world.zrd `global_wind`, docs/world-params.md): a base

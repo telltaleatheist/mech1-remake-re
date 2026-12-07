@@ -277,6 +277,7 @@ add_library(mw3core STATIC
   src/mech3/game_editor_tree.cpp
   src/mech3/game_editor_vehicles.cpp
   src/upgrades/sounds/menu_sounds.cpp
+  src/upgrades/clock/blend.cpp
   src/upgrades/clock/clock_check.cpp
   src/upgrades/clock/fixed_clock.cpp
   src/upgrades/lance/repair_wait.cpp
@@ -714,6 +715,7 @@ add_executable(mw3tests
   tests/test_mech_reader.cpp
   tests/test_msvc_rand.cpp
   tests/test_ztimer.cpp
+  tests/test_fixed_clock.cpp
   tests/test_zgameapp.cpp
   tests/test_app.cpp
   tests/test_mainmenu.cpp

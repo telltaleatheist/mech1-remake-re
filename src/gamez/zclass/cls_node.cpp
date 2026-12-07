@@ -24,6 +24,7 @@ namespace zcls {
 
 namespace {
 NodePool g_pool;
+uint32_t g_serial = 0;  // ours (BT-49): Node::serial
 Frames g_frames;
 platform::Alert* g_alert = nullptr;
 }  // namespace
@@ -76,6 +77,7 @@ Node* node_alloc() {
   const uint32_t link = n->link;
   *n = Node{};
   n->link = link;
+  n->serial = ++g_serial;
   ++p.live;
   push_front(kAllNodes, n);
   n->set_flags(0x0108001c);

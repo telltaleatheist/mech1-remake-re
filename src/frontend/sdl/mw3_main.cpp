@@ -542,6 +542,8 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--no-precise-mouse") a.precise_mouse = 0;
     else if (s == "--fixed-clock") a.fixed_clock = 1;
     else if (s == "--no-fixed-clock") a.fixed_clock = 0;
+    else if (s == "--no-blend") fclock::state().blend = false;  // ours (BT-49): the fixed clock's steps drawn as they are
+    else if (s == "--blend-at" && next(1)) fclock::state().blend_at = static_cast<float>(std::atof(argv[++i]));
     else if (s == "--step-state" && next(1)) a.step_state = std::atoi(argv[++i]);
     else if (s == "--debug-camera") a.debug_camera = true;
     else if (s == "--no-wide-menus") a.wide_menus = 0;

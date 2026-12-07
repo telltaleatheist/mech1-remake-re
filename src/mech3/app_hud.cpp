@@ -1036,6 +1036,7 @@ void program_hud_step(float dt) {
 }
 
 void program_hud_force_over(bool on) { g_hooks.force_over = on; }
+void program_view_settle() { g_hooks.view_prepare(); }
 
 uint8_t* entity_active_flag(void* o) {
   if (!o) return nullptr;

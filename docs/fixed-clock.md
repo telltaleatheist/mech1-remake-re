@@ -79,7 +79,33 @@ the mission clock and the game's random seed, as hex bits, with a hash. `sdl_pro
 runs c1m1 for 600 steps at `--frame-ms` 67, 33, 17 and 7 and checks the four are the same to the bit; with the
 switch off, 33 and 7 differ.
 
+## The drawing between steps (BT-49)
+
+Drawn as they are, the steps would show motion at 30 Hz on a faster screen. The drawing shows the world between the
+last two steps instead, `alpha` of the way from the one before to the last (`fclock::alpha()`, how far the clock is
+into the next step), so what is drawn is up to a step behind the game.
+
+- After each step (`end_step`), `blend_snapshot` keeps every live node's own place: an object3d's local matrix
+  (data +0x30), a camera's place and euler angles (+0x14, +0x20) or its matrix (+0x80 with +0x10 bit 1). A slot
+  is live unless it is on the pool's free list (the live bit is set only for nodes read from the world file).
+- Before the drawing, `blend_apply` writes prev + (cur - prev) x alpha into each node that moved (a camera's angles
+  the short way round) and marks its subtree's world matrices stale (0x004fb600), so the walk, the shadows and the
+  camera are made from the drawn places. A lerp of a 3x4 is close enough for a step's turn.
+- Not blended, drawn where they are: a node more than 50 m from where it was a step before (placed, respawned), a
+  slot made again since the step (`Node::serial`, new at each node_alloc), a node changed since the step.
+- After the drawing, `blend_restore` puts each step's place back (unless the drawing itself moved the node, which
+  then keeps the drawing's), marks the subtrees stale again, and the player's camera is made again from them
+  (`view_settle`, 0x004b51f0): the HUD's camera place reads it. Every step checks no drawing is applied (an assert).
+- Smoke, fire and sparks are not nodes: each particle keeps its position a step before (`Particle::last`, set when
+  it is made and each tick) and is drawn between the two.
+- `--no-blend` draws the steps as they are; `--blend-at X` draws every frame at X between them (the shots).
+
+Checked: the same-state test's four rates still end in the same state to the bit with blending on; shots in a
+turn at alpha 0, 0.5 and 1 (1 the same as `--no-blend` to the pixel, 0.5 between); a run on the real clock drew
+about 190 frames a second while the mission clock ran 30 steps a second.
+`fixed_clock_blend_draws_between_steps_and_puts_the_steps_back`.
+
 ## Not yet
 
-Drawing between steps (blending the last two steps by `fclock::alpha()`, BT-49); the aim shown before the step
-takes it (BT-50). Pirate's Moon and the MW1 Remake take the clock after it is played (BT-48).
+The aim shown before the step takes it (BT-50). Pirate's Moon and the MW1 Remake take the clock after it is played
+(BT-48).

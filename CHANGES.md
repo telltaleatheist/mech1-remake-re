@@ -61,8 +61,9 @@ it is clear what the designers meant.
   mw3.cfg, or `--fixed-clock` for one run, a mission's game runs in steps of
   exactly 1/30 of a second, the pace the original was made at, however fast
   your screen draws: walking, jets, falls, heat, weapons, turrets and the
-  missile lock then play as the original did at 30 fps, at any frame rate.
-  It stays off until it has been played; `--no-fixed-clock` turns it off for
+  missile lock then play as the original did at 30 fps, at any frame rate,
+  and the picture still moves smoothly on a fast screen (it is drawn between
+  the game's steps). It stays off until it has been played; `--no-fixed-clock` turns it off for
   a run.
 - **Lava heats the same at any frame rate.** The original added heat on
   every frame a foot touched lava, so a faster computer cooked you faster

@@ -10,6 +10,7 @@
 #include "mech3/app_states.h"
 #include "gamez/zutil/zfix.h"
 #include "mech3/app_shadows.h"
+#include "upgrades/clock/blend.h"
 #include "upgrades/clock/fixed_clock.h"
 
 #include <cstdio>
@@ -474,6 +475,7 @@ bool CoreState::frame_stepped() {
     fclock::end_step();
   }
   fclock::begin_draw();
+  fclock::blend_apply(fclock::draw_alpha());  // ours (BT-49): the world between its last two steps
   en.sound_update(0, 1);
   const Handle view = en.player_view();
   const Handle target = en.field32(view, 0x64);
@@ -490,6 +492,8 @@ bool CoreState::frame_stepped() {
     case kHardware: stop = draw_hardware(veh, flag); break;
     default: break;
   }
+  fclock::blend_restore();  // the steps' matrices back, and the camera made from them (BT-49)
+  en.view_settle();
   if (stop && en.vcall(en.field32(en.pilot(), 0x6c), 0x2c, {}) != 3) {
     fclock::end_frame();
     return true;

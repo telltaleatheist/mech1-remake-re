@@ -17,6 +17,10 @@ struct State {
   float draw_raw = 0;
   bool frame = false;     // a Core frame is running stepped: the flip leaves the step counter alone
   bool drawing = false;   // its drawing
+  // Ours (BT-49): the drawing between the steps (blend.h): `blend` off draws the steps as they are; `blend_at` in
+  // 0..1 draws every frame at that point between them (--blend-at, the shots), else where the clock is.
+  bool blend = true;
+  float blend_at = -1.0f;
 };
 State& state();
 
@@ -28,7 +32,8 @@ void begin_step();     // ztimer's frame time and totals the step's
 void end_step();       // the step counted ([0x0072f338] counts steps)
 void begin_draw();     // ztimer's frame time the pass's, the random numbers the drawing's own
 void end_frame();
-float alpha();         // how far the clock is into the next step, 0..1 (for the blending, BT-49)
+float alpha();         // how far the clock is into the next step, 0..1
+float draw_alpha();    // where the drawing falls between the last two steps (blend.h), -1 for none
 
 // For the tests (the same-state run): called at the start of each step with its number, from 1.
 using StepHook = void (*)(uint64_t step);
