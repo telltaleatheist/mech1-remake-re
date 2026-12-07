@@ -159,12 +159,13 @@ What they read:
 - Counts of updates: the avoid's swerve (8 updates when another mech closes in) lasts 0.27 s, the exe's at 30 fps,
   and is left so; on the old path at 144 Hz it lasted 55 ms. The lance's commands read none of these but the
   brains'.
-- The improved AI's grid (`zai_nav`, BT-10): its work once a new game time (a tile in about 11 updates, some 2 ms
-  each), so once a step. On the old path it ran once a frame, so at 144 Hz the grid was built about 4.8 times as fast
-  in game time; now it is built at the pace it had at 30 fps. Measured at that pace (768 places a step, trace not
-  kept): on c3m1, Op 3's world, the largest (4.6 x 10.5 km), the grid's queue held at most 9 tiles and each batch
-  took 3.2 s of game time (96 steps) to finish, the last 2 tiles 0.7 s; in 300 s of c1m4 nothing was queued. The
-  budget is left at 768 for now.
+- The improved AI's grid (`zai_nav`, BT-10): its work once a new game time, so once a step: 768 places, on c3m1
+  about 2.0 ms on average and 4.9 ms at worst (a tile in about 11 steps). Without the clock it runs once a frame, as
+  before, so at 144 Hz the grid was built about 4.8 times as fast in game time; under the clock it is built at the
+  pace it had at 30 fps. On c3m1, Op 3's world and the largest (4.6 x 10.5 km), the queue held at most 9 tiles and a
+  batch took about 3.1 s of game time to finish; in 300 s of c1m4 nothing was queued. The budget stays at 768: an
+  unbuilt tile has the lancemate walk the exe's way meanwhile, a larger budget would hitch at high refresh rates
+  (3840 took 20 ms a step) and costs most in the web page, and the grid stays built by work, not time.
 
 No AI code reads ztimer's frame time directly, the drawn frame's time or a wall clock.
 
