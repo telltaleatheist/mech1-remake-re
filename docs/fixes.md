@@ -714,6 +714,12 @@ Kept:
 
 ## Candidates
 
+- **A mission starts the same at every frame rate** (2026-12-07, BT-48/BT-51; docs/fixed-clock.md, What a mission
+  starts from). Under the fixed clock the mission plays the same at any frame rate except for two values the menus
+  and the load leave, as the exe's do: the frame counter (a turret's turn to pick its target) and the game clock's
+  total (a turret's next shot, a 0.2 s rate on a step's edge). Setting both alike at each mission's start would make
+  two frame rates play one mission the same throughout; it changes nothing a player can see but which step a turret
+  first picks or fires on. Not changed (the lead, 2026-12-07); the comparisons pin both (`--pin-start`).
 - **TAG's hum never changes pitch** (2026-11-30, from a Remake log's 18 DSERR_CONTROLUNAVAIL lines;
   discoveries.md, Weapons). TAG's beam (0x581230 and its update) calls 0x56f280 to retune its FLYOUT sound
   `wep_slaser_on` (0 as it starts and on open sky; on the ground, the count left over DESIGNATE's 1 s as it runs

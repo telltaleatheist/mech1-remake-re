@@ -3801,9 +3801,9 @@ TEST(sdl_program_screens_are_not_blank) {
 // pressed once by the main menu and back to a main menu that works; every
 // briefing and debriefing shot is lit, and green. A third run wins Op 1 by
 // kills, its salvage followed into the store and the lab (below).
-TEST(sdl_program_campaign_chain) {
+static void campaign_chain_run(bool clock) {
   if (!have_fonts() || !std::getenv("MW3_CAMPAIGN")) return;
-  const std::string root = std::string(MW3_TEST_TMP) + "/sdl_campaign_chain";
+  const std::string root = std::string(MW3_TEST_TMP) + "/sdl_campaign_chain" + (clock ? "_fixed_clock" : "");
   std::filesystem::remove_all(root);
   const std::string split = root + "/split", single = root + "/single", kills = root + "/kills", retry = root + "/retry";
   const std::string fast = root + "/fast";  // FastMenu (-seasick): the salvage screen's still picture
@@ -3815,9 +3815,11 @@ TEST(sdl_program_campaign_chain) {
   // Every run on a 33 ms frame clock with a fixed seed (--seed, ours): each
   // mission's start reseeds rand (0x00501ab0, 0x00508fc0), so a mission plays
   // the same in the split and the whole run.
-  auto args = [](const std::string& chain, const std::string& dir) {
-    return std::vector<std::string>{"--campaign-chain", chain, "--verbose", "--nosound", "--hidden", "--write-dir", dir,
-                                    "--frame-ms", "33", "--seed", "1999"};
+  auto args = [clock](const std::string& chain, const std::string& dir) {
+    std::vector<std::string> v{"--campaign-chain", chain, "--verbose", "--nosound", "--hidden", "--write-dir", dir,
+                               "--frame-ms", "33", "--seed", "1999"};
+    if (clock) v.push_back("--fixed-clock");
+    return v;
   };
   auto wait = [](pid_t pid) {
     int status = 0;
@@ -4010,6 +4012,11 @@ TEST(sdl_program_campaign_chain) {
   EXPECT(lk.find("mw3: chain salvage screen, FastMenu off") != std::string::npos);
   EXPECT(!fast_shot.empty() && fast_shot == kills_shot);
 }
+// The same under the fixed clock (BT-51, docs/fixed-clock.md): --fixed-clock at the same 33 ms frame, about a step a
+// frame, so the waits counted in frames shown hold.
+TEST(sdl_program_campaign_chain) { campaign_chain_run(false); }
+TEST(sdl_program_campaign_chain_fixed_clock) { campaign_chain_run(true); }
+
 // The whole campaign by its own objectives (MW3_CAMPAIGN_ALL=1, about 5
 // minutes): a new pilot's kills chain through all 20 missions, seeded on the
 // 33 ms clock. Each is won by its objectives (campaign.md section 14: the
@@ -4075,15 +4082,16 @@ TEST(sdl_program_campaign_by_objectives) {
 // plays the next round the other way, ABORT tallies it through the IA Dummy
 // State back to the Action screen. Every case tallied as the exe tallies
 // (Attack's and Defend's wins and losses), the census 0.
-TEST(sdl_program_action_chain) {
+static void action_chain_run(bool clock) {
   if (!have_fonts() || !std::getenv("MW3_CAMPAIGN")) return;
-  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_action_chain";
+  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_action_chain" + (clock ? "_fixed_clock" : "");
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir);
   const auto start = std::chrono::steady_clock::now();
-  const pid_t pid = spawn_mw3({"--action-chain", "all", "--verbose", "--nosound", "--hidden", "--write-dir", dir,
-                               "--frame-ms", "33", "--seed", "1999"},
-                              dir + "/run.log");
+  std::vector<std::string> args{"--action-chain", "all", "--verbose", "--nosound", "--hidden", "--write-dir", dir,
+                                "--frame-ms", "33", "--seed", "1999"};
+  if (clock) args.push_back("--fixed-clock");
+  const pid_t pid = spawn_mw3(args, dir + "/run.log");
   int status = 0;
   bool done = pid > 0;
   while (done && waitpid(pid, &status, WNOHANG) != pid) {
@@ -4131,6 +4139,11 @@ TEST(sdl_program_action_chain) {
   EXPECT(log.find("mw3: modes done: 20 cases, 20 tallied as expected, 0 not") != std::string::npos);
   EXPECT(log.find("mw3: 0 original functions reached that are not ported") != std::string::npos);
 }
+// The same under the fixed clock (BT-51, docs/fixed-clock.md): --fixed-clock at the same 33 ms frame, about a step a
+// frame, so the waits counted in frames shown hold.
+TEST(sdl_program_action_chain) { action_chain_run(false); }
+TEST(sdl_program_action_chain_fixed_clock) { action_chain_run(true); }
+
 // Training played through (MW3_CAMPAIGN=1, about a minute; --action-chain
 // training, modes_chain.h, campaign.md section 16): a new pilot from the main
 // menu's TRAINING, t1's four missions as the pilot screen offers them, each
@@ -4139,15 +4152,16 @@ TEST(sdl_program_action_chain) {
 // weapons, the valves' regions and the AI records' triggers). All four
 // passed by their lessons, none stuck, the program's exit clean (m4's
 // pocket mode left at the mission's end crashed it), the census 0.
-TEST(sdl_program_training_chain) {
+static void training_chain_run(bool clock) {
   if (!have_fonts() || !std::getenv("MW3_CAMPAIGN")) return;
-  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_training_chain";
+  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_training_chain" + (clock ? "_fixed_clock" : "");
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir);
   const auto start = std::chrono::steady_clock::now();
-  const pid_t pid = spawn_mw3({"--action-chain", "training", "--verbose", "--nosound", "--hidden", "--write-dir", dir,
-                               "--frame-ms", "33", "--seed", "1999"},
-                              dir + "/run.log");
+  std::vector<std::string> args{"--action-chain", "training", "--verbose", "--nosound", "--hidden", "--write-dir", dir,
+                                "--frame-ms", "33", "--seed", "1999"};
+  if (clock) args.push_back("--fixed-clock");
+  const pid_t pid = spawn_mw3(args, dir + "/run.log");
   int status = 0;
   bool done = pid > 0;
   while (done && waitpid(pid, &status, WNOHANG) != pid) {
@@ -4179,6 +4193,10 @@ TEST(sdl_program_training_chain) {
   EXPECT(log.find("mw3: modes training done: 4 missions passed by their lessons") != std::string::npos);
   EXPECT(log.find("mw3: 0 original functions reached that are not ported") != std::string::npos);
 }
+// The same under the fixed clock (BT-51, docs/fixed-clock.md): --fixed-clock at the same 33 ms frame, about a step a
+// frame, so the waits counted in frames shown hold.
+TEST(sdl_program_training_chain) { training_chain_run(false); }
+TEST(sdl_program_training_chain_fixed_clock) { training_chain_run(true); }
 #endif
 
 #if !defined(_WIN32)  // posix_spawn (ours, not on Windows)

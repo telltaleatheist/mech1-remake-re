@@ -10,4 +10,12 @@ namespace fclock {
 // floats as hex bits. The last line is an FNV-1a hash of the rest.
 std::string state_digest(float mission_clock);  // the Core state's +0x14
 
+// The fight's measure (BT-48, docs/fixed-clock.md, The AI): sampled at each game update (a step under the clock, a
+// frame without it), at the mission clock `t`. Every mech on zEntity's list: its path, its weapons' fire (a reload
+// that rises), the hits it takes (its parts' armour and structure falling) and its death (its dead time set).
+void fight_sample(float t);
+// The totals so far, split between the player and the AI's mechs, as one line.
+std::string fight_report(float t);
+bool fight_player_dead();
+
 }  // namespace fclock

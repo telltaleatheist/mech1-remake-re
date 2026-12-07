@@ -41,5 +41,9 @@ float draw_alpha();    // where the drawing falls between the last two steps (bl
 using StepHook = void (*)(uint64_t step);
 StepHook& step_hook();
 StepHook& step_end_hook();  // at the end of each step, with its number
+// For the comparisons (--pin-start): at a mission's start, before the step clock reads ztimer's total, with the clock
+// on or off (docs/fixed-clock.md, What a mission starts from).
+using StartHook = void (*)();
+StartHook& start_hook();
 
 }  // namespace fclock
