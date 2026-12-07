@@ -45,6 +45,13 @@ void player_frame(Mech& m) {
     g_calls.zoom_camera(m, 0x14);
 }
 
+void hud_preview_pointer(Mech& m, float x, float y) {
+  if (Hud* h = viewed_hud(m)) h->reticle.preview_at(x, y);
+}
+void hud_preview_end(Mech& m) {
+  if (Hud* h = viewed_hud(m)) h->reticle.preview_end();
+}
+
 // Mech3.exe 1.2 @ 0x0041cd40: the HUD's frame, then the weapons aimed at the
 // reticle's point (not while +0x638 is set).
 void hud_handoff(Mech& m, float dt) {

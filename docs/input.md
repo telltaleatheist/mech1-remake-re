@@ -784,6 +784,10 @@ of the five switches the network host sends) takes both away:
   easing. A held twist or pitch key, a stick, and view 2 (the pointer) are
   eased as before. Zoom's 0.3x turn (mech_part_update's slow_turn) and the
   per-view factors (-0.26, -0.16, 1.5 in view 1) stay.
+- Under the fixed clock (fixed-clock.md, BT-50) the motion since the last
+  step is drawn before the step takes it: the reticle in view 2 always, the
+  torso and the cockpit camera in views 0 and 3 only with PRECISE MOUSE (the
+  eased torso the blend draws smooth).
 
 Tests: `sdl_issue10_precise_mouse_slow_diagonal` (SdlInput to zInput, 400
 reads of 0.3 by 0.1 px on a 1280-wide window: on, every read along the

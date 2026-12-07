@@ -687,6 +687,10 @@ class Engine : public zgame::AppHooks {
   virtual void hud_step(float dt) { (void)dt; }
   // Ours (BT-49): the player's camera made again from the scene as the steps left it, after a blended drawing.
   virtual void view_settle() {}
+  // Ours (BT-50): the mouse's motion since the last step shown in the cockpit, for this drawing (fclock's blend).
+  virtual void aim_preview() {}
+  virtual void aim_step() {}  // after each step: what the preview starts from
+  virtual void aim_preview_end() {}  // after the drawing: what aim_preview moved, back
   // The GameZ Interpreter console on the script object (operator new 0x71c, 0x005960a0; debug command 0xa3).
   virtual Handle interp_console_new(Handle script) { return unported("0x005960a0", {script}); }
   virtual void hud_draw() { unported("0x0040e4b0", {}); }

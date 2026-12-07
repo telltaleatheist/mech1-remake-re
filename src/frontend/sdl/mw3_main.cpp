@@ -158,6 +158,7 @@ extern "C" const char mw3_version_tag[] = "MW3-PROGRAM-VERSION:" MW3_VERSION;
 #include "mech3/pilot.h"
 #include "mech3/app_mech.h"
 #include "mech3/app_vehicle.h"
+#include "mech3/app_view.h"
 #include "mech3/app_states.h"
 #include "mech3/briefing.h"
 #include "mech3/mech_config.h"
@@ -183,6 +184,15 @@ namespace {
 int g_step_state = 0;
 uint64_t g_step = 0;
 bool g_step_done = false;
+sdlfe::SdlInput* g_step_input = nullptr;
+// The mouse moved at the end of these steps (counts), so the drawings before the next step have motion to show
+// (the aim preview, BT-50) and that step reads it: the pointer (view 2) to step 360, then the torso's rates (view 0,
+// as TOGGLE_TMODE sets it).
+void step_mouse(uint64_t s) {
+  if (s == 360) mech3::program_controls_view(0);
+  if (g_step_input && s >= 340 && s < 400)
+    g_step_input->add_motion(s < 360 ? 7.0f : s < 380 ? -25.0f : 10.0f, s % 3 == 0 ? 2.0f : -1.0f);
+}
 bool step_scripted(int cmd, uint64_t s) {
   struct Hold {
     int cmd;
@@ -199,6 +209,7 @@ void step_state_at(uint64_t s) {
   g_step = s;
   if (g_step_done || s <= static_cast<uint64_t>(g_step_state)) return;
   g_step_done = true;
+  std::printf("mw3: aim previews %llu\n", static_cast<unsigned long long>(fclock::state().previewed));
   std::printf("mw3: state after %d steps\n%s", g_step_state, fclock::state_digest(mech3::states().core.elapsed_).c_str());
   std::fflush(stdout);
 }
@@ -206,6 +217,7 @@ void step_state_start(int n) {
   g_step_state = n;
   mech3::controls_calls().command = [](int cmd) { return zin::command(cmd) | (step_scripted(cmd, g_step) ? 2u : 0u); };
   fclock::step_hook() = step_state_at;
+  fclock::step_end_hook() = step_mouse;
 }
 
 // What the player's game holds (--verbose): its mission, the store and the
@@ -542,7 +554,8 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--no-precise-mouse") a.precise_mouse = 0;
     else if (s == "--fixed-clock") a.fixed_clock = 1;
     else if (s == "--no-fixed-clock") a.fixed_clock = 0;
-    else if (s == "--no-blend") fclock::state().blend = false;  // ours (BT-49): the fixed clock's steps drawn as they are
+    else if (s == "--no-blend") fclock::state().blend = false;
+    else if (s == "--no-aim-preview") fclock::state().preview = false;  // ours (BT-50)  // ours (BT-49): the fixed clock's steps drawn as they are
     else if (s == "--blend-at" && next(1)) fclock::state().blend_at = static_cast<float>(std::atof(argv[++i]));
     else if (s == "--step-state" && next(1)) a.step_state = std::atoi(argv[++i]);
     else if (s == "--debug-camera") a.debug_camera = true;
@@ -1174,8 +1187,14 @@ int program(int argc, char** argv) {
   zfix::options().wide_menus = a.wide_menus >= 0 ? a.wide_menus != 0 : a.cfg_wide_menus != 0;
   // PRECISE MOUSE (issue #10, the Upgrades page): the command line's, else mw3.cfg's precisemouse=, else off.
   zfix::options().precise_mouse = a.precise_mouse >= 0 ? a.precise_mouse != 0 : a.cfg_precise_mouse == 1;
-  // The fixed game clock (BT-47, docs/fixed-clock.md): the command line's, else mw3.cfg's fixedclock=, else off.
-  zfix::options().fixed_clock = a.fixed_clock >= 0 ? a.fixed_clock != 0 : a.cfg_fixed_clock == 1;
+  // The fixed game clock (BT-47, docs/fixed-clock.md): the command line's, else mw3.cfg's fixedclock=, else on
+  // (BT-50); MW3_CLOCK_DEFAULT=0 (the tests' main sets it) makes that last off.
+  const char* clock_default = std::getenv("MW3_CLOCK_DEFAULT");
+  const bool clock_on = !(clock_default && std::strcmp(clock_default, "0") == 0);
+  zfix::options().fixed_clock =
+      a.fixed_clock >= 0 ? a.fixed_clock != 0 : a.cfg_fixed_clock >= 0 ? a.cfg_fixed_clock != 0 : clock_on;
+  std::printf("mw3: game clock: %s (%s)\n", zfix::options().fixed_clock ? "fixed, 1/30 s steps" : "a step a frame",
+              a.fixed_clock >= 0 ? "command line" : a.cfg_fixed_clock >= 0 ? "mw3.cfg" : clock_default ? "MW3_CLOCK_DEFAULT" : "default");
   if (a.step_state > 0) step_state_start(a.step_state);
   zfix::options().raw_mouse = a.raw_mouse >= 0 ? a.raw_mouse != 0
                              : a.cfg_raw_mouse >= 0 ? a.cfg_raw_mouse != 0
@@ -1719,6 +1738,7 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
     return 1;
   }
   sdlfe::SdlInput input;
+  g_step_input = &input;  // --step-state's mouse
   input.joystick_want = a.cfg_joystick, input.joystick_axes = a.cfg_joystick_axes;
   sdlfe::SdlForceDevice force([&input] { return input.joystick(); });  // FIX (A): IFORCE2 as rumble (sdl_force.h)
   // Ours (issue #22): RUMBLE switched on the game options plays again what is playing, or stops it.

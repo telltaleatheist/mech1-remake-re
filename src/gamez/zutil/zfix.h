@@ -72,7 +72,8 @@ struct Options {
   bool nav_allies = true;
   bool nav_enemies = false;
   // Ours (BT-47, docs/fixed-clock.md), with `fixed`: a mission's logic in steps of exactly 1/30 s, drawn once a frame;
-  // mw3.cfg's fixedclock=1, --fixed-clock. Off by default until proven.
+  // the program turns it on unless mw3.cfg says fixedclock=0 or --no-fixed-clock is given (BT-50); off here for the
+  // library's tests and the probes.
   bool fixed_clock = false;
 };
 

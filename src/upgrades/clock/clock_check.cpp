@@ -53,6 +53,8 @@ std::string state_digest(float mission_clock) {
     put(out, m->velocity.x), put(out, m->velocity.y), put(out, m->velocity.z);
     put(out, m->heat), put(out, m->jet_fuel), put(out, m->coolant);
     if (m->controls) put(out, m->controls->throttle), put(out, m->controls->throttle_target);
+    if (m->torso) put(out, m->torso->yaw), put(out, m->torso->pitch);
+    if (const float* l = m->controls ? m->controls->look_position() : nullptr) put(out, l[0]), put(out, l[1]);
     out += " parts";
     for (const mech3::MechPart* p : m->parts) put(out, p->armor), put(out, p->internal);
     out += " reload";

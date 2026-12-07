@@ -21,6 +21,8 @@ struct State {
   // 0..1 draws every frame at that point between them (--blend-at, the shots), else where the clock is.
   bool blend = true;
   float blend_at = -1.0f;
+  bool preview = true;    // ours (BT-50): the aim preview (--no-aim-preview)
+  uint64_t previewed = 0; // drawings it turned the aim in
 };
 State& state();
 
@@ -38,5 +40,6 @@ float draw_alpha();    // where the drawing falls between the last two steps (bl
 // For the tests (the same-state run): called at the start of each step with its number, from 1.
 using StepHook = void (*)(uint64_t step);
 StepHook& step_hook();
+StepHook& step_end_hook();  // at the end of each step, with its number
 
 }  // namespace fclock

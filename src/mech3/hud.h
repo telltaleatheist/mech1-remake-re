@@ -506,6 +506,9 @@ class HudReticle : public ztwod::Image {
   // 0x004445f0: at the display's centre plus (fx, fy) of its half size, the
   // aim worked out, the zoom window following.
   void place(float fx, float fy);
+  // Ours (BT-50, docs/fixed-clock.md): drawn at (fx, fy) as place puts it, nothing aimed, until preview_end.
+  void preview_at(float fx, float fy);
+  void preview_end();
   void aim();                        // 0x00444350: the ray through the reticle into the world
   void set_hit(const zwep::HitRecord* h, float d);  // 0x00444710
   void set_miss(const float* far_point, float far_z);  // 0x004446a0
@@ -523,6 +526,8 @@ class HudReticle : public ztwod::Image {
   int32_t lock = 0;                  // +0x950 the missile lock: 0 none, 1 acquiring, 2 waiting, 3 locked, 4 lost
   float lock_timer = 0.0f;           // +0x954 0.6 after a reset ([0x005e3a0c]); counts down in update
   float locked_for = 0.0f;           // ours: seconds the lock (state 3) has held, for the shots' log
+  bool previewed = false;            // ours (BT-50): preview_at's, and the place it keeps
+  int32_t kept_x = 0, kept_y = 0;
   void aim_state(bool over);         // 0x00443d20: the lock and the reticle's image
   void* source = nullptr;            // +0x958 (not set by the constructor)
 };

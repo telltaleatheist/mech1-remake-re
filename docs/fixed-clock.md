@@ -7,8 +7,12 @@ rate. The fixed clock runs a mission's game logic in steps of exactly 1/30 s, th
 fast the game is drawn. At any frame rate the game then plays as the exe at 30 fps.
 
 Ours, in `upgrades/clock/fixed_clock.*` and the Core state's frame (`mech3/app_states.cpp`, `frame_stepped`).
-**Off by default** until it is played: `mw3.cfg` `fixedclock=1`, or `--fixed-clock` / `--no-fixed-clock` for a
-run. `zfix::fixed_clock_on()` (it needs `fixed`, so the probes never see it).
+**On by default** since BT-50: `mw3.cfg` `fixedclock=0` turns it off, `--no-fixed-clock` / `--fixed-clock` for a
+run (the command line, then mw3.cfg, then the default; the log's `mw3: game clock:` line says which and why).
+`zfix::fixed_clock_on()` (it needs `fixed`, so the probes never see it). The library's own default stays off, and
+the test binaries start every program with `MW3_CLOCK_DEFAULT=0` (`tests/main.cpp`), which makes the program's
+default off: the tests written before keep the path they were written for, and a test that wants the clock names
+it. `sdl_program_clock_default_and_what_names_it`.
 
 ## The clock
 
@@ -74,7 +78,8 @@ pocket, and the menus outside a mission) keep `per_second`. With the clock off e
 ## The test
 
 `mw3 --step-state N` holds the player's controls by step number (throttle, turns, jets, fire, twist) and prints
-the game's state after N steps: every mech's matrix, velocity, heat, fuel, coolant, throttle, parts and reloads,
+the game's state after N steps: every mech's matrix, velocity, heat, fuel, coolant, throttle, torso angles, the
+pointer's place, parts and reloads,
 the mission clock and the game's random seed, as hex bits, with a hash. `sdl_program_fixed_clock_same_state_at_any_rate`
 runs c1m1 for 600 steps at `--frame-ms` 67, 33, 17 and 7 and checks the four are the same to the bit; with the
 switch off, 33 and 7 differ.
@@ -105,7 +110,41 @@ turn at alpha 0, 0.5 and 1 (1 the same as `--no-blend` to the pixel, 0.5 between
 about 190 frames a second while the mission clock ran 30 steps a second.
 `fixed_clock_blend_draws_between_steps_and_puts_the_steps_back`.
 
+## The aim between steps (BT-50)
+
+With the world drawn up to a step behind, the mouse would move the aim 30 times a second and a frame or two late.
+So the drawing shows what the mouse has done since the last step, as the next step will take it, without taking
+it: the motion stays in the input for that step to read, so the step's result is the same with the preview on or
+off.
+
+- The platform's `mouse_pending` gives what the next `mouse_state` will give (the motion unrounded and in whole
+  counts); with the Mac's raw source its counts come in at once and the read counts them as got.
+  `zin::mouse_preview` runs `mouse_integrate`'s arithmetic on it: the place and the scaled motion the next read
+  will leave, nothing changed.
+- Mouse mode 2 (the default: the pointer, `PlayerControls::view` 2): the reticle is drawn where the next step
+  places it (`preview_pointer`, the axes' value as `read_axes` takes it), only the sprite and its zoom window,
+  nothing aimed (`HudReticle::preview_at`); after the drawing it goes back (`preview_end`). The aim and the lock
+  stay the step's.
+- Modes 0 and 3 (the mouse's rates turn the torso) with PRECISE MOUSE: the torso's yaw and pitch the next step
+  reaches (`preview_turn`, `Torso::preview_angles`: the mouse's motion x `kMouseYaw` / `kMousePitch`, the slow
+  factor, the def's limits at +0x174..+0x17c; the torso's `max_yaw` ends each update as the free look's limit).
+  The torso is drawn at the last step's angles plus that, not between the last two steps: its node (rot x the turn
+  x the rest, 0x004659c0) and the cockpit camera (the mech's orientation x the turn, its place swung round the
+  torso's with it, 0x00421e40) are turned from the blended angles to the previewed ones (`program_aim_preview`;
+  `program_aim_step` keeps the torso's angles after each step), held by the blend (`blend_hold`, `blend_held`)
+  and put back with it. Drawing at the step's angles plus the motion keeps it continuous across a step: the step
+  lands where the last drawing showed it. With the eased mouse, a stick or a held twist key the torso eases, and
+  the blend draws that smooth; the free look (mode 1) is not previewed.
+- `--no-aim-preview` draws without it.
+
+Checked: `sdl_program_aim_preview_never_changes_the_step` (`--step-state`'s mouse moves the pointer, then the torso
+in mode 0, 1,242 drawings previewed: the same state after 600 steps on and off, at 7 and 17 ms frames). Shots at
+`--blend-at 1`: the torso's previewed yaw equals the next step's to 5 digits; a previewed frame is within 2 px of
+the next step's (17 px a step), the cockpit with it; the reticle in mode 2 is drawn at the next step's place. The
+same-state digest now has the torso's yaw and pitch and the pointer's place.
+
 ## Not yet
 
-The aim shown before the step takes it (BT-50). Pirate's Moon and the MW1 Remake take the clock after it is played
-(BT-48).
+Pirate's Moon and the MW1 Remake take the clock after it is played (BT-48). The free look's preview. The tests
+written before BT-50 run with the clock off (`MW3_CLOCK_DEFAULT=0`); a chosen set with it on comes after the
+playtest.

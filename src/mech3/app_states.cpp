@@ -473,9 +473,11 @@ bool CoreState::frame_stepped() {
     en.pilot_update(en.pilot(), dt);
     en.hud_step(dt);
     fclock::end_step();
+    en.aim_step();  // ours (BT-50)
   }
   fclock::begin_draw();
   fclock::blend_apply(fclock::draw_alpha());  // ours (BT-49): the world between its last two steps
+  if (fclock::state().preview) en.aim_preview();  // ours (BT-50): the mouse's motion since the step
   en.sound_update(0, 1);
   const Handle view = en.player_view();
   const Handle target = en.field32(view, 0x64);
@@ -492,6 +494,7 @@ bool CoreState::frame_stepped() {
     case kHardware: stop = draw_hardware(veh, flag); break;
     default: break;
   }
+  en.aim_preview_end();     // ours (BT-50): the reticle back
   fclock::blend_restore();  // the steps' matrices back, and the camera made from them (BT-49)
   en.view_settle();
   if (stop && en.vcall(en.field32(en.pilot(), 0x6c), 0x2c, {}) != 3) {

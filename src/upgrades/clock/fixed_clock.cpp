@@ -14,10 +14,12 @@ namespace fclock {
 namespace {
 State g_state;
 StepHook g_hook = nullptr;
+StepHook g_end_hook = nullptr;
 }  // namespace
 
 State& state() { return g_state; }
 StepHook& step_hook() { return g_hook; }
+StepHook& step_end_hook() { return g_end_hook; }
 
 bool on() { return zfix::fixed_clock_on(); }
 
@@ -58,6 +60,7 @@ void end_step() {
   ++g_state.steps;
   ++zcls::frames().frame;
   blend_snapshot();
+  if (g_end_hook) g_end_hook(g_state.steps);
 }
 
 void begin_draw() {
