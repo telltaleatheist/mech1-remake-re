@@ -792,6 +792,8 @@ struct Run {
   int32_t lab_mech = -1, lab_stores = -1;
   // FIXES 69: the lab's slots as it opened, your slot's mech then, whether YOUR MECHS listed the spare Firefly.
   int lab_slots = -1, lab_before = -1;
+  // The no-mech lancemate's slot shown from the groups page: the page before and after (-9: not yet shown).
+  int nm_before = -9, nm_after = -9;
   bool lab_opened = false, lab_listed = false;
   // FIXES 102: the wheel over the lab's chassis list (zin's wheel, a notch a frame): down to its foot and no further,
   // then up to its head; the market's lists (over each, and the frame's own wheel) and the Bar's.
@@ -1279,6 +1281,14 @@ void loop_run(Ending ending, Run* run = nullptr) {
           run->weapons_after = weapons();
           return;
         }
+        // The lancemate without a mech shown from the groups page (still up): the chassis page takes its place.
+        if (mech3::LabScreen* ls = engine.lab_screen(mech3::states().lab.lab_screen_); ls && run->nm_after == -9) {
+          run->nm_before = ls->page;
+          mech3::states().lab.show_slot(1);
+          run->nm_after = ls->page;
+          mech3::states().lab.show_slot(0);
+          return;
+        }
         // Item 26: the empty weapons page asked for: the chassis page in its place; the first slot's icon amber.
         if (mech3::LabScreen* ls = engine.lab_screen(mech3::states().lab.lab_screen_)) {
           if (run->page_after < -1) {
@@ -1414,16 +1424,20 @@ void loop_run(Ending ending, Run* run = nullptr) {
             EXPECT(c->hangar.size() == 1 && c->hangar[0].mech == mw1::kPmFirefly && sc->enabled(mw1::kMarketOwnUp));
             EXPECT(panel_is_owned_row() && mw1::game_loop_market_panel_mech() == mw1::kPmFirefly);
             run->lab_stores = c->stores->count();
+            c->recruits = {1};  // a lancemate without a mech: the lab's second slot, blank
+            EXPECT(mw1::hire(*c, 0) == mw1::Hire::kDone && mw1::mech_of(*c, 0) == -1);
             button(2);
             break;
           case 11:  // back from the lab: you pilot the Firefly, with its loadout; the weapon in the stores. BACK
             // FIXES 69: you alone, one slot, on the Owens; the spare Firefly listed and picked.
-            EXPECT(run->lab_done && run->lab_slots == 1 && run->lab_before == mw1::kPmOwens && run->lab_listed);
+            EXPECT(run->lab_done && run->lab_slots == 2 && run->lab_before == mw1::kPmOwens && run->lab_listed);
             // FIXES 102: the wheel took the chassis list to its foot (the last rows shown) and back to its head.
             EXPECT(run->lab_wheel_count > run->lab_wheel_rows && run->lab_wheel_rows > 0 &&
                    run->lab_wheel_foot + run->lab_wheel_rows >= run->lab_wheel_count && run->lab_wheel_foot < run->lab_wheel_count &&
                    run->lab_wheel_head == 0 && run->market_wheeled);
             EXPECT(run->lab_mech == mw1::kPmFirefly);
+            // Bug 26: from the groups page, the lancemate's blank slot shows the chassis page, not a page for no mech.
+            EXPECT(run->nm_before == 4 && run->nm_after == 0);
             EXPECT(run->lab_funds == 0);  // FIXES 69: the lab shows no funds
             EXPECT(has("piloted by you") && c->mech == mw1::kPmFirefly && c->hangar.size() == 1 && c->hangar[0].mech == mw1::kPmOwens);
             EXPECT(c->loadout != nullptr && c->stores->count() == run->lab_stores + 1);

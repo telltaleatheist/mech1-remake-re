@@ -2500,6 +2500,9 @@ void LabScreen::show_slots(int32_t slot) {
   chassis.set_store(lab.store_);
   chassis.select_mech(m);
   refresh();
+  // FIX (bug): a slot with no mech has no loadout, and its CRITICALS and WEAPON GROUPS tabs are off (refresh); the exe
+  // left the shown page up. The chassis page, the only one that can give the slot a mech, takes its place.
+  if ((page == 3 || page == 4) && !e.lab_slot_cfg(e.lab_slot(lab.pilot_, lab.slot_))) switch_page(0);
 }
 
 // Mech3.exe 1.2 @ 0x0044cf50: the shown slot read unchecked (one is always shown).
