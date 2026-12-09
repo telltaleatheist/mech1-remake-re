@@ -166,6 +166,7 @@ TEST(small_fixes_list_matches_its_gates) {
       {"The Strider has its recoil slide (a number typed as text).", {{"mech3/mech_reader.cpp", 1}}},
       {"The Vulture's DESERT camo has its cockpit canopy.", {{"mech3/mech_skin.cpp", 1}}},
       {"A lancemate waiting for the field base point says so.", {{"upgrades/lance/repair_wait.cpp", 1}}},
+      {"Linked fire steps past a switched-off weapon.", {{"mech3/weapon.cpp", 2}}},
   };
   // The page's list and the table, line for line.
   const std::vector<const char*>& list = upgrades::small_fixes_list();
@@ -2558,6 +2559,46 @@ TEST(lab_drag_counts_steps_and_notches) {
   EXPECT(upgrades::lab_wheel_steps(d, 8) == 1);   // up
   EXPECT(upgrades::lab_wheel_steps(d, 8) == 0);
   EXPECT(upgrades::lab_wheel_steps(d, 6) == -1);  // down
+}
+
+// Pirate's Moon 1.0 @ 0x004b4a90 (small_fixes): in chain fire a press that cannot fire stays held when the current
+// weapon is switched off (an arm weapon turned out of view, a non-energy weapon under water), so the release steps on
+// to the next weapon. Off, the exe's 1.2: the press drops and the cycle stays. A reloading weapon is not off: it
+// holds the cycle either way.
+TEST(fix_linked_fire_steps_past_a_switched_off_weapon) {
+  const zfix::Options saved = zfix::options();
+  for (const bool fix : {true, false})
+    for (const int k : {0, 1}) {  // k 0: the weapon is switched off; k 1: it is reloading
+      zfix::options().small_fixes = fix;
+      mech3::WeaponType type{};
+      type.heat = 0.1f, type.range = 1000.0f, type.range_sq = 1e6f;
+      zwep::WeaponDef def{};
+      def.type = &type;
+      def.flags = zwep::kBeam;
+      mech3::WeaponManager m(nullptr);
+      LoopUnlimited a(&def, nullptr, &m, true), b(&def, nullptr, &m, true);
+      for (LoopUnlimited* w : {&a, &b}) w->rating = 5.0f, w->reload = 0.0f;
+      m.weapons[0] = &a, m.weapons[1] = &b, m.count = 2;
+      m.groups[0]->add(&a), m.groups[0]->add(&b);
+      a.group = 0, b.group = 0;
+      m.group = 0, m.groups[0]->current_weapon = &a, m.groups[0]->current = 0;
+      m.mode = 0, m.online = true;
+      if (k == 0) a.enabled = false;
+      else a.reload = 5.0f;
+      m.set_trigger(true);
+      m.update(0.0f);
+      const bool held = m.trigger_down;
+      m.set_trigger(false);
+      m.update(0.0f);
+      const bool stepped = m.groups[0]->current_weapon == &b;
+      std::printf("  fix %d %s: press held %d, stepped on %d\n", fix, k ? "reloading" : "off", held, stepped);
+      EXPECT(held == (fix && k == 0));
+      EXPECT(stepped == (fix && k == 0));
+      m.groups[0]->remove(&a), m.groups[0]->remove(&b);
+      for (int i = 0; i < 2; ++i) m.weapons[i] = nullptr;
+      m.count = 0;
+    }
+  zfix::options() = saved;
 }
 
 // Issue #19 (ours): two screens holding a sound set (a debriefing, then the salvage): the first one gone leaves it to
