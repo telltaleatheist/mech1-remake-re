@@ -66,6 +66,9 @@ struct Options {
   // not each axis alone, so a small diagonal keeps its direction. Off by default (the original's per-axis easing);
   // mw3.cfg's mousevector=1, --mouse-vector. Read with `fixed` only.
   bool mouse_vector = false;
+  // Ours (BT-60, issue #24; docs/mechlab.md, Dragging a number): the mech lab's armor numbers move by dragging sideways
+  // and by the mouse wheel. Off by default; mw3.cfg's labdrag=1, --lab-drag. Read with `fixed` only.
+  bool lab_drag = false;
   // Ours (W56, 2026-11-03), with `fixed`: a stick's throttle lever covers
   // reverse too (mech3::lever_throttle); mw3.cfg's throttle_reverse=0 keeps
   // the original's stop at the bottom.
@@ -106,6 +109,9 @@ inline bool precise_mouse_on() { return options().fixed && options().precise_mou
 
 // MOUSE VECTOR in play: on, and never on the probes' original path.
 inline bool mouse_vector_on() { return options().fixed && options().mouse_vector; }
+
+// LAB DRAG in play: on, and never on the probes' original path.
+inline bool lab_drag_on() { return options().fixed && options().lab_drag; }
 
 // A per-frame step's share of this frame: 1 in the exe, dt * 30 with the fix
 // (exactly 1 at dt = 1/30).

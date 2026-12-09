@@ -141,11 +141,12 @@ class UpgradesScreen : public MenuScreen {
   OnOffCycle wide_menus;             // WIDE_MENUS
   OnOffCycle precise_mouse;          // PRECISE_MOUSE (issue #10): local, like WIDE_MENUS
   OnOffCycle mouse_vector;           // MOUSE_VECTOR (BT-61): local too
+  OnOffCycle lab_drag;               // LAB_DRAG (BT-60): local too
   ReadList small_list;               // SMALL_LIST: upgrades::small_fixes_list()
   ztwod::Image lines{0};             // LINES
   ztwod::Image lines1{0};            // LINES1
-  ztwod::Image box[8] = {ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0},
-                         ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}};  // BOX1..BOX8: each switch's box
+  ztwod::Image box[9] = {ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0},
+                         ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}, ztwod::Image{0}};  // BOX1..BOX9: each switch's box
   ztwod::Text note;                  // what off means, or that they are the host's
   OnOffCycle* five[5] = {&water, &mfb_regroup, &improved_ai, &artemis, &small_fixes};
 };

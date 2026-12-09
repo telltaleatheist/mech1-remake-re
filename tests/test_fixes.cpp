@@ -39,6 +39,7 @@
 #include "gamez/zutil/ztimer.h"
 #include "gamez/zvideo/zvid_dd.h"
 #include "mech3/hud.h"
+#include "upgrades/lab/lab_drag.h"
 #include "upgrades/lance/repair_wait.h"
 #include "upgrades/settings/upgrades.h"
 #include "upgrades/sounds/menu_sounds.h"
@@ -2537,6 +2538,26 @@ TEST(fix_group_release_lets_every_loop_go) {
     }
   calls.stop_sound = was_stop;
   zfix::options() = saved;
+}
+
+// LAB DRAG (BT-60, issue #24; mechlab.md, Dragging a number): the drag's and the wheel's counting. A press arms it,
+// each 4 px sideways is a step (right +, left -, the remainder kept), a drag that stepped is not a click, the wheel's
+// first read only takes its position.
+TEST(lab_drag_counts_steps_and_notches) {
+  upgrades::NumberDrag d;
+  EXPECT(upgrades::lab_drag_steps(d, 500) == 0);  // not pressed on the number: nothing
+  upgrades::lab_drag_press(d, 100);
+  EXPECT(upgrades::lab_drag_steps(d, 103) == 0 && !d.moved);
+  EXPECT(upgrades::lab_drag_steps(d, 104) == 1 && d.moved && d.anchor == 104);
+  EXPECT(upgrades::lab_drag_steps(d, 105) == 0);
+  EXPECT(upgrades::lab_drag_steps(d, 121) == 4 && d.anchor == 120);  // the one pixel left over counts on
+  EXPECT(upgrades::lab_drag_steps(d, 109) == -2 && d.anchor == 112);
+  upgrades::lab_drag_end(d);
+  EXPECT(!d.armed && !d.moved && upgrades::lab_drag_steps(d, 0) == 0);
+  EXPECT(upgrades::lab_wheel_steps(d, 7) == 0);   // the first read
+  EXPECT(upgrades::lab_wheel_steps(d, 8) == 1);   // up
+  EXPECT(upgrades::lab_wheel_steps(d, 8) == 0);
+  EXPECT(upgrades::lab_wheel_steps(d, 6) == -1);  // down
 }
 
 // Issue #19 (ours): two screens holding a sound set (a debriefing, then the salvage): the first one gone leaves it to
