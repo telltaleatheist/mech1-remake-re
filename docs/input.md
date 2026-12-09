@@ -803,6 +803,25 @@ and box). Breaks, each caught: no exact motion from the host, the pointer
 from whole pixels, the switch read on the probes, a held key unsmoothed, a
 stick unsmoothed, the free look still eased.
 
+## 16. MOUSE VECTOR (issue #24, BT-61)
+
+Ours: the Upgrades page's eighth row, off by default; mw3.cfg `mousevector=0/1`, `--mouse-vector`,
+`--no-mouse-vector`; `zfix::options().mouse_vector`, read through `zfix::mouse_vector_on()` (never with `fixed` off,
+so never on the probes' path; local like PRECISE MOUSE, not one of the five the network host sends).
+
+The controls ease twist, pitch and the free look toward the rates read_axes makes (PlayerControls::update, 0x00427d60),
+at 6/s with the value snapped to its target within 0.05, each axis on its own. A small diagonal, one axis already
+within 0.05 and the other not, snaps the near axis while the far one still eases: the aim leans toward the long axis.
+
+With the switch on, the pair (twist, pitch) and the pair of the free look are eased as one vector
+(`approach_vector`): the same 6/s step on each, but the snap only when the remaining length is within 0.05, so the pair
+keeps the target's direction all the way. Only while the mouse drives both axes and no twist or pitch key is held;
+PRECISE MOUSE (which does not ease) takes precedence in its views; a stick and a held key are eased per axis as before.
+
+Test: `fix_mouse_vector_keeps_a_small_diagonals_direction` (a target of about -0.03 twist and -0.2 pitch after one
+frame: on, both at a fifth of their targets; off, the twist snapped to its target and the pitch eased; the probes' path
+as off; the free look the same; a stick the same on and off). Break: the vector snap taken per axis again.
+
 ## Open
 
 - The controls screen (0x0042be10 ..), which uses read_key and the wait

@@ -24,6 +24,7 @@
 #include <unistd.h>
 #else
 #include <cstdlib>
+#include <process.h>
 namespace {
 int setenv(const char* name, const char* value, int) { return _putenv_s(name, value); }
 int unsetenv(const char* name) { return _putenv_s(name, ""); }
@@ -3520,6 +3521,29 @@ TEST(sdl_install_is_found_and_saved) {
   EXPECT(cfg.rfind(want, 0) == 0 && cfg.size() > want.size() && (cfg[want.size()] == '\r' || cfg[want.size()] == '\n'));
   fs::remove_all(tmp);
 }
+
+#if defined(_WIN32)
+// BT-56: a Windows crash names the module and offset, the access and a stack
+// (crash_report.cpp), so a player's log can be traced. Forced by a null write
+// in the child (MW3_CRASH_TEST); no box, no window.
+TEST(sdl_program_crash_names_module_offset_and_stack) {
+  const std::string dir = std::string(MW3_TEST_TMP) + "/sdl_crash_report_win";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir, ec);
+  _putenv_s("MW3_CRASH_TEST", "1");
+  const std::string exe = MW3_BIN, wd = "\"" + dir + "\"";
+  const intptr_t code = _spawnl(_P_WAIT, exe.c_str(), ("\"" + exe + "\"").c_str(), "--nosound", "--write-dir", wd.c_str(), nullptr);
+  _putenv_s("MW3_CRASH_TEST", "");
+  EXPECT(code == 70);
+  std::ifstream in(dir + "/mw3.log");
+  const std::string log((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  EXPECT(log.find("mw3: crashed: exception 0xc0000005") != std::string::npos);
+  EXPECT(log.find("mw3:   at mw3.exe+0x") != std::string::npos);
+  EXPECT(log.find("mw3:   write to address 0000000000000000") != std::string::npos);
+  EXPECT(log.find("mw3:   #1 ") != std::string::npos);
+}
+#endif
 
 #if !defined(_WIN32)  // posix_spawn (ours, not on Windows)
 extern char** environ;

@@ -197,6 +197,15 @@ void approach(float& v, float target, float dt, float rate = kInputRate) {
   if (std::fabs(target - n) < kInputSnap) v = target;
 }
 
+// Ours (MOUSE VECTOR, BT-61; input.md section 16): the same easing on the pair as one vector, snapped when its
+// remaining length is within 0.05, so a small diagonal keeps its direction.
+void approach_vector(float& vx, float& vy, float tx, float ty, float dt) {
+  const float nx = (tx - vx) * kInputRate * dt + vx;
+  const float ny = (ty - vy) * kInputRate * dt + vy;
+  vx = nx, vy = ny;
+  if (std::hypot(tx - nx, ty - ny) < kInputSnap) vx = tx, vy = ty;
+}
+
 // Mech3.exe 1.2 @ 0x0042fff0: a source's motion this read (the stick's
 // velocities, never filled; the mouse's scaled motion).
 float source_delta(int32_t src, const platform::JoyState* j, const zin::MouseInfo* m) {
@@ -554,12 +563,19 @@ int PlayerControls::update(float dt) {
     const AxisBinding* ax = axis_table().axes;
     const bool exact =
         zfix::precise_mouse_on() && ax[1].source >= 9 && ax[2].source >= 9 && (view == 0 || view == 1 || view == 3);
+    const bool keys = held(kPitchUp) || held(kPitchDown) || held(kTwistLeft) || held(kTwistRight);
+    const bool vec = !exact && !keys && zfix::mouse_vector_on() && ax[1].source >= 9 && ax[2].source >= 9;
+    if (vec) {
+      approach_vector(twist, pitch, tw, p, dt);
+      approach_vector(axis_2c, axis_30, lp, ly, dt);
+    } else {
     if (exact && !held(kPitchUp) && !held(kPitchDown)) pitch = p;
     else approach(pitch, p, dt);
     if (exact && !held(kTwistLeft) && !held(kTwistRight)) twist = tw;
     else approach(twist, tw, dt, absolute ? 1.0f : kInputRate);
     if (exact) axis_2c = lp, axis_30 = ly;
     else approach(axis_2c, lp, dt), approach(axis_30, ly, dt);
+    }
     jj_strafe = strafe;
     jj_forward = ahead;
   }

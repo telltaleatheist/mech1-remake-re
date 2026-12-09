@@ -208,7 +208,7 @@ void UpgradesScreen::AcceptButton::on_left_up() {
 // own wading (mech_move.cpp, Pirate's Moon 0x00418fc0; 2026-11-10).
 UpgradesScreen::UpgradesScreen(Engine& e, Handle s)
     : MenuScreen(e, s), accept(e), back(e), water(e), mfb_regroup(e), improved_ai(e), artemis(e), small_fixes(e),
-      wide_menus(e), precise_mouse(e), small_list(e) {
+      wide_menus(e), precise_mouse(e), mouse_vector(e), lab_drag(e), small_list(e) {
   target_buffers(e);
   const bool moving = !e.fast_menu();
   if (load("dlgOptions.zrd", "UPGRADES_DIALOG", moving)) {
@@ -216,7 +216,7 @@ UpgradesScreen::UpgradesScreen(Engine& e, Handle s)
     bind_primitive(&lines, "LINES");
     bind_primitive(&lines1, "LINES1");
     char name[8];
-    for (int k = 0; k < 7; ++k) std::snprintf(name, sizeof(name), "BOX%d", k + 1), bind_primitive(&box[k], name);
+    for (int k = 0; k < 9; ++k) std::snprintf(name, sizeof(name), "BOX%d", k + 1), bind_primitive(&box[k], name);
     bind_button(&accept, "ACCEPT");
     bind_button(&back, "BACK");
     if (!moving) {
@@ -232,6 +232,8 @@ UpgradesScreen::UpgradesScreen(Engine& e, Handle s)
     for (int k = 0; k < 5; ++k) bind_button(five[k], kNames[k]);
     bind_button(&wide_menus, "WIDE_MENUS");
     bind_button(&precise_mouse, "PRECISE_MOUSE");
+    bind_button(&mouse_vector, "MOUSE_VECTOR");
+    bind_button(&lab_drag, "LAB_DRAG");
     bind_button(&small_list, "SMALL_LIST");
     // Ours: a program's layout may place the note itself (a NOTE text: its place and font); none in PM's.
     if (zrdr::Node* prims = zrdr::find(node, "PRIMITIVES"); prims && zrdr::find(prims, "NOTE")) note_placed = bind_primitive(&note, "NOTE");
@@ -242,7 +244,7 @@ UpgradesScreen::UpgradesScreen(Engine& e, Handle s)
   small_list.layout();
   if (!note_placed) {
     note.set_font(ztwod::host().font_find("ia_dark_grey"));
-    note.set_pos(64, 290);
+    note.set_pos(64, 350);
   }
   const bool hosts = upgrades::hosts();
   note.set_text("%s", hosts ? "In this network game the switches are the host's." : "Each switch off plays that part as the game shipped.");
@@ -264,6 +266,8 @@ void UpgradesScreen::apply(int32_t to_options) {
     for (size_t k = 0; k < sw.size(); ++k) five[k]->select(o.*sw[k].field);
     wide_menus.select(o.wide_menus);
     precise_mouse.select(o.precise_mouse);
+    mouse_vector.select(o.mouse_vector);
+    lab_drag.select(o.lab_drag);
     return;
   }
   const bool hosts = upgrades::hosts();
@@ -271,11 +275,15 @@ void UpgradesScreen::apply(int32_t to_options) {
     for (size_t k = 0; k < sw.size(); ++k) o.*sw[k].field = five[k]->selected_value() != 0;
   o.wide_menus = wide_menus.selected_value() != 0;
   o.precise_mouse = precise_mouse.selected_value() != 0;  // a local preference, never the host's (input.md section 15)
+  o.mouse_vector = mouse_vector.selected_value() != 0;
+  o.lab_drag = lab_drag.selected_value() != 0;
   if (auto& save = options_upgrades_saver()) {
     if (!hosts)
       for (size_t k = 0; k < sw.size(); ++k) save((std::string("upgrade_") + sw[k].key).c_str(), o.*sw[k].field);
     save("widemenus", o.wide_menus);
     save("precisemouse", o.precise_mouse);
+    save("mousevector", o.mouse_vector);
+    save("labdrag", o.lab_drag);
   }
 }
 

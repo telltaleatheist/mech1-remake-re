@@ -4341,6 +4341,41 @@ The screen after the pilot for INSTANT ACTION, 0x00488bc0 (details:
   station, shut down for the station's animation, and powered up again
   repaired when it ends. (docs/vehicles.md, The repair dock)
 
+- **How to get a lancemate repaired at the field bases, step by step.**
+  The same in the original 1.2 and the rebuild, from the code (issue #3):
+  1. The mission has to have field bases, with at least one still
+     standing. Without them the order is turned down.
+  2. Call the bases yourself first. Press M (Order MFB): your waypoints
+     switch to the field base points and the one nearest you is picked;
+     N and Shift+N pick another. Press M again and the bases drive there.
+     In the original, don't pick the point where they last repaired
+     someone: they never come to it again (see "Call the mobile field
+     bases to the same point twice" above). That is where the old tip
+     "deploy the MFB at different waypoints until it works" comes from.
+  3. While the bases are on their way or waiting for you, and before
+     anyone is being repaired, give the lancemate the repair order. Either
+     select him as your target with W (target next ally) and press F10
+     (Repair in MFB), or open the command panel (F11), pick him alone
+     ("Repair" lights only with exactly one lancemate picked) and choose
+     Repair. F10 with no lancemate selected does nothing. The order goes
+     to the lancemate's view of you, so he has to have you on his sensors.
+  4. Keep off the field base point yourself, more than 30 m away. He
+     walks to a spot 40 m short of the point, then onto it, waits for the
+     bases, powers down, and the repair runs for 12 seconds. Then he
+     powers up and carries on. He is repaired from the ammo and armor you
+     carry, as you would be.
+  5. Order him once. In the original a second repair order while he sits
+     powered down on the point leaves him powered down for the rest of
+     the mission.
+  6. In the original the bases pack up after every repair, so the next
+     lancemate (or you) needs a new call (M, M, at another point). In the
+     rebuild, with MFB REGROUP on (the default), the bases stay where they
+     are after a repair and the next lancemate can be sent with F10 at
+     once.
+  Walking a lancemate onto the point with any other order does nothing:
+  only the repair order makes the bases take him. (docs/vehicles.md, The
+  AI at the dock; the details in the entries below.)
+
 - **A lancemate can take your field base repair, but only after you call
   it.** The lance order to repair works only while the field bases are
   already coming for you (after your MFB request, before the repair

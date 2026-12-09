@@ -291,6 +291,8 @@ struct Args {
   int raw_mouse = -1, cfg_raw_mouse = -1;   // --raw-mouse / --no-raw-mouse, mw3.cfg's rawmouse= (rawmouse_mac= on the Mac; ours, issue #15)
   bool send_counts = true;  // mw3.cfg's send_counts= (ours): the install and update counts (docs/in-game-menu.md, Counts)
   int wide_menus = -1, cfg_wide_menus = -1;  // --wide-menus / --no-wide-menus, mw3.cfg's widemenus= (ours)
+  int lab_drag = -1, cfg_lab_drag = -1;  // --lab-drag / --no-lab-drag, mw3.cfg's labdrag= (ours)
+  int mouse_vector = -1, cfg_mouse_vector = -1;  // --mouse-vector / --no-mouse-vector, mw3.cfg's mousevector= (ours)
   int precise_mouse = -1, cfg_precise_mouse = -1;  // --precise-mouse / --no-precise-mouse, mw3.cfg's precisemouse= (ours)
   int fixed_clock = -1, cfg_fixed_clock = -1;  // --fixed-clock / --no-fixed-clock, mw3.cfg's fixedclock= (ours, BT-47)
   float fight_report = 0;  // --fight-report S (ours, BT-48): the fight's totals after S mission seconds
@@ -614,6 +616,10 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--wide-menus") a.wide_menus = 1;
     else if (s == "--precise-mouse") a.precise_mouse = 1;
     else if (s == "--no-precise-mouse") a.precise_mouse = 0;
+    else if (s == "--mouse-vector") a.mouse_vector = 1;
+    else if (s == "--no-mouse-vector") a.mouse_vector = 0;
+    else if (s == "--lab-drag") a.lab_drag = 1;
+    else if (s == "--no-lab-drag") a.lab_drag = 0;
     else if (s == "--fixed-clock") a.fixed_clock = 1;
     else if (s == "--no-fixed-clock") a.fixed_clock = 0;
     else if (s == "--no-blend") fclock::state().blend = false;
@@ -687,6 +693,10 @@ void read_config(const std::string& dir, Args& a) {
     else if (line == "widemenus=1") a.cfg_wide_menus = 1;
     else if (line == "precisemouse=0") a.cfg_precise_mouse = 0;
     else if (line == "precisemouse=1") a.cfg_precise_mouse = 1;
+    else if (line == "mousevector=0") a.cfg_mouse_vector = 0;
+    else if (line == "mousevector=1") a.cfg_mouse_vector = 1;
+    else if (line == "labdrag=0") a.cfg_lab_drag = 0;
+    else if (line == "labdrag=1") a.cfg_lab_drag = 1;
     else if (line == "fixedclock=0") a.cfg_fixed_clock = 0;
     else if (line == "fixedclock=1") a.cfg_fixed_clock = 1;
     else if (zfix::raw_mouse_of_line(line) >= 0) a.cfg_raw_mouse = zfix::raw_mouse_of_line(line);  // the Mac's own key
@@ -1259,6 +1269,10 @@ int program(int argc, char** argv) {
   zfix::options().wide_menus = a.wide_menus >= 0 ? a.wide_menus != 0 : a.cfg_wide_menus != 0;
   // PRECISE MOUSE (issue #10, the Upgrades page): the command line's, else mw3.cfg's precisemouse=, else off.
   zfix::options().precise_mouse = a.precise_mouse >= 0 ? a.precise_mouse != 0 : a.cfg_precise_mouse == 1;
+  // MOUSE VECTOR (BT-61): the command line's, else mw3.cfg's mousevector=, else off.
+  zfix::options().mouse_vector = a.mouse_vector >= 0 ? a.mouse_vector != 0 : a.cfg_mouse_vector == 1;
+  // LAB DRAG (BT-60): the command line's, else mw3.cfg's labdrag=, else off.
+  zfix::options().lab_drag = a.lab_drag >= 0 ? a.lab_drag != 0 : a.cfg_lab_drag == 1;
   // The fixed game clock (BT-47, docs/fixed-clock.md): the command line's, else mw3.cfg's fixedclock=, else on
   // (BT-50); MW3_CLOCK_DEFAULT=0 (the tests' main sets it) makes that last off.
   const char* clock_default = std::getenv("MW3_CLOCK_DEFAULT");
