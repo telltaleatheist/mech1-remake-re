@@ -21501,14 +21501,16 @@ TEST(options_mouse_sensitivity_slider_headless) {
         page_read = u->wide_menus.selected_value() == (zfix::options().wide_menus ? 1 : 0) &&
                     u->precise_mouse.selected_value() == 0 && u->precise_mouse.count() == 2 &&  // off by default
                     u->precise_mouse.get_y() == u->wide_menus.get_y() + 30 && u->box[6].get_y() == u->box[5].get_y() + 30 &&
+                    u->mouse_vector.selected_value() == 0 && u->mouse_vector.count() == 2 &&  // off by default
+                    u->mouse_vector.get_y() == u->precise_mouse.get_y() + 30 && u->box[7].get_y() == u->box[6].get_y() + 30 &&
                     u->small_list.item_count() == static_cast<int32_t>(upgrades::small_fixes_list().size());
         for (mech3::OnOffCycle* c : u->five) page_read = page_read && c->selected_value() == 0;
-        u->water.select(1), u->small_fixes.select(1), u->wide_menus.select(0), u->precise_mouse.select(1);
+        u->water.select(1), u->small_fixes.select(1), u->wide_menus.select(0), u->precise_mouse.select(1), u->mouse_vector.select(1);
         u->apply(1);
         const zfix::Options& o = zfix::options();
         page_left_raw = o.raw_mouse == !raw_was;
         page_applied = o.water && o.small_fixes && !o.mfb_regroup && !o.improved_ai && !o.artemis && !o.wide_menus &&
-                       o.precise_mouse && !o.fixed;  // the page never touches the always-on fixes
+                       o.precise_mouse && o.mouse_vector && !o.fixed;  // the page never touches the always-on fixes
         stage = 3;
       }
     };
@@ -21555,7 +21557,7 @@ TEST(options_mouse_sensitivity_slider_headless) {
   EXPECT(zfix::raw_mouse_of_line("rawmouse=2", false) == -1 && zfix::raw_mouse_of_line("rawmouse=10", false) == -1);
   EXPECT(page && page_read && page_applied);
   EXPECT(saved == std::vector<std::string>({"upgrade_water=1", "upgrade_mfb_regroup=0", "upgrade_improved_ai=0", "upgrade_artemis=0",
-                                            "upgrade_small_fixes=1", "widemenus=0", "precisemouse=1"}));
+                                            "upgrade_small_fixes=1", "widemenus=0", "precisemouse=1", "mousevector=1"}));
   mech3::options_upgrades_saver() = nullptr;
   // The mission's step: zInput's read counts times the acceleration (cut toward zero).
   zin::State& st = zin::state();
@@ -21636,13 +21638,13 @@ TEST(options_our_records_take_the_dialogs_font) {
                 font("WIDE_MENUS").c_str(),
                 zrdr::find(r, "UPGRADES_DIALOG") != nullptr, zrdr::find(r, "MOUSE_SENSITIVITY") != nullptr);
     EXPECT(font("CONTROLS_CFG") == want && font("UPGRADES") == want && font("WIDE_MENUS") == want &&
-           font("PRECISE_MOUSE") == want);
+           font("PRECISE_MOUSE") == want && font("MOUSE_VECTOR") == want);
     for (const char* k : {"WATER", "MFB_REGROUP", "IMPROVED_AI", "ARTEMIS", "SMALL_FIXES", "RAW_MOUSE", "RUMBLE"}) EXPECT(font(k) == want);
     // RAW MOUSE's one row is the game options', not the page's (2026-11-25).
     zrdr::Node* page = zrdr::find(r, "UPGRADES_DIALOG");
     zrdr::Node* game = zrdr::find(r, "GAME_OPTION_DIALOG");
-    EXPECT(page && !zrdr::find(page, "RAW_MOUSE") && !zrdr::find(page, "BOX8") && zrdr::find(page, "BOX7") &&
-           zrdr::find(page, "PRECISE_MOUSE"));
+    EXPECT(page && !zrdr::find(page, "RAW_MOUSE") && !zrdr::find(page, "BOX9") && zrdr::find(page, "BOX8") &&
+           zrdr::find(page, "PRECISE_MOUSE") && zrdr::find(page, "MOUSE_VECTOR"));
     EXPECT(game && zrdr::find(game, "RAW_MOUSE") && zrdr::find(game, "RAW_MOUSE_BOX"));
     EXPECT(game && zrdr::find(game, "RUMBLE") && zrdr::find(game, "RUMBLE_BOX") && !zrdr::find(page, "RUMBLE"));  // issue #22
     EXPECT(zrdr::find(r, "UPGRADES_DIALOG") != nullptr && zrdr::find(r, "MOUSE_SENSITIVITY") != nullptr);
