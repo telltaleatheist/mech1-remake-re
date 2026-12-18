@@ -282,6 +282,7 @@ struct Args {
   bool send_counts = true;  // mw3.cfg's send_counts= (ours): the install and update counts (docs/in-game-menu.md, Counts)
   int wide_menus = -1, cfg_wide_menus = -1;  // --wide-menus / --no-wide-menus, mw3.cfg's widemenus= (ours)
   int lab_drag = -1, cfg_lab_drag = -1;  // --lab-drag / --no-lab-drag, mw3.cfg's labdrag= (ours)
+  int turret_pitch = -1, cfg_turret_pitch = -1;  // --turret-pitch / --no-turret-pitch, mw3.cfg's turretpitch= (ours, BT-67)
   int mouse_vector = -1, cfg_mouse_vector = -1;  // --mouse-vector / --no-mouse-vector, mw3.cfg's mousevector= (ours)
   int precise_mouse = -1, cfg_precise_mouse = -1;  // --precise-mouse / --no-precise-mouse, mw3.cfg's precisemouse= (ours)
   int fixed_clock = -1, cfg_fixed_clock = -1;  // --fixed-clock / --no-fixed-clock, mw3.cfg's fixedclock= (ours, BT-47)
@@ -608,6 +609,8 @@ bool parse(int argc, char** argv, Args& a) {
     else if (s == "--no-mouse-vector") a.mouse_vector = 0;
     else if (s == "--lab-drag") a.lab_drag = 1;
     else if (s == "--no-lab-drag") a.lab_drag = 0;
+    else if (s == "--turret-pitch") a.turret_pitch = 1;
+    else if (s == "--no-turret-pitch") a.turret_pitch = 0;
     else if (s == "--fixed-clock") a.fixed_clock = 1;
     else if (s == "--no-fixed-clock") a.fixed_clock = 0;
     else if (s == "--no-blend") fclock::state().blend = false;
@@ -685,6 +688,8 @@ void read_config(const std::string& dir, Args& a) {
     else if (line == "mousevector=1") a.cfg_mouse_vector = 1;
     else if (line == "labdrag=0") a.cfg_lab_drag = 0;
     else if (line == "labdrag=1") a.cfg_lab_drag = 1;
+    else if (line == "turretpitch=0") a.cfg_turret_pitch = 0;
+    else if (line == "turretpitch=1") a.cfg_turret_pitch = 1;
     else if (line == "fixedclock=0") a.cfg_fixed_clock = 0;
     else if (line == "fixedclock=1") a.cfg_fixed_clock = 1;
     else if (zfix::raw_mouse_of_line(line) >= 0) a.cfg_raw_mouse = zfix::raw_mouse_of_line(line);  // the Mac's own key
@@ -1252,6 +1257,8 @@ int program(int argc, char** argv) {
   zfix::options().mouse_vector = a.mouse_vector >= 0 ? a.mouse_vector != 0 : a.cfg_mouse_vector == 1;
   // LAB DRAG (BT-60): the command line's, else mw3.cfg's labdrag=, else off.
   zfix::options().lab_drag = a.lab_drag >= 0 ? a.lab_drag != 0 : a.cfg_lab_drag == 1;
+  // TURRET PITCH (BT-67): the command line's, else mw3.cfg's turretpitch=, else off.
+  zfix::options().turret_pitch = a.turret_pitch >= 0 ? a.turret_pitch != 0 : a.cfg_turret_pitch == 1;
   // The fixed game clock (BT-47, docs/fixed-clock.md): the command line's, else mw3.cfg's fixedclock=, else on
   // (BT-50); MW3_CLOCK_DEFAULT=0 (the tests' main sets it) makes that last off.
   const char* clock_default = std::getenv("MW3_CLOCK_DEFAULT");
@@ -2856,6 +2863,14 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
       if (window.render())
         window.render()->overlay = [&](SDL_GPUCommandBuffer* c, SDL_GPUTexture* t, Uint32 w, Uint32 h) { editor_ui.overlay(c, t, w, h); };
       sdlfe::SdlPump pump(&input, &app);
+      // FIX (A), BT-53: a lost graphics device closes the game as its close button does, with the reason.
+      if (window.render())
+        window.render()->on_gpu_lost = [&](const std::string& why) {
+          sdlfe::fatal_box("MechWarrior 3 has to close: the graphics driver stopped responding (" + why +
+                               "). Updating the graphics driver may help.",
+                           a.hidden);
+          pump.post_quit();
+        };
       // Ours: the setup menu inside the game (rekit/sdl/game_menu.h; docs/in-game-menu.md), over every screen.
       // It sees each event first and hands the game's on (the editor's ImGui, then zInput).
       MenuPause menu_pause;
@@ -2964,7 +2979,8 @@ int run(const Args& a, platform::VideoForWindows* vfw) {
       // and leaves the world to the process's end: stop_game after zSound's shutdown freed
       // the sounds the world's nodes still held (the exit's SIGTRAP, docs/program.md).
       result = app.run(pump);
-      if (window.render()) window.render()->before_present = nullptr, window.render()->clear_layer();
+      if (window.render())
+        window.render()->before_present = nullptr, window.render()->on_gpu_lost = nullptr, window.render()->clear_layer();
       if (!frame_ms.empty()) {  // --frame-times: the frames' wall times
         std::vector<double> s = frame_ms;
         std::sort(s.begin(), s.end());

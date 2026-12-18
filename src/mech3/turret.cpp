@@ -15,6 +15,7 @@
 #include "gamez/zclass/cls_node.h"
 #include "gamez/zmath/zmth_matrix.h"
 #include "mech3/weapon.h"
+#include "upgrades/mods/turret_pitch.h"
 
 #pragma STDC FP_CONTRACT OFF
 
@@ -194,6 +195,7 @@ void Turret::setup(Handle generic_anim, zrdr::Node* def) {
       yaw_hi = static_cast<float>(static_cast<double>(yaw[1]) * kDegToRad);
       limits.make(-kPitch, kPitch, yaw_lo, yaw_hi);  // Pirate's Moon 0x004a9bb7: 0x004a7390
     }
+    if (zfix::turret_pitch_on()) upgrades::turret_pitch(lim, yaw_lo, yaw_hi, limits);  // ours (BT-67)
   }
   zrdr::get_int(def, "BBOX", &box_hit);
   if (zrdr::Node* w = zrdr::find(def, "WEAPON")) {
