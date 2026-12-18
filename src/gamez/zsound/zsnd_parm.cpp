@@ -168,8 +168,8 @@ void free_sets(FreeFn fn) {
       for (Sound& s : set->sounds)
         if (s.user) fn(&s, s.user), s.user = nullptr;
     unload_set(set);
-    delete set;
   }
+  for (Set* set : st.sets) delete set;  // FIX (A) BT-57
   st.sets.clear();
 }
 
