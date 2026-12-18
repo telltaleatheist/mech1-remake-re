@@ -200,6 +200,7 @@ it is clear what the designers meant.
 
 ## Crashes and broken data that no longer break the game
 
+- **Quitting can no longer crash while the sounds are freed.** A set of sounds loaded twice could, at quit, look again at a smaller set it holds after that set was already freed. The original's memory let it get away with it; now every set is unloaded before any is freed.
 - Pirate's Moon: a vehicle that runs only into a mech or another vehicle no longer risks a crash in its collision step (the expansion answered such a bump through an empty list).
 - **A broken world or model file can no longer eat all the memory.** A number in the file says how many points, faces or materials a model has, and the original sets aside that much memory before reading. A damaged or hand-edited file can ask for gigabytes, so the original could run the machine out of memory or crash. Now anything that much bigger than the file itself is refused: the models before it load as usual, the rest are left empty, and the log says where in the file it went wrong.
 - **A model or world list that points past its own data is left out instead of crashing.** A damaged model can name a point it doesn't have, or carry more animation points than shape points; the original reads past the model's data when it draws or hits it. Such a model is now left empty (that piece is simply not there) and the log says so. Lists in a world file whose counts are bigger than the file can hold are skipped the same way.
