@@ -1,6 +1,15 @@
 // mw1's start (src/mw1_start.h): its own flags apart from the game's,
 // mw1.cfg, which installs win, and the argv handed to PM's game main.
 #include "check.h"
+#include "own_home.h"
+// A test's own user folders (the kit's own_home.h, BT-119): refused, nothing written, unless the kit's resolve inside.
+#define OWN_HOME(var, path)                                                                                       \
+  const rekit_test::UserFolders var(path);                                                                        \
+  if (!var.ok()) {                                                                                                \
+    std::printf("  FAILED %s:%d: %s: nothing written\n", __FILE__, __LINE__, var.why().c_str());                 \
+    ++check::failures;                                                                                            \
+    return;                                                                                                       \
+  }
 #include "mw1_game_files.h"
 #include "mw1_release_files.h"
 #include "mw1_start.h"
@@ -601,6 +610,7 @@ TEST(mw1_start_without_a_system_folder_takes_the_default) {
   std::error_code ec;
   fs::remove_all(home, ec);
   fs::create_directories(home, ec);
+  OWN_HOME(own, fs::path(MW3_TEST_TMP) / "mw1_no_system_folder_own");  // the rest; HOME is emptied below
   const char* had = std::getenv("HOME");
   const std::string old_home = had ? had : "";
   const char* had_xdg = std::getenv("XDG_DATA_HOME");
@@ -642,6 +652,7 @@ TEST(mw1_find_other_games_reads_the_family_folders_without_writing) {
   const fs::path mw3 = apps / "BattleTech" / "MechWarrior 3" / "install";
   fs::create_directories(mw3 / "zbd");
   fs::create_directories(home / "Applications" / "BattleTech");
+  OWN_HOME(own, home);
   {
     const uint32_t tail[3] = {7, 1, 0};  // MW3's archive end: "version (1), count" (pm::install_kind)
     std::ofstream f(mw3 / "zbd" / "reader.zbd", std::ios::binary);
