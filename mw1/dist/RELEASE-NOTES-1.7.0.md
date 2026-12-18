@@ -1,4 +1,4 @@
-## MechWarrior 1 Remake 1.7.0 ([DATE])
+## MechWarrior 1 Remake 1.7.0 (2026-12-18)
 
 - **MOUSE VECTOR and LAB DRAG are on the SETTINGS page,** under CONTROLS, both off by default (`mousevector=` and
   `labdrag=` in the settings file), and KEY BINDINGS' CHANGE button has its own row again.
