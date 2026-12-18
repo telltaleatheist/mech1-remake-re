@@ -2426,6 +2426,41 @@ TEST(sdl_render_holds_the_display) {
   EXPECT(r->read_back(&b, &bw, &bh) && b == a);
 }
 
+// FIX (A), BT-53: a lost graphics device (the probe's fence no longer signalled) is said once, with a reason,
+// and nothing is drawn after it: SDL 3.4's next uniform push would read a null (docs/fixes.md).
+TEST(sdl_render_stops_drawing_once_the_gpu_is_lost) {
+  if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
+  sdlfe::SdlWindow w;
+  EXPECT(w.init(true));
+  w.create("mw3 lost device test", 640, 480);
+  w.frame_size(640, 480, 640, 480);
+  sdlfe::SdlRender3D* r = w.render();
+  auto frame = [&](uint8_t red) {
+    r->set_viewport(0, 0, 640, 480);
+    r->clear(true, red, 40, 200);
+    r->begin_scene();
+    r->end_scene();
+    r->present();
+  };
+  int said = 0;
+  std::string why;
+  r->on_gpu_lost = [&](const std::string& reason) { ++said, why = reason; };
+  frame(10);
+  std::vector<uint32_t> before, after;
+  int bw = 0, bh = 0, aw = 0, ah = 0;
+  if (!r->read_back(&before, &bw, &bh)) return;  // no GPU on this runner
+  EXPECT(!r->gpu_lost() && said == 0);
+  r->query_fence = [](SDL_GPUDevice*, SDL_GPUFence*) { return false; };
+  frame(250);
+  frame(120);
+  EXPECT(r->gpu_lost());
+  EXPECT(said == 1 && !why.empty());
+  EXPECT(r->read_back(&after, &aw, &ah) && aw == bw && ah == bh);
+  std::printf("lost: said %d (%s), frame kept %d\n", said, why.c_str(), after == before);
+  EXPECT(after == before);
+  r->on_gpu_lost = nullptr;
+}
+
 // A mission's colour clear is off (start_mission): a new back buffer, at the first frame or after
 // a size change, still starts a defined black where no draw reaches. Metal's undefined memory
 // happened to be magenta; anything but the defined colour fails here.
@@ -4092,6 +4127,14 @@ bool waited(pid_t pid, int* status, int seconds = 120) {
   return false;
 }
 }  // namespace
+#endif  // !_WIN32
+#endif  // !MW3_PM_SUITE
+
+// The fixed clock's program tests (BT-48): both suites, Pirate's Moon's on mw3pm and its own c1m1.
+#if !defined(_WIN32)  // posix_spawn (ours, not on Windows)
+#if defined(MW3_PM_SUITE)
+bool waited(pid_t pid, int* status, int seconds);  // below, with the Pirate's Moon part
+#endif
 
 // BT-47 (docs/fixed-clock.md): under the fixed clock the game is the same at any frame rate. c1m1 from its start
 // with the controls scripted by step (--step-state: throttle, turns, jump jets, fire, twist), drawn at 15, 30, 59 and
@@ -4235,6 +4278,10 @@ TEST(sdl_program_aim_preview_never_changes_the_step) {
   EXPECT(on17 == off17);
   EXPECT(on7 == on17);
 }
+#endif  // !_WIN32
+
+#if !defined(MW3_PM_SUITE)  // MW3's data or programs: not in Pirate's Moon's suite
+#if !defined(_WIN32)  // posix_spawn (ours, not on Windows)
 
 // The program confines its names (zutl::Mounts::confined): a dialog named
 // "..\\secret.zrd" is refused though the file sits beside the write dir, and
