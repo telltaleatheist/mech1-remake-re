@@ -1,6 +1,6 @@
 # The setup menu inside the game
 
-The setup kit's in-game menu (`extern/re-setup-kit`, `rekit/sdl/game_menu.h`; the kit's
+The setup kit's in-game menu (`extern/re-kit`, `rekit/sdl/game_menu.h`; the kit's
 `docs/plan-in-game-menu.md`) wired into MechWarrior 3 (2026-11-27), and on this branch into Pirate's Moon (the
 merge from `main` the same day; its values are under [The hooks](#the-hooks)). It is ours: the
 original has nothing like it. The wiring is in `src/frontend/sdl/mw3_main.cpp`
