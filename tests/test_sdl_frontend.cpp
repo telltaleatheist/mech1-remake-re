@@ -13418,7 +13418,9 @@ TEST(pm_find_takes_pirates_moon_only) {
   EXPECT(sdlfe::save_install(dir + "/wd", pm));
   std::ifstream in(dir + "/wd/mw3.cfg");
   const std::string cfg((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-  EXPECT(cfg.find("install=" + pm) != std::string::npos);
+  const std::string line = "install=" + std::filesystem::path(pm).lexically_normal().string();  // the system's separators (BT-148)
+  const size_t at = cfg.find(line), end = at + line.size();
+  EXPECT(at != std::string::npos && (end == cfg.size() || cfg[end] == '\n' || cfg[end] == '\r'));  // the whole line
 }
 #endif
 
