@@ -30,6 +30,7 @@
 #include "check.h"
 #include "gamez/zgame/zgame_table.h"
 #include "gamez/zsound/zsnd.h"
+#include "own_home.h"
 #include "pm_left_out.h"
 #include "platform/pointer_hands_off.h"
 
@@ -200,6 +201,10 @@ void on_crash(int sig) {
 #endif
 
 int main() {
+  // The real family folders, the record and each game's own user folder, noted before any test runs; a test that
+  // makes, changes or removes anything there fails, naming it (the kit's own_home.h, BT-119). A program running beside
+  // the tests that writes there shows the same way.
+  std::vector<rekit_test::RealPlace> real = rekit_test::watch({"MechWarrior 3", "Pirate's Moon", "MechWarrior 1 Remake"});
   // Ours (MW1's FIXES 30): no test touches the system's pointer, nor do the programs a test starts (they inherit
   // the variable): pointer_hands_off.h.
   platform::set_pointer_hands_off(true);
@@ -295,6 +300,11 @@ int main() {
     // the init runs once a process; each app run after the first here said "zSndInit: FAILED". Only with
     // the device closed (a test that leaves it open keeps it).
     if (!zsnd::state().open) zsnd::state().initialized = sound;
+    if (const std::vector<std::string> what = rekit_test::changed(real); !what.empty()) {
+      for (const std::string& w : what) std::printf("  FAILED %s touched a real folder: %s\n", t.name, w.c_str());
+      ++check::failures;
+      for (rekit_test::RealPlace& r : real) r = rekit_test::look(r.path, r.deep);  // each change named once
+    }
     std::printf("%s %s\n", check::failures == before ? "ok  " : "FAIL", t.name);
 #if !defined(_WIN32)
     // Ours: MW3_TEST_FDS=1, the open files after each test (a leak would

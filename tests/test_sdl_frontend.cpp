@@ -35,6 +35,14 @@ int unsetenv(const char* name) { return _putenv_s(name, ""); }
 #include <vector>
 
 #include "check.h"
+// A test's own user folders (the kit's own_home.h, BT-119): refused, nothing written, unless the kit's resolve inside.
+#define OWN_HOME(var, path)                                                                                       \
+  const rekit_test::UserFolders var(path);                                                                        \
+  if (!var.ok()) {                                                                                                \
+    std::printf("  FAILED %s:%d: %s: nothing written\n", __FILE__, __LINE__, var.why().c_str());                 \
+    ++check::failures;                                                                                            \
+    return;                                                                                                       \
+  }
 #if MW3_HAVE_LIBARCHIVE
 #if defined(_WIN32)  // archive_entry.h brings in <windows.h>: none of its macros (max, near, small) past here
 #ifndef NOMINMAX
@@ -43,6 +51,8 @@ int unsetenv(const char* name) { return _putenv_s(name, ""); }
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <winsock2.h>  // count_server.h's, before <windows.h> and the #undef far below (BT-58)
+#include <ws2tcpip.h>
 #endif
 #include <archive.h>
 #include <archive_entry.h>
@@ -75,6 +85,7 @@ int unsetenv(const char* name) { return _putenv_s(name, ""); }
 #include "frontend/sdl/font_search.h"
 #include "frontend/sdl/launcher.h"
 #include "count_server.h"  // the kit's stand-in counts server
+#include "own_home.h"
 #include "rekit/update.h"
 #include "rekit/hash.h"
 #include "test_keys.h"
@@ -7006,6 +7017,7 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
   const std::string dir = std::string(MW3_TEST_TMP) + "/status_setup";
   std::error_code ec;
   std::filesystem::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   for (const char* d : {"/wd", "/wd2", "/wd3", "/wd4", "/disc"}) std::filesystem::create_directories(dir + d, ec);
   auto run = [&](const std::vector<std::string>& args, const std::string& log, int* code) {
     int status = 0;
@@ -7095,7 +7107,8 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
   // served with an empty folder (the install would go to ".new" in the working folder) or played with nothing saved.
   {
     const char* had_home = std::getenv("HOME");
-    const std::string old_home = had_home ? had_home : "", home = dir + "/no_folder_home";
+    const char* had_xdg = std::getenv("XDG_DATA_HOME");
+    const std::string old_home = had_home ? had_home : "", old_xdg = had_xdg ? had_xdg : "", home = dir + "/no_folder_home";
 #if defined(__APPLE__)
     const std::string base = home + "/Library/Application Support";
 #else
@@ -7120,7 +7133,8 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
     EXPECT(code == 1 && no_folder.find(fallback + " cannot be made or written") != std::string::npos);
     fs::permissions(home, fs::perms::owner_all, ec);
     unsetenv("MW3_USUAL_FOLDER");
-    unsetenv("XDG_DATA_HOME");
+    if (had_xdg) setenv("XDG_DATA_HOME", old_xdg.c_str(), 1);
+    else unsetenv("XDG_DATA_HOME");
     if (had_home) setenv("HOME", old_home.c_str(), 1);
     else unsetenv("HOME");
   }
@@ -10476,6 +10490,7 @@ TEST(sdl_program_launcher_plays_the_menus_sounds) {
   const std::string dir = std::string(MW3_TEST_TMP) + "/launcher_sounds";
   std::error_code ec;
   std::filesystem::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   std::filesystem::create_directories(dir + "/wd", ec);
   const std::string log = dir + "/sounds.log";
   setenv("MW3_LAUNCHER_MUTE", "1", 1);  // played at no volume (the machine may be streaming)
@@ -10750,6 +10765,7 @@ TEST(sdl_program_launcher_starts_pirates_moon) {
   const std::string dir = std::string(MW3_TEST_TMP) + "/launcher pm's caf\xc3\xa9";
   std::error_code ec;
   std::filesystem::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   std::filesystem::create_directories(dir + "/wd", ec);
   setenv("MW3_PM_WRITE_DIR", (dir + "/pmwd").c_str(), 1);  // never the player's own
   std::filesystem::path install = std::filesystem::path(MW3_GAME_DIR).parent_path() / "pm";
@@ -10859,6 +10875,7 @@ TEST(sdl_program_launcher_finds_pirates_moon) {
   }
   const std::string dir = std::string(MW3_TEST_TMP) + "/launcher finds pm", home = dir + "/home";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   const fs::path wine = fs::path(home) / ".wine/drive_c/Program Files/MicroProse/MechWarrior 3";
   const fs::path bottle = fs::path(home) / "Library/Application Support/CrossOver/Bottles/Games/drive_c/Program Files/MicroProse/MechWarrior 3 Pirate's Moon";
   // MW3's data under a PM name, in the prefix searched first: never taken.
@@ -11823,6 +11840,7 @@ TEST(sdl_program_launcher_game_files_pirates_moon) {
   if (!fs::is_regular_file(cue, ec) || !fs::is_regular_file(game / "pm" / "zbd" / "soundsH.zbd", ec)) return;
   const std::string dir = std::string(MW3_TEST_TMP) + "/launcher pm files";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   const std::string wd = dir + "/wd", usual = dir + "/usual/MechWarrior 3", pmwd = dir + "/usual/Pirate's Moon";
   for (const std::string& d : {wd, usual, dir + "/home"}) fs::create_directories(d, ec);
   std::ofstream(wd + "/mw3.cfg") << "install=" << MW3_GAME_DIR << "\n";
@@ -12121,6 +12139,7 @@ TEST(sdl_program_launcher_game_files_through_the_game) {
   std::error_code ec;
   const std::string dir = std::string(MW3_TEST_TMP) + "/launcher files served", wd = dir + "/wd", pmwd = dir + "/pmwd";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   for (const std::string& d : {wd, pmwd, dir + "/disc", dir + "/home"}) fs::create_directories(d, ec);
   auto text = [](const std::string& path) {
     std::ifstream in(path);
@@ -12762,6 +12781,7 @@ TEST(sdl_pm_find_screen_lists_its_copy) {
   if (!fs::is_regular_file(pm / "Mech3.exe", ec)) return;
   const std::string dir = std::string(MW3_TEST_TMP) + "/pm_copies";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   fs::create_directories(dir + "/pmwd", ec), fs::create_directories(dir + "/home", ec);
   std::ofstream(dir + "/pmwd/mw3.cfg") << "install=" << pm.string() << "\n";
   int code = -1;
@@ -12786,6 +12806,7 @@ TEST(sdl_pm_status_checks_its_copy) {
   if (!fs::is_regular_file(game / "Mech3.exe", ec) || !fs::is_regular_file(game / "zbd" / "soundsH.zbd", ec)) return;
   const std::string dir = std::string(MW3_TEST_TMP) + "/pm status checks";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   fs::create_directories(dir + "/home", ec);
   auto copy = [&](const std::string& name, const std::string& gone, const std::string& empty, const std::string& changed) {
     const fs::path to = fs::path(dir) / name;
@@ -12854,6 +12875,7 @@ TEST(sdl_pm_find_screen_game_files) {
     return;
   const std::string dir = std::string(MW3_TEST_TMP) + "/pm find files", wd = dir + "/wd", install = wd + "/install";
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/home");
   fs::create_directories(wd, ec), fs::create_directories(dir + "/home", ec);
   auto setup = [&](const char* name, std::vector<std::pair<const char*, std::string>> env, int* code) {
     env.push_back({"HOME", dir + "/home"}), env.push_back({"MW3_FIND_INSTALL", "1"}), env.push_back({"MW3_NO_IMPORT", "1"});
@@ -13133,6 +13155,7 @@ TEST(pm_program_without_a_system_folder_takes_the_default) {
   const std::string dir = std::string(MW3_TEST_TMP) + "/pm_no_system_folder", home = dir + "/home";
   std::error_code ec;
   fs::remove_all(dir, ec);
+  OWN_HOME(own, dir + "/own home");  // the rest of the user folders; HOME is the run's own below
   fs::create_directories(home, ec);
 #if defined(__APPLE__)
   const std::string base = home + "/Library/Application Support";
@@ -15243,11 +15266,24 @@ TEST(pm_portable_start_copies_the_saves_in_once) {
   const fs::path top = fs::path(MW3_TEST_TMP) / "pm_portable", L = top / "Pirate's Moon", home = top / "home";
   fs::remove_all(top, ec);
   std::vector<std::pair<std::string, std::string>> was;
-  for (const char* n : {"REKIT_PORTABLE_ANY_SYSTEM", "MW3_USUAL_FOLDER", "HOME", "XDG_DATA_HOME"}) was.push_back({n, std::getenv(n) ? std::getenv(n) : "\x01"});
-  setenv("REKIT_PORTABLE_ANY_SYSTEM", "1", 1), setenv("HOME", home.c_str(), 1), setenv("XDG_DATA_HOME", (home / "share").c_str(), 1);
+  for (const char* n : {"REKIT_PORTABLE_ANY_SYSTEM", "MW3_USUAL_FOLDER", "HOME", "XDG_DATA_HOME", "APPDATA"})
+    was.push_back({n, std::getenv(n) ? std::getenv(n) : "\x01"});
+  setenv("REKIT_PORTABLE_ANY_SYSTEM", "1", 1), setenv("HOME", home.string().c_str(), 1);
+  setenv("XDG_DATA_HOME", (home / "share").string().c_str(), 1);
+  setenv("APPDATA", (home / "AppData").string().c_str(), 1);  // Windows' user_data_base (BT-58: HOME alone reached the real one)
   unsetenv("MW3_USUAL_FOLDER");
+  auto env_back = [&] {
+    for (const auto& [n, v] : was) v == "\x01" ? unsetenv(n.c_str()) : setenv(n.c_str(), v.c_str(), 1);
+  };
   sdlfe::portable_at_start();  // this binary's own folder, unmarked: off; the test's copy is set below
   const fs::path usual = fs::path(rekit::user_data_base()) / "BattleTech" / "Pirate's Moon";
+  // Nothing is written in a usual folder outside the test's own.
+  EXPECT(usual.string().rfind(home.string(), 0) == 0);
+  if (usual.string().rfind(home.string(), 0) != 0) {
+    std::printf("the usual folder %s is not the test's: nothing written\n", usual.string().c_str());
+    env_back();
+    return;
+  }
   auto put = [&](const fs::path& p, const std::string& text) {
     fs::create_directories(p.parent_path(), ec);
     std::ofstream(p, std::ios::binary) << text;
@@ -15275,7 +15311,7 @@ TEST(pm_portable_start_copies_the_saves_in_once) {
   // ignores HOME; a launcher test's break once wrote mw3.cfg into it, 2026-11-30).
   if (dir.rfind(top.string(), 0) != 0) {
     rekit::use_portable(rekit::Portable{});
-    for (const auto& [n, v] : was) v == "\x01" ? unsetenv(n.c_str()) : setenv(n.c_str(), v.c_str(), 1);
+    env_back();
     return;
   }
   for (const char* f : {"pilots/Jose.mw3", "configs/Mad Cat.mw3", "keys/mine.zrd", "settings.reg"}) EXPECT(fs::is_regular_file(L / rekit::kPortableData / f, ec));
@@ -15301,8 +15337,12 @@ TEST(pm_portable_start_copies_the_saves_in_once) {
   const fs::path L3 = top / "locked" / "Pirate's Moon", stand_in = top / "usual";
   put(L3 / rekit::kPortableMark, "portable\n");
   fs::create_directories(stand_in, ec);
+#if defined(_WIN32)  // a folder's read-only mark doesn't stop writes there: a file where user-data would go
+  put(L3 / rekit::kPortableData, "not a folder");
+#else
   fs::permissions(L3, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write, fs::perm_options::remove, ec);
-  setenv("MW3_USUAL_FOLDER", stand_in.c_str(), 1);
+#endif
+  setenv("MW3_USUAL_FOLDER", stand_in.string().c_str(), 1);
   rekit::use_portable(rekit::portable_mode(L3.string()));
   sdlfe::portable_start_note().clear();
   EXPECT(sdlfe::data_folder_at_start(&dir, false) && fs::path(dir) == stand_in);
@@ -15312,6 +15352,6 @@ TEST(pm_portable_start_copies_the_saves_in_once) {
   EXPECT(sdlfe::data_folder_at_start(&dir, false) && sdlfe::portable_start_note().empty());
   fs::permissions(L3, fs::perms::owner_write, fs::perm_options::add, ec);
   rekit::use_portable(rekit::Portable{});
-  for (const auto& [n, v] : was) v == "\x01" ? unsetenv(n.c_str()) : setenv(n.c_str(), v.c_str(), 1);
+  env_back();
   fs::remove_all(top, ec);
 }
