@@ -25,6 +25,11 @@ namespace mf = mw1::files;
 
 namespace {
 
+// One folder either way: on Windows the answers keep the separators they were built with (BT-148).
+bool same(const std::string& a, const std::string& b) {
+  return !a.empty() && fs::path(a).lexically_normal() == fs::path(b).lexically_normal();
+}
+
 std::string fresh(const char* name) {
   const std::string d = std::string(MW3_TEST_TMP) + "/mw1_game_files_" + name;
   std::error_code ec;
@@ -73,15 +78,15 @@ TEST(mw1_game_files_takes_the_folder_any_file_in_it_and_a_folder_above) {
   const std::string game = (fs::path(d) / "dos" / "MECHWAR").string();
   std::string why;
   EXPECT(mf::game_valid(game) && mf::has_main(game));
-  EXPECT(mf::game_of_pick(game, d + "/wd", &why) == game);                                // its folder
-  EXPECT(mf::game_of_pick(game + "/MW_MAIN.EXE", d + "/wd", &why) == game);               // any file in it
-  EXPECT(mf::game_of_pick(d + "/dos", d + "/wd", &why) == game);                          // a folder above
-  EXPECT(mf::game_of_pick(d, d + "/wd", &why) == game);                                   // two above
+  EXPECT(same(mf::game_of_pick(game, d + "/wd", &why), game));                                // its folder
+  EXPECT(same(mf::game_of_pick(game + "/MW_MAIN.EXE", d + "/wd", &why), game));               // any file in it
+  EXPECT(same(mf::game_of_pick(d + "/dos", d + "/wd", &why), game));                          // a folder above
+  EXPECT(same(mf::game_of_pick(d, d + "/wd", &why), game));                                   // two above
   EXPECT(mf::game_of_pick(d + "/dos/other/readme.txt", d + "/wd", &why) == "");           // beside it: not it
   EXPECT(why.find("no BTECH.EXE") != std::string::npos);
   put(fs::path(d) / "lone" / "BTECH.EXE");  // MW_MAIN.EXE missing: still the game, said elsewhere
   EXPECT(mf::game_valid(d + "/lone") && !mf::has_main(d + "/lone"));
-  EXPECT(mf::game_in(d, 0) == "" && mf::game_in(d + "/dos", 1) == game);
+  EXPECT(mf::game_in(d, 0) == "" && same(mf::game_in(d + "/dos", 1), game));
 }
 
 

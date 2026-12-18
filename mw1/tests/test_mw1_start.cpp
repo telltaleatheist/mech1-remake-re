@@ -443,7 +443,7 @@ TEST(mw1_status_ready_and_missing) {
   in.mw1 = (base / mw1::kOldOrg / "DOS").string();
   mw1::write_cfg(wd.string(), in);
   s = mw1::status(wd.string(), {}, "mw1-v1.1.0");
-  EXPECT(s.state == rekit::Status::kReady && s.where == (base / mw1::kOrg / "DOS").string());
+  EXPECT(s.state == rekit::Status::kReady && fs::path(s.where).lexically_normal() == (base / mw1::kOrg / "DOS").lexically_normal());  // either separator (BT-148)
   EXPECT(mw1::read_cfg(wd.string()).mw1 == in.mw1);
   // All three, where this machine has the games.
   if (mw1::is_pm_install(MW3PM_GAME_DIR) && mw1::is_mw3_install(MW1_MW3_GAME_DIR)) {
