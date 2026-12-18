@@ -5,6 +5,21 @@ Tick an item when it is merged into `main`.
 
 **How this file works (the owner, 2026-11-17):** every bug and feature the owner raises goes here, numbered, the moment he raises it. mw1 dev 1 works through the open items until all are done. The order is set by the lead at the bottom ("Order"). Each item is ticked `[x]`, with its branch, when it's merged into `mw1`. `[-]` means superseded.
 
+## 159. [ ] SETTINGS had no MOUSE VECTOR or LAB DRAG, and KEY BINDINGS' CHANGE sat on another row *(branch mw3dev1/bt64-remake)*
+- **Found (BT-64, 2026-12-17):** the Remake took MechWarrior 3's MOUSE VECTOR and LAB DRAG (issue #24) in its 1.6.0
+  sync, but they could be set only in `mw3.cfg` or by flag. Pirate's Moon's Upgrades page binds their rows, and the
+  Remake's layout for it (`mw1options.zrd`, never shown) lacked them. Checking SETTINGS on screen showed an older
+  mistake too: CONTROLS' CHANGE button for KEY BINDINGS stayed in the row slot KEY BINDINGS had on 11-25, so from
+  item 158 (11-30) it sat over INVERT MOUSE, and KEY BINDINGS' own row had none.
+- **Fix:** CONTROLS has MOUSE VECTOR (under PRECISE MOUSE) and LAB DRAG (above KEY BINDINGS), both off to start, each
+  taking effect at once and saved under MechWarrior 3's and Pirate's Moon's own keys (`mousevector=`, `labdrag=`).
+  The CHANGE button is in KEY BINDINGS' row (slot 7, `tools/mw1settings_zrd.py`'s `KEYS_SLOT`). `mw1options.zrd`'s
+  four Upgrades layouts gain `MOUSE_VECTOR`, `LAB_DRAG`, `BOX8` and `BOX9`, so the start logs none of them.
+- **Test:** `mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless` (the rows in order, the two
+  new ones applied and saved, DEFAULTS giving off, the layout's CHANGE in KEY BINDINGS' slot),
+  `mw1_look_pause_and_options_layouts_bind_pirates_moons_names` with the four names, and ctest `mw1mousesettings`
+  clicking INVERT MOUSE and CHANGE in their new rows.
+
 ## 158. [ ] SETTINGS had no RUMBLE or PRECISE MOUSE *(branch dev2/bt32-mw1-settings-rows)*
 - **Found (dev 2, 2026-11-30, from the owner's 1.2.3 log):** the start logged seven BindButton and BindPrimitive
   reports. Pirate's Moon's option pages bind MechWarrior 3's RAW MOUSE, RUMBLE and PRECISE MOUSE rows, and the Remake's

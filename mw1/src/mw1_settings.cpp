@@ -254,6 +254,13 @@ std::vector<Item> items(mech3::Engine& e, Tab t) {
                            zfix::options().precise_mouse = v != 0;
                            save_switch("precisemouse", v != 0);
                          }));
+      // mw3.cfg's mousevector=, as MW3's Upgrades page (its docs/input.md section 16).
+      v.push_back(on_off("MOUSE VECTOR", "MOUSE VECTOR: both axes ease as one, keeping a stroke's angle.", false,
+                         [](mech3::Engine&) { return zfix::options().mouse_vector ? 1 : 0; },
+                         [](mech3::Engine&, int32_t v) {
+                           zfix::options().mouse_vector = v != 0;
+                           save_switch("mousevector", v != 0);
+                         }));
       v.push_back(on_off("INVERT MOUSE", "INVERT MOUSE: the mouse forward looks down.", false,
                          [](mech3::Engine& e) { return e.mouse_accel_y() < 0.0f ? 1 : 0; },
                          [](mech3::Engine& e, int32_t v) { put_mouse(e, sens_of(index_of_sens(e.mouse_accel_x())), v != 0); }));
@@ -263,6 +270,13 @@ std::vector<Item> items(mech3::Engine& e, Tab t) {
                          [](mech3::Engine&, int32_t v) {
                            upgrades::rumble::set(v != 0);
                            save_switch(upgrades::rumble::kKey, v != 0);
+                         }));
+      // mw3.cfg's labdrag=, as MW3's Upgrades page (its docs/mechlab.md, "Dragging a number").
+      v.push_back(on_off("LAB DRAG", "LAB DRAG: drag or wheel an armor number in the lab to set it.", false,
+                         [](mech3::Engine&) { return zfix::options().lab_drag ? 1 : 0; },
+                         [](mech3::Engine&, int32_t v) {
+                           zfix::options().lab_drag = v != 0;
+                           save_switch("labdrag", v != 0);
                          }));
       Item keys;
       keys.row.label = "KEY BINDINGS", keys.row.kind = Kind::kAction, keys.row.hint = "KEY BINDINGS: the keys, joystick and mouse buttons.";

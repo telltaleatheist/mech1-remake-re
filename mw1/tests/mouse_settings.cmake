@@ -72,15 +72,19 @@ set(tenth cd,cc,cc,3d)
 set(minus_tenth cd,cc,cc,bd)
 set(two4 9a,99,19,40)
 # The screens come up on the machine's own time (the hub's pictures): every click well after, frames enough.
+# CONTROLS' rows (canvas y 108 + 32 a row): MOUSE SENSITIVITY 108, RAW MOUSE 140, INVERT MOUSE 236 (row 4, under
+# PRECISE MOUSE and MOUSE VECTOR), KEY BINDINGS' CHANGE 332 (row 7).
+set(invert_y 236)
+set(keys_y 332)
 clicks(down "365,108" 1200 16)  # 1.3 to 0.1, the list's end
-step(A MW1_SCREEN=settings_controls 1600 "${down} --click-at ${flip}@1430 --click-at 486,172@1460 --click-at 100,407@1500" ""
+step(A MW1_SCREEN=settings_controls 1600 "${down} --click-at ${flip}@1430 --click-at 486,${invert_y}@1460 --click-at 100,407@1500" ""
      ${tenth} ${minus_tenth} ${raw_a})
 step(B MW1_SCREEN=pause 1500 "" "MOUSE SENSITIVITY 0.10/-0.10, raw mouse ${said_a}" ${tenth} ${minus_tenth} ${raw_a})
 clicks(up "541,108" 1700 23)  # 0.1 to 2.4
 # The pause's OPTIONS, CONTROLS; DONE, RESUME, the pause again (MW1_SCREEN=pause's own, else the Escape).
-step(C MW1_SCREEN=pause 2600 "--click-at 128,217@1500 --click-at 100,197@1600 ${up} --click-at ${back}@2000 --click-at 400,172@2030 --click-at 100,407@2080 --click-at 128,177@2180 --tap 1@2450"
+step(C MW1_SCREEN=pause 2600 "--click-at 128,217@1500 --click-at 100,197@1600 ${up} --click-at ${back}@2000 --click-at 400,${invert_y}@2030 --click-at 100,407@2080 --click-at 128,177@2180 --tap 1@2450"
      "MOUSE SENSITIVITY 2.40/2.40, raw mouse ${said_c}" ${two4} ${two4} ${raw_c})
-step(D MW1_SCREEN=settings_controls 1700 "--click-at 440,204@1200 --click-at 100,152@1350 --click-at 100,192@1410 --click-at 100,367@1470" ""
+step(D MW1_SCREEN=settings_controls 1700 "--click-at 440,${keys_y}@1200 --click-at 100,152@1350 --click-at 100,192@1410 --click-at 100,367@1470" ""
      ${two4} ${two4} ${raw_c})
 step(E "" 300 "" "" ${two4} ${two4} ${raw_c})
 step(F MW1_SCREEN=pause 1500 "" "MOUSE SENSITIVITY 2.40/2.40, raw mouse ${said_c}" ${two4} ${two4} ${raw_c})

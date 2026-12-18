@@ -10105,8 +10105,10 @@ TEST(mw1_settings_every_row_applies_saves_and_defaults_headless) {
 }
 
 // MW3's PRECISE MOUSE and RUMBLE in MW1's SETTINGS (CONTROLS), which had neither (Pirate's Moon's option pages that
-// carry them are never shown in MW1): each applied at once and saved under MW3's and PM's own mw3.cfg keys
-// (precisemouse=, rumble=), so a player's choice means the same in all three; DEFAULTS gives MW3's (off, on).
+// carry them are never shown in MW1), and MOUSE VECTOR and LAB DRAG (BT-64): each applied at once and saved under
+// MW3's and PM's own mw3.cfg keys (precisemouse=, rumble=, mousevector=, labdrag=), so a player's choice means the
+// same in all three; DEFAULTS gives MW3's (off, on, off, off). KEY BINDINGS is in the row slot where the layout puts its
+// CHANGE button (mw1settings.zrd's KEYS): from 11-30 to BT-64 the button sat on another row.
 TEST(mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless) {
   std::error_code ec;
   if (!fs::exists(fs::path(MW3PM_GAME_DIR) / "zbd" / "reader.zbd", ec)) return;
@@ -10125,17 +10127,22 @@ TEST(mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless
     const mw1::settings::Tab t = mw1::settings::Tab::kControls;
     std::string labels;
     bool precise_on = false, precise_saved = false, rumble_off = false, rumble_saved = false, defaults_ok = false, hints_ok = true;
+    bool vector_on = false, vector_saved = false, drag_on = false, drag_saved = false;
+    size_t keys_row = 99;
     r.step = [&](mech3::Mech3App& app, mech3::GameEngine& ge) {
       if (!showing(app, mw1::game_loop_menu())) return false;
       const std::vector<mw1::settings::Row> rs = mw1::settings::rows(ge, t);
-      size_t precise = rs.size(), rumble = rs.size();
+      size_t precise = rs.size(), rumble = rs.size(), vector = rs.size(), drag = rs.size();
       for (size_t i = 0; i < rs.size(); ++i) {
         labels += (i ? ", " : "") + rs[i].label;
         if (rs[i].label == "PRECISE MOUSE") precise = i;
         if (rs[i].label == "RUMBLE") rumble = i;
+        if (rs[i].label == "MOUSE VECTOR") vector = i;
+        if (rs[i].label == "LAB DRAG") drag = i;
+        if (rs[i].kind == mw1::settings::Kind::kAction) keys_row = i;
         hints_ok = hints_ok && !rs[i].hint.empty() && rs[i].hint.size() <= mw1::chrome::kStatusLetters;
       }
-      if (precise == rs.size() || rumble == rs.size()) return true;
+      if (precise == rs.size() || rumble == rs.size() || vector == rs.size() || drag == rs.size()) return true;
       zfix::options().precise_mouse = false;
       mw1::settings::set(ge, t, precise, 1);
       precise_on = zfix::options().precise_mouse && mw1::settings::rows(ge, t)[precise].index == 1;
@@ -10144,19 +10151,45 @@ TEST(mw1_settings_controls_have_precise_mouse_and_rumble_with_mw3s_keys_headless
       mw1::settings::set(ge, t, rumble, 0);
       rumble_off = !upgrades::rumble::on() && mw1::settings::rows(ge, t)[rumble].index == 0;
       rumble_saved = switches.count(upgrades::rumble::kKey) && !switches[upgrades::rumble::kKey];
+      zfix::options().mouse_vector = false;
+      mw1::settings::set(ge, t, vector, 1);
+      vector_on = zfix::options().mouse_vector && mw1::settings::rows(ge, t)[vector].index == 1;
+      vector_saved = switches.count("mousevector") && switches["mousevector"];
+      zfix::options().lab_drag = false;
+      mw1::settings::set(ge, t, drag, 1);
+      drag_on = zfix::options().lab_drag && mw1::settings::rows(ge, t)[drag].index == 1;
+      drag_saved = switches.count("labdrag") && switches["labdrag"];
       mw1::settings::defaults(ge, t);
       defaults_ok = !zfix::options().precise_mouse && upgrades::rumble::on() && mw1::settings::default_of(ge, t, precise) == 0 &&
-                    mw1::settings::default_of(ge, t, rumble) == 1;
+                    mw1::settings::default_of(ge, t, rumble) == 1 && !zfix::options().mouse_vector && !zfix::options().lab_drag &&
+                    mw1::settings::default_of(ge, t, vector) == 0 && mw1::settings::default_of(ge, t, drag) == 0;
       return true;
     };
     menu_run(r);
     mech3::options_upgrades_saver() = nullptr;
     zfix::options().precise_mouse = false;
+    zfix::options().mouse_vector = false;
+    zfix::options().lab_drag = false;
     upgrades::rumble::set(upgrades::rumble::kDefault);
     mw1::set_map_table({});
-    std::printf("  CONTROLS: %s\n  precise on %d saved %d; rumble off %d saved %d; defaults %d; hints %d\n", labels.c_str(), precise_on,
-                precise_saved, rumble_off, rumble_saved, defaults_ok, hints_ok);
-    EXPECT(labels == "MOUSE SENSITIVITY, RAW MOUSE, PRECISE MOUSE, INVERT MOUSE, RUMBLE, KEY BINDINGS");
+    std::printf("  CONTROLS: %s\n  precise on %d saved %d; rumble off %d saved %d; vector on %d saved %d; drag on %d saved %d; defaults %d; "
+                "hints %d\n", labels.c_str(), precise_on, precise_saved, rumble_off, rumble_saved, vector_on, vector_saved, drag_on,
+                drag_saved, defaults_ok, hints_ok);
+    EXPECT(labels == "MOUSE SENSITIVITY, RAW MOUSE, PRECISE MOUSE, MOUSE VECTOR, INVERT MOUSE, RUMBLE, LAB DRAG, KEY BINDINGS");
+    EXPECT(vector_on && vector_saved);
+    EXPECT(drag_on && drag_saved);
+    // Each KEYS in the layout (4:3 and wide) at the slot's y: the generator's row_y(slot) - 5, row_y(r) = 98 + 32 r.
+    std::ifstream lay(fs::path(MW1_DATA_DIR) / "mw1settings.zrd");
+    std::string line;
+    int keys_seen = 0, keys_in_row = 0;
+    while (std::getline(lay, line)) {
+      int x = 0, y = 0;
+      if (std::sscanf(line.c_str(), " KEYS (POSITION (%d %d)", &x, &y) != 2) continue;
+      ++keys_seen;
+      keys_in_row += y == 98 + 32 * static_cast<int>(keys_row) - 5;
+    }
+    std::printf("  KEY BINDINGS in slot %zu; the layout's KEYS there: %d of %d\n", keys_row, keys_in_row, keys_seen);
+    EXPECT(keys_seen == 2 && keys_in_row == 2);
     EXPECT(precise_on && precise_saved);
     EXPECT(rumble_off && rumble_saved);
     EXPECT(defaults_ok && hints_ok);

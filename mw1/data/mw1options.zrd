@@ -7,7 +7,8 @@
 ; in the parts too, first come first found.
 ; Written by a script (not by hand); edit the script's numbers, not these. The script isn't in the repo: RAW_MOUSE,
 ; RUMBLE and their boxes (INVERT MOUSE's record, 36 apart under the slider) and PRECISE_MOUSE and BOX7 (WIDE MENUS'
-; record 30 lower) were added by hand on 2026-11-30, so the screens find every name Pirate's Moon's code binds.
+; record 30 lower) were added by hand on 2026-11-30, MOUSE_VECTOR, LAB_DRAG, BOX8 and BOX9 (30 and 60 under PRECISE_MOUSE)
+; on 2026-12-17, so the screens find every name Pirate's Moon's code binds.
 (
 MW1GAMEOPTIONS (
   CURSOR (BITMAP ("mw1_cursor") CENTER (1) CAPTURE (1))
@@ -74,6 +75,8 @@ MW1UPGRADES (
     BOX5 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX6 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX7 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX8 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX9 (POSITION (0 0) BITMAP ("mw1_clear"))
     NOTE (POSITION (212 286) FONT ("mw1_line_off"))
   )
   BUTTONS (
@@ -86,6 +89,8 @@ MW1UPGRADES (
     SMALL_FIXES (POSITION (362 224) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("SMALL FIXES" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("SMALL FIXES" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     WIDE_MENUS (POSITION (362 254) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("WIDE MENUS" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("WIDE MENUS" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     PRECISE_MOUSE (POSITION (362 284) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("PRECISE MOUSE" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("PRECISE MOUSE" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    MOUSE_VECTOR (POSITION (362 314) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("MOUSE VECTOR" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("MOUSE VECTOR" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    LAB_DRAG (POSITION (362 344) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("LAB DRAG" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("LAB DRAG" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     SMALL_LIST (POSITION (212 320) BITMAP () ROLLOVER () ACTIVATE () DISABLE () NORMAL_FONT ("mw1_panel_line") SELECTED_FONT ("mw1_panel_line") SPACING (0 15) OFFSET (34 0) SIZE (6) LABEL ("SMALL FIXES" 34 -18 font "mw1_status_world") UP (POSITION (0 0) BITMAP ("mw1_up") ROLLOVER (BITMAP ("mw1_up_lit")) ACTIVATE (BITMAP ("mw1_up_down")) DISABLE (BITMAP ("mw1_up_off"))) DOWN (POSITION (0 70) BITMAP ("mw1_dn") ROLLOVER (BITMAP ("mw1_dn_lit")) ACTIVATE (BITMAP ("mw1_dn_down")) DISABLE (BITMAP ("mw1_dn_off"))))
   )
 )
@@ -212,6 +217,8 @@ MW1UPGRADES_WIDE (
     BOX5 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX6 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX7 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX8 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX9 (POSITION (0 0) BITMAP ("mw1_clear"))
     NOTE (POSITION (216 286) FONT ("mw1_line_off"))
   )
   BUTTONS (
@@ -224,6 +231,8 @@ MW1UPGRADES_WIDE (
     SMALL_FIXES (POSITION (366 224) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("SMALL FIXES" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("SMALL FIXES" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     WIDE_MENUS (POSITION (366 254) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("WIDE MENUS" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("WIDE MENUS" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     PRECISE_MOUSE (POSITION (366 284) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("PRECISE MOUSE" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("PRECISE MOUSE" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    MOUSE_VECTOR (POSITION (366 314) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("MOUSE VECTOR" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("MOUSE VECTOR" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    LAB_DRAG (POSITION (366 344) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("LAB DRAG" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("LAB DRAG" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     SMALL_LIST (POSITION (216 320) BITMAP () ROLLOVER () ACTIVATE () DISABLE () NORMAL_FONT ("mw1_panel_line") SELECTED_FONT ("mw1_panel_line") SPACING (0 15) OFFSET (34 0) SIZE (6) LABEL ("SMALL FIXES" 34 -18 font "mw1_status_world") UP (POSITION (0 0) BITMAP ("mw1_up") ROLLOVER (BITMAP ("mw1_up_lit")) ACTIVATE (BITMAP ("mw1_up_down")) DISABLE (BITMAP ("mw1_up_off"))) DOWN (POSITION (0 70) BITMAP ("mw1_dn") ROLLOVER (BITMAP ("mw1_dn_lit")) ACTIVATE (BITMAP ("mw1_dn_down")) DISABLE (BITMAP ("mw1_dn_off"))))
   )
 )
@@ -366,6 +375,8 @@ MW1UPGRADES_WIDE (
     BOX5 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX6 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX7 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX8 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX9 (POSITION (0 0) BITMAP ("mw1_clear"))
     NOTE (POSITION (216 286) FONT ("mw1_line_off"))
   )
   BUTTONS (
@@ -378,6 +389,8 @@ MW1UPGRADES_WIDE (
     SMALL_FIXES (POSITION (366 224) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("SMALL FIXES" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("SMALL FIXES" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     WIDE_MENUS (POSITION (366 254) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("WIDE MENUS" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("WIDE MENUS" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     PRECISE_MOUSE (POSITION (366 284) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("PRECISE MOUSE" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("PRECISE MOUSE" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    MOUSE_VECTOR (POSITION (366 314) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("MOUSE VECTOR" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("MOUSE VECTOR" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    LAB_DRAG (POSITION (366 344) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("LAB DRAG" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("LAB DRAG" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     SMALL_LIST (POSITION (216 320) BITMAP () ROLLOVER () ACTIVATE () DISABLE () NORMAL_FONT ("mw1_panel_line") SELECTED_FONT ("mw1_panel_line") SPACING (0 15) OFFSET (34 0) SIZE (6) LABEL ("SMALL FIXES" 34 -18 font "mw1_status_world") UP (POSITION (0 0) BITMAP ("mw1_up") ROLLOVER (BITMAP ("mw1_up_lit")) ACTIVATE (BITMAP ("mw1_up_down")) DISABLE (BITMAP ("mw1_up_off"))) DOWN (POSITION (0 70) BITMAP ("mw1_dn") ROLLOVER (BITMAP ("mw1_dn_lit")) ACTIVATE (BITMAP ("mw1_dn_down")) DISABLE (BITMAP ("mw1_dn_off"))))
   )
 )
@@ -504,6 +517,8 @@ MW1UPGRADES_WIDE (
     BOX5 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX6 (POSITION (0 0) BITMAP ("mw1_clear"))
     BOX7 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX8 (POSITION (0 0) BITMAP ("mw1_clear"))
+    BOX9 (POSITION (0 0) BITMAP ("mw1_clear"))
     NOTE (POSITION (216 286) FONT ("mw1_line_off"))
   )
   BUTTONS (
@@ -516,6 +531,8 @@ MW1UPGRADES_WIDE (
     SMALL_FIXES (POSITION (366 224) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("SMALL FIXES" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("SMALL FIXES" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     WIDE_MENUS (POSITION (366 254) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("WIDE MENUS" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("WIDE MENUS" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     PRECISE_MOUSE (POSITION (366 284) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("PRECISE MOUSE" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("PRECISE MOUSE" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    MOUSE_VECTOR (POSITION (366 314) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("MOUSE VECTOR" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("MOUSE VECTOR" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
+    LAB_DRAG (POSITION (366 344) BITMAP () ROLLOVER () ACTIVATE () LABEL (("" 26 2 font "mw1_value") ("LAB DRAG" -150 2 font "mw1_panel_line")) DISABLE (LABEL (("" 26 2 font "mw1_line_off") ("LAB DRAG" -150 2 font "mw1_line_off"))) TOGGLE_LEFT (POSITION (0 0) BITMAP ("mw1_lt") ROLLOVER (BITMAP ("mw1_lt_lit")) ACTIVATE (BITMAP ("mw1_lt_down")) DISABLE (BITMAP ("mw1_lt_off"))) TOGGLE_RIGHT (POSITION (80 0) BITMAP ("mw1_rt") ROLLOVER (BITMAP ("mw1_rt_lit")) ACTIVATE (BITMAP ("mw1_rt_down")) DISABLE (BITMAP ("mw1_rt_off"))))
     SMALL_LIST (POSITION (216 320) BITMAP () ROLLOVER () ACTIVATE () DISABLE () NORMAL_FONT ("mw1_panel_line") SELECTED_FONT ("mw1_panel_line") SPACING (0 15) OFFSET (34 0) SIZE (6) LABEL ("SMALL FIXES" 34 -18 font "mw1_status_world") UP (POSITION (0 0) BITMAP ("mw1_up") ROLLOVER (BITMAP ("mw1_up_lit")) ACTIVATE (BITMAP ("mw1_up_down")) DISABLE (BITMAP ("mw1_up_off"))) DOWN (POSITION (0 70) BITMAP ("mw1_dn") ROLLOVER (BITMAP ("mw1_dn_lit")) ACTIVATE (BITMAP ("mw1_dn_down")) DISABLE (BITMAP ("mw1_dn_off"))))
   )
 )
