@@ -583,7 +583,8 @@ def against_sources():
             got = set()
             for span in spans:
                 kinds = {kind for kind, pattern in READS if re.search(pattern, span)}
-                got |= kinds - {'d', 'w'} if re.search(r'type == zrdr::(Int|Float)', span) else kinds  # read by type
+                # read by type: a Float branch is the table's 'f'; an Int branch alone stays 'w' (BT-42)
+                got |= kinds - {'d', 'w'} if re.search(r'type == zrdr::Float', span) else kinds
             want = {'n' if k in fields['names'] else k for k in spec.get('v', []) + spec.get('pairs', []) +
                     ([spec['rep']] if 'rep' in spec else [])}
             if not want <= got:
