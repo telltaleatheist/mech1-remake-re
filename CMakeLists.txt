@@ -878,6 +878,7 @@ if(MW3_BUILD_PM)
     tests/pm/test_pm_mech_reader.cpp  # PM's mech definition reads no version (0x0046d690)
     tests/pm/test_pm_mod_export_world.cpp  # EXPORT of a new PM world and its editor copy, unpacked as mounted
     tests/pm/test_pm_turret.cpp  # PM's turret pick by game time, counted by its looks (0x004aa5a0)
+    tests/pm/test_pm_sound_sets.cpp  # PM's sound sets at quit: no freed subset touched (BT-57)
     tests/pm/test_pm_vehicle.cpp  # PM's basic vehicles: damage, place, clamp
     tests/test_model_bound.cpp  # (main's, shared) the same bound on MW3's reader
     tests/test_child_limits.cpp  # (main's, shared) a forked test child's own memory and time caps
