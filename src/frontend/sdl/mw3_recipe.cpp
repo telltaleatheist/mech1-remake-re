@@ -58,6 +58,17 @@ rekit::SourceRules contract_rules() {
   return r;
 }
 
+// The files Pirate's Moon is downloaded as (Redump's zip and its data track, the common ISO-version zip and its .bin),
+// for the look in Downloads (rekit::download_candidates): a name or a size fits.
+rekit::SearchHints download_hints() {
+  rekit::SearchHints h;
+  h.known_files = {{"MechWarrior 3 - Pirate's Moon (Expansion Pack) (USA).zip", 323446564},
+                   {"MechWarrior 3 - Pirate's Moon (Expansion Pack) (USA) (Track 1).bin", 235696272},
+                   {"MechWarrior-3-Pirates-Moon_Win_EN_ISO-Version.zip", 323452288},
+                   {"Mechwarrior3_Pirates_Moon.bin", 335324640}};
+  return h;
+}
+
 src::Found ours(rekit::Found k) {
   k.game = k.game == kId ? "pm" : k.game == kMw3Id ? "mw3" : k.game;
   return src::from_kit(k);
@@ -184,13 +195,18 @@ rekit::sdl::Game mw3_recipe(const RecipePlaces& at) {
   rekit::sdl::Game g;
   g.id = kId, g.title = "Pirate's Moon", g.folder_key = "pm", g.folder_name = "Pirate's Moon", g.program = "Mech3.exe";
   g.rules = contract_rules();
-  // As FIND THE GAME: an installed copy (mw3.cfg's, the start's places, the installer's), else a disc in a drive.
-  g.search = [cfg_install, more] {
+  // As FIND THE GAME: an installed copy (mw3.cfg's, the start's places, the installer's), else a disc in a drive, else
+  // a download of it (this search skips the kit's own look in Downloads, BT-103).
+  g.search = [cfg_install, more, rules = g.rules] {
     bool searched = false;
     const std::string found = find_install(cfg_install, more, false, &searched);
     if (!found.empty()) return found;
     const std::vector<mech3::setup::DiscSource> discs = mech3::setup::find_discs();
-    return discs.empty() ? std::string() : discs.front().path;
+    if (!discs.empty()) return discs.front().path;
+    return rekit::find_download(download_hints(), [&](const std::string& p) {
+      const rekit::Found f = rekit::find_source(p, rules);
+      return f.kind != rekit::Found::kNothing && f.game == kId;
+    });
   };
   g.describe = [](const rekit::Found& k) {  // the launcher's look_at words for Pirate's Moon
     mw3_seen = false;

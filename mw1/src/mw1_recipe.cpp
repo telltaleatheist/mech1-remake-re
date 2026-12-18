@@ -9,7 +9,9 @@
 #include "mech3/game_setup.h"
 #include "mech3/source_map.h"
 #include "pm/pm_game.h"
+#include "rekit/search.h"
 #include "rekit/shared_original.h"
+#include "rekit/sources.h"
 
 namespace fs = std::filesystem;
 
@@ -29,6 +31,21 @@ rekit::SourceRules rules() {
   r.clues.push_back(c);
   r.programs = {"btech.exe"};
   return r;
+}
+
+// The catalog's download (its "original", as MechWarrior 1 Rebuild's), looked for in Downloads, the Desktop and
+// Documents on Windows and Linux (BT-103). Floppies, so no drive look; none on the Mac: the files are downloaded when
+// none are found.
+std::string find_download() {
+  rekit::SearchHints h;
+  h.known_files = {{"MechWarrior_1989.zip", 1031629}};
+  h.scan_drives = false;
+  h.mac_downloads = false;
+  const rekit::SourceRules r = rules();
+  return rekit::find_download(h, [&r](const std::string& place) {
+    const rekit::Found f = rekit::find_source(place, r);
+    return f.kind != rekit::Found::kNothing && f.game == kStatusId;
+  });
 }
 
 std::string main_note(const std::string& dir) {
@@ -63,8 +80,11 @@ rekit::sdl::Game files_recipe(const std::string& write_dir, const std::string& p
   g.rules = rules();
   g.pick_words = "its folder, BTECH.EXE, or a download";
   g.find_show = "a download (.zip) or the folder where MechWarrior (1989) is";
-  // As the launcher's MECHWARRIOR 1 line: our own copy, beside this program, the usual DOS folders.
-  g.search = [write_dir, program_dir] { return files::search(program_dir, write_dir); };
+  // As the launcher's MECHWARRIOR 1 line: our own copy, beside this program, the usual DOS folders; else a download.
+  g.search = [write_dir, program_dir] {
+    const std::string found = files::search(program_dir, write_dir);
+    return found.empty() ? find_download() : found;
+  };
   // The original files from the signed catalog when none is found (2026-11-28): a first start fetches them by itself
   // (the kit's small window), the setup window only after a failure. Another family game's copy made from the same
   // source (MechWarrior 1 Rebuild's) is copied instead, each file checked against the list both games ship.
