@@ -1,5 +1,5 @@
 #pragma once
-// The Remake's earlier Setups for the old installs at the start (PM's mw3_old_installs.h; re-setup-kit
+// The Remake's earlier Setups for the old installs at the start (PM's mw3_old_installs.h; re-kit
 // docs/plan-old-installs.md): its own Setup's (mw1/tools/package/installer.iss) AppId and old default folder,
 // {autopf}\MechWarrior 1 Remake, and mods/ the player's beside install/. Its key and family-root folder are
 // game_folder_name()'s (kGameKey, kTitle), its table the repo's built-in one. Header only: the tests call it.

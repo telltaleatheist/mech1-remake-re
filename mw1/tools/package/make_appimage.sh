@@ -81,7 +81,7 @@ cp assets/launcher/badge_mw1.png "$APPDIR/badge_mw1.png"  # the menu's medallion
 python3 -I tools/deps/check_paths.py "$APPDIR" || exit 1
 # The record of the AppDir's files for the in-game menu's CHECK MY FILES (the kit's tools/files_manifest.py; the
 # game finds it at $APPDIR), before the AppImage squashes the folder.
-python3 -I extern/re-setup-kit/tools/files_manifest.py "$APPDIR" || exit 1
+python3 -I extern/re-kit/tools/files_manifest.py "$APPDIR" || exit 1
 if ! grep -q '  setup-kit-settings.json$' "$APPDIR/rebuild-files.sha256"; then
   echo "the record does not list setup-kit-settings.json" >&2; exit 1
 fi

@@ -16,6 +16,8 @@
 //                    arrows turn, Shift fast, P prints the view, Escape quits
 //   --variant BLOCK  debug only, with --fly: world.zrd's block over `defaults` (c1: m2, m5, sa4 are night)
 //   --map-light X Y Z RANGE  debug only, with --fly: one light map light there
+#include "rekit/disc_images.h"
+#include "rekit/family.h"
 #include <SDL3/SDL.h>
 
 #include <cmath>
@@ -157,6 +159,8 @@ int main(int argc, char** argv) {
   bool fly_start = false;
   for (int i = 1; i < argc; ++i) fly_start = fly_start || std::string(argv[i]) == "--fly";
   if (!fly_start) return mw3_game_main(argc, argv);
+  rekit::use_family(rekit::kBattleTechFamily);  // BT-86: as mw3_main's start, which --fly skips (rekit/family.h)
+  rekit::register_disc_images();                // BT-125 (rekit/disc_images.h)
   Args a;
   if (!parse(argc, argv, a)) return 2;
   if (!SDL_Init(0)) {

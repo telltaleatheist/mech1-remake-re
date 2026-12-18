@@ -1,5 +1,5 @@
 // The Remake's release files, as its packaging names them (mw1/tools/package) and its update asks for them: from 1.2.1
-// Mech1-Remake-v{version}-*, {version} the tag's X.Y.Z (re-setup-kit's release_file_name). Released copies ask for the
+// Mech1-Remake-v{version}-*, {version} the tag's X.Y.Z (re-kit's release_file_name). Released copies ask for the
 // old MW1-Remake-{tag}-* names, which every release still carries as byte copies (tools/package/old_names.txt).
 #pragma once
 

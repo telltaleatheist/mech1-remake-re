@@ -1,4 +1,4 @@
-// Made by re-setup-kit tools/source_files.py from the catalog's file: do not edit.
+// Made by re-kit tools/source_files.py from the catalog's file: do not edit.
 #pragma once
 inline constexpr const char kMw1989SourceFiles[] = R"(
 source 4a021357987a77b8d81f55b63a3f5bfc2719cf921803f499a83015884ab4e2c2 MechWarrior_1989.zip

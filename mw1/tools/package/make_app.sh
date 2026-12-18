@@ -11,7 +11,7 @@
 #        later, against tools/deps/build_deps.sh mac's libraries (default build-deps/mac/prefix)
 #
 # Signing (2026-11-26: releases are Developer ID signed and notarized) is the setup kit's
-# (extern/re-setup-kit/tools/macos/sign_notarize.sh, its header and README), from the environment, so no name or
+# (extern/re-kit/tools/macos/sign_notarize.sh, its header and README), from the environment, so no name or
 # team is ever in the repo: RE_SIGN_IDENTITY (the keychain's Developer ID Application identity, its name or SHA-1;
 # unset: ad hoc), RE_NOTARY_PROFILE (a notarytool keychain profile), RE_ALLOW_UNSIGNED=1 for a build that will not be
 # notarized (refused without it, so an unnotarized DMG never reaches a release). The MW3_ names are read too.
@@ -22,7 +22,7 @@
 # which they can only take flat; tools/package/old_names.py on mech3-re keeps it as it is)
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-SIGNER=extern/re-setup-kit/tools/macos/sign_notarize.sh
+SIGNER=extern/re-kit/tools/macos/sign_notarize.sh
 DEPS=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -232,7 +232,7 @@ LEAVE=()
 while IFS= read -r -d '' f; do
   [[ "$(file -b "$f")" == Mach-O* ]] && LEAVE+=(--leave-out "$(basename "$f")")
 done < <(find "$APP/Contents/Resources" -type f -print0)
-python3 -I extern/re-setup-kit/tools/files_manifest.py "$APP/Contents/Resources" ${LEAVE[@]+"${LEAVE[@]}"} || exit 1  # bash 3.2: an empty array is unbound under set -u
+python3 -I extern/re-kit/tools/files_manifest.py "$APP/Contents/Resources" ${LEAVE[@]+"${LEAVE[@]}"} || exit 1  # bash 3.2: an empty array is unbound under set -u
 if ! grep -q '  setup-kit-settings.json$' "$APP/Contents/Resources/rebuild-files.sha256"; then
   echo "the record does not list setup-kit-settings.json" >&2; exit 1
 fi

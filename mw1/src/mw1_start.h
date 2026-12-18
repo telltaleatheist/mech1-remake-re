@@ -166,7 +166,7 @@ bool is_pm_install(const std::string& dir);  // pm::install_kind's Pirate's Moon
 // one. Read in place, never copied.
 Installs find_other_games(const std::vector<std::string>& more = {});
 
-// `mw1 --status` (the launcher contract, re-setup-kit's DESIGN.md): what MW1 has. A pure read: `folder` is the user
+// `mw1 --status` (the launcher contract, re-kit's DESIGN.md): what MW1 has. A pure read: `folder` is the user
 // folder in use (settle_user_folder with `move` false), where mw1.cfg is read, and `given` the command line's
 // installs. Its files are MechWarrior (1989)'s (its served setup): ready with them (where: their folder), else missing
 // (missing: ["MechWarrior (1989)"]); the other two games are its needs (the launcher's --with), never in its missing (a

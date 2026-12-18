@@ -99,11 +99,11 @@ copy /y third_party\miniupnpc\LICENSE "%DIST%\licenses\miniupnpc\" >nul || exit 
 mkdir "%DIST%\licenses\imgui"
 copy /y third_party\imgui\LICENSE.txt "%DIST%\licenses\imgui\" >nul || exit /b 1
 mkdir "%DIST%\licenses\miniz"
-copy /y extern\re-setup-kit\third_party\miniz\LICENSE "%DIST%\licenses\miniz\" >nul || exit /b 1
+copy /y extern\re-kit\third_party\miniz\LICENSE "%DIST%\licenses\miniz\" >nul || exit /b 1
 
 rem The record of the folder's files for the in-game menu's CHECK MY FILES (the kit's files_manifest.ps1: no Python
 rem here), before the zip and the setup are made from it; the setup's own uninstaller is not in it.
-powershell -NoProfile -ExecutionPolicy Bypass -File extern\re-setup-kit\tools\files_manifest.ps1 "%DIST%" || exit /b 1
+powershell -NoProfile -ExecutionPolicy Bypass -File extern\re-kit\tools\files_manifest.ps1 "%DIST%" || exit /b 1
 findstr /l /c:"  setup-kit-settings.json" "%DIST%\rebuild-files.sha256" >nul || (echo the record does not list setup-kit-settings.json & exit /b 1)
 rem Every DLL mw1.exe loads is in the folder or part of Windows; no game file is.
 powershell -NoProfile -ExecutionPolicy Bypass -File mw1\tools\package\check_dist.ps1 "%DIST%" || exit /b 1

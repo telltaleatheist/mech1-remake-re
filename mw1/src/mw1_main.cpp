@@ -79,6 +79,8 @@ extern "C" CFStringRef NSHomeDirectory(void);  // Foundation's, its NSString a C
 #include "mw1_worlds.h"
 #include "rekit/sdl/setup_serve.h"
 #include "rekit/family_root.h"
+#include "rekit/family.h"
+#include "rekit/disc_images.h"
 #include "rekit/portable.h"
 #include "rekit/sdl/update.h"
 #include "pm/pm_game.h"
@@ -233,6 +235,8 @@ static std::filesystem::path own_dir() {
 extern "C" const char mw3_version_tag[];
 
 int main(int argc, char** argv) {
+  rekit::use_family(rekit::kBattleTechFamily);  // BT-86: the recipe's setup runs before mw3_game_main's (rekit/family.h)
+  rekit::register_disc_images();                // BT-126 (rekit/disc_images.h)
   // FIXES 123: the log's first line, the crash report and the crash box name MW1 and MW1's version, not Pirate's
   // Moon's (mw3_game_main's, through sdlfe::program_name: unset, PM's own).
   const char* version = mw3_version_tag + std::strlen("MW3-PROGRAM-VERSION:");
