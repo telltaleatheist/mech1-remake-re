@@ -816,6 +816,7 @@ add_executable(mw3tests
 if(WIN32)
   target_sources(mw3tests PRIVATE tools/windows/utf8.manifest)
 endif()
+target_include_directories(mw3tests PRIVATE extern/re-setup-kit/tests)  # own_home.h, the main's watch (BT-119)
 target_link_libraries(mw3tests PRIVATE mw3core rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
 # Tests that read the player's install skip themselves when it is not there.
 target_compile_definitions(mw3tests PRIVATE MW3_GAME_DIR="${MW3_GAME_DIR}"
@@ -926,7 +927,7 @@ if(MW3_BUILD_PM)
     tests/test_bounded_media.cpp
     tests/test_zreader.cpp
   )
-  target_include_directories(mw3pmtests PRIVATE tests)
+  target_include_directories(mw3pmtests PRIVATE tests extern/re-setup-kit/tests)  # own_home.h, the main's watch (BT-119)
   target_link_libraries(mw3pmtests PRIVATE pmcore mw3core zipkitlib rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)
   target_sources(mw3pmtests PRIVATE tests/test_debug_tools.cpp)  # the console and PM's marker (S5)
   if(MW3_PM_HITS)
