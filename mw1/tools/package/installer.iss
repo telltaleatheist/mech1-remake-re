@@ -56,6 +56,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=mw1.ico
 UninstallDisplayIcon={app}\mw1.exe
 UninstallDisplayName=MechWarrior 1 Remake
+; Not append (Inno's default): an update's list would keep every earlier Setup's entries. What this list then lacks is
+; removed by [Code], RemoveEarlierFiles and RemoveOurLeftovers (mw1/docs/RELEASING.md, Uninstalling).
+UninstallLogMode=overwrite
 OutputBaseFilename=Mech1-Remake-Setup-{#FileVersion}
 Compression=lzma2/max
 SolidCompression=yes
@@ -71,7 +74,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; MechWarrior (1989)'s files, which every user's start copies or downloads into it: for all users every user may
 ; write it (the game loads no code from it). Uninstall removes it only when empty: the files the game put there keep
 ; it (docs/upgrade-audit.md, 2).
-Name: "{app}\install"; Permissions: users-modify; Check: IsAdminInstallMode
+Name: "{app}\install"; Permissions: users-modify; Flags: uninsneveruninstall; Check: IsAdminInstallMode
 
 [Files]
 ; Never portable: the zip's portable.txt (and any user-data) stays out of the Setup (rekit/portable.h).
@@ -586,8 +589,8 @@ begin
   Say('a stopped Setup''s uninstaller without its list removed');
 end;
 
-// Files earlier versions shipped and this one doesn't, each by its exact name, once this version is all in. Not the
-// programs 1.0.6 also had (mw3.exe and its like): one here now may be another game's.
+// Files earlier versions shipped and this one doesn't, each by its exact name: once this version is all in, and by the
+// uninstaller. Not the programs 1.0.6 also had (mw3.exe and its like): one here now may be another game's.
 procedure RemoveEarlierFiles();
 var
   App: String;
@@ -623,18 +626,61 @@ begin
   ClearOldInstalls();
 end;
 
-// The folder left with only its mark: removed with it. Anything else there (the game files in install\): the folder
-// and its mark stay, still this game's.
+// Folders of the package's left empty: Inno removes only those its last Setup made. One holding a player's file stays.
+procedure RemoveEmptyIn(const Dir: String);
+var
+  F: TFindRec;
+begin
+  if IsLinkOrJunction(Dir) then exit;
+  if FindFirst(Dir + '\*', F) then
+    try
+      repeat
+        if (F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (F.Name <> '.') and (F.Name <> '..') then RemoveEmptyIn(Dir + '\' + F.Name);
+      until not FindNext(F);
+    finally
+      FindClose(F);
+    end;
+  RemoveDir(Dir);
+end;
+
+// What the uninstaller's list may lack (UninstallLogMode): the folders, and a desktop shortcut to this copy an earlier
+// Setup made and the last one was told not to. install\ is the player's: only when empty,
+// and never a link.
+procedure RemoveOurLeftovers();
+var
+  App, Link: String;
+  Shell: Variant;
+begin
+  App := RemoveBackslash(ExpandConstant('{app}'));
+  RemoveEmptyIn(App + '\assets');
+  RemoveEmptyIn(App + '\licenses');
+  RemoveEmptyIn(App + '\mw1data');
+  if not IsLinkOrJunction(App + '\install') then RemoveDir(App + '\install');
+  Link := ExpandConstant('{autodesktop}') + '\MechWarrior 1 Remake.lnk';
+  if not FileExists(Link) then exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    if CompareText(Shell.CreateShortcut(Link).TargetPath, App + '\mw1.exe') = 0 then DeleteFile(Link);
+  except
+    Say(Link + ' could not be read: ' + GetExceptionMessage);
+  end;
+end;
+
+// The mark goes with the folder. With a player's file left in it (the game files in install\) the mark stays: the
+// folder is still this game's.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   App: String;
 begin
-  if CurUninstallStep = usUninstall then RemoveStoppedFiles();
+  if CurUninstallStep = usUninstall then begin
+    RemoveStoppedFiles();
+    RemoveEarlierFiles();
+    ClearOldStages(RemoveBackslash(ExpandConstant('{app}')));
+  end;
   if CurUninstallStep <> usPostUninstall then exit;
+  RemoveOurLeftovers();
   App := RemoveBackslash(ExpandConstant('{app}'));
-  if not DirExists(App) or not FileExists(AddBackslash(App) + Mark) then exit;
-  ClearOldStages(App);
-  if not DeleteFile(AddBackslash(App) + Mark) then exit;
-  if RemoveDir(App) then exit;
-  MarkFolder(App);
+  if not DirExists(App) then exit;
+  DeleteFile(App + '\' + Mark);
+  if not RemoveDir(App) then MarkFolder(App);
 end;
