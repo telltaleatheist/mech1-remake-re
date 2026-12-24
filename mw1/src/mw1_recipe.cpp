@@ -6,6 +6,8 @@
 #include "mw1_game_files.h"
 #include "mw1_source_files_1989.h"
 #include "mw1_start.h"
+#include "frontend/sdl/sdl_music.h"
+#include "mech3/disc_music.h"
 #include "mech3/game_setup.h"
 #include "mech3/source_map.h"
 #include "pm/pm_game.h"
@@ -151,11 +153,14 @@ bool install_mech3(const std::string& source, const std::string& out, bool pirat
     return *why = pirates_moon ? "this is MechWarrior 3, not Pirate's Moon" : "this is Pirate's Moon, not MechWarrior 3", false;
   // Its music beside the install, as that game's own setup puts it (<its folder>/music); `out` is <folder>/install.part/install.
   const std::string music = (fs::path(out).parent_path().parent_path() / "music").string();
+  mech3::setup::music_plays() = sdlfe::SdlMusicOutput::kinds();  // the same player as theirs
   const mech3::setup::Result r = mech3::setup::install_from_source(f, out, "", music, write_dir, [&progress](const mech3::setup::Progress& p) {
     return progress({p.stage, 0.05 + p.fraction * 0.95, p.message});
   });
   if (r.cancelled) return *why = "cancelled", false;
   if (!r.ok) return *why = r.summary, false;
+  // Tracks left out, or a player's own that stayed: a need's install has no place on the screen for them.
+  for (const std::string& w : r.warnings) std::fprintf(stderr, "mw1: %s: %s\n", pirates_moon ? "Pirate's Moon" : "MechWarrior 3", w.c_str());
   return true;
 }
 

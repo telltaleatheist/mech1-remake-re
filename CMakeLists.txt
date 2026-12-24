@@ -135,6 +135,7 @@ add_library(mw3core STATIC
   src/mech3/source_map.cpp
   src/mech3/compact.cpp
   src/mech3/source_install.cpp
+  src/mech3/disc_music.cpp
   src/mech3/game_setup.cpp
   src/gamez/zutil/zutl_zar.cpp
   src/gamez/zutil/zutl_zip.cpp
@@ -932,6 +933,7 @@ if(MW3_BUILD_PM)
     tests/test_bounded_readers.cpp
     tests/test_bounded_media.cpp
     tests/test_zreader.cpp
+    tests/test_setup_sources.cpp  # the setup from a disc, an image or a zip (main's, shared)
   )
   target_include_directories(mw3pmtests PRIVATE tests extern/re-kit/tests)  # own_home.h, the main's watch (BT-119)
   target_link_libraries(mw3pmtests PRIVATE pmcore mw3core zipkitlib rekit_test_build)  # the kit's test build: never the real /Applications (rekit/test_build.h)

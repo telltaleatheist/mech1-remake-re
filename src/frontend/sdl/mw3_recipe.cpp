@@ -21,11 +21,13 @@
 #include "frontend/sdl/launcher_notes.h"
 #include "frontend/sdl/movie_import.h"
 #include "frontend/sdl/sdl_install.h"
+#include "frontend/sdl/sdl_music.h"
 #include "frontend/sdl/sdl_update.h"
 #include "rekit/game_folder.h"
 #include "rekit/hash.h"
 #include "rekit/manifest.h"
 #include "gamez/zutil/zutl_path.h"
+#include "mech3/disc_music.h"
 #include "mech3/game_setup.h"
 #include "mech3/source_map.h"
 
@@ -192,6 +194,7 @@ std::string in_use(const RecipePlaces& at) {
 rekit::sdl::Game mw3_recipe(const RecipePlaces& at) {
   const std::string write_dir = at.write_dir, cfg_install = at.cfg_install;
   const std::vector<std::string> more = at.more;
+  mech3::setup::music_plays() = SdlMusicOutput::kinds();
   rekit::sdl::Game g;
   g.id = kId, g.title = "Pirate's Moon", g.folder_key = "pm", g.folder_name = "Pirate's Moon", g.program = "Mech3.exe";
   g.rules = contract_rules();
