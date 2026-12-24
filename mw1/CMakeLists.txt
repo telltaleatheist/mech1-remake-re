@@ -182,6 +182,8 @@ if(TARGET mw3pm)
   if(WIN32)
     set(MW3_VERSION ${MW1_VERSION})  # the version resource's (this directory's scope; the engine's are its own)
     set(MW3_RC_NAME "MechWarrior 1 Remake")
+    set(MW3_RC_PRODUCT "MechWarrior 1 Remake")
+    set(MW3_RC_COMMENTS "A fan remake that needs your own copies of the three games it is built on. Not sold; not affiliated with the games' rights holders.")
     set(MW3_RC_FILE "mw1.exe")
     set(MW3_RC_ICON "ICON_MAIN ICON \"${CMAKE_CURRENT_SOURCE_DIR}/tools/package/mw1.ico\"")  # make_ico.sh
     configure_file(${MW3RE_DIR}/tools/windows/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/mw1.rc)

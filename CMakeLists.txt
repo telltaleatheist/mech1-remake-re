@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.20)
 project(mw3re LANGUAGES C CXX)
 if(WIN32)
   enable_language(RC)  # the version resource and icon (tools/windows/version.rc.in)
+  set(MW3_RC_PRODUCT "MechWarrior 3 rebuild")  # mw1/CMakeLists.txt sets mw1.exe's own
+  set(MW3_RC_COMMENTS "A fan rebuild that needs your own MechWarrior 3 install. Not sold; not affiliated with MicroProse or Microsoft.")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
