@@ -75,7 +75,10 @@ Name: "{app}\install"; Permissions: users-modify; Check: IsAdminInstallMode
 
 [Files]
 ; Never portable: the zip's portable.txt (and any user-data) stays out of the Setup (rekit/portable.h).
-Source: "{#Dist}\*"; DestDir: "{app}"; Excludes: "\portable.txt,\user-data"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The program last and no [InstallDelete], so a Setup stopped part way (a shutdown) leaves the old game, which updates
+; again (mw1/docs/RELEASING.md, A Setup stopped part way). A file a version drops goes in RemoveEarlierFiles, by name.
+Source: "{#Dist}\*"; DestDir: "{app}"; Excludes: "\portable.txt,\user-data,\mw1.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Dist}\mw1.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The files earlier Setups installed, by name and sum, for an old install with no record ([Code], ClearOldInstall).
 Source: "known-files.txt"; DestDir: "{tmp}"; Flags: dontcopy
 
@@ -523,16 +526,97 @@ begin
   ClearOldStage(AddBackslash(App) + 'install.copying');
 end;
 
+// --- A Setup stopped part way (mw1/docs/RELEASING.md); the same in every game's Setup but the folders and files named. ---
+// Inno's name for a file it is writing: is-<5 to 10 letters and digits>.tmp.
+function StoppedName(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Length(Name) < 12) or (Length(Name) > 17) or (Copy(Name, 1, 3) <> 'is-') or (Copy(Name, Length(Name) - 3, 4) <> '.tmp') then exit;
+  for I := 4 to Length(Name) - 4 do
+    if not (((Name[I] >= '0') and (Name[I] <= '9')) or ((Name[I] >= 'A') and (Name[I] <= 'Z'))) then exit;
+  Result := True;
+end;
+
+procedure RemoveStoppedIn(const Dir: String; Deep: Boolean);
+var
+  F: TFindRec;
+begin
+  if not FindFirst(Dir + '\*', F) then exit;
+  try
+    repeat
+      if F.Attributes and FILE_ATTRIBUTE_REPARSE_POINT <> 0 then continue;
+      if F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then begin
+        if Deep and (F.Name <> '.') and (F.Name <> '..') then RemoveStoppedIn(Dir + '\' + F.Name, True);
+      end else if StoppedName(F.Name) then begin
+        if DeleteFile(Dir + '\' + F.Name) then Say('a stopped Setup''s file removed: ' + Dir + '\' + F.Name)
+        else Say('a stopped Setup''s file could not be removed: ' + Dir + '\' + F.Name);
+      end;
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
+// The program's own folders, never install\ or another the player fills.
+procedure RemoveStoppedFiles();
+var
+  App: String;
+begin
+  App := RemoveBackslash(ExpandConstant('{app}'));
+  RemoveStoppedIn(App, False);
+  RemoveStoppedIn(App + '\mw1data', True);
+  RemoveStoppedIn(App + '\assets', True);
+  RemoveStoppedIn(App + '\licenses', True);
+end;
+
+// A stopped first install's uninstaller has an empty list (Inno fills it last): it can't run, and Inno would put a
+// second one beside it. Before an install only; a list there whose size can't be read is a good one.
+procedure RemoveDeadUninstaller();
+var
+  Un: String;
+  ListSize: Integer;
+begin
+  Un := RemoveBackslash(ExpandConstant('{app}')) + '\unins000';
+  if not FileExists(Un + '.exe') then exit;
+  if FileExists(Un + '.dat') and (not FileSize(Un + '.dat', ListSize) or (ListSize <> 0)) then exit;
+  if not DeleteFile(Un + '.exe') then exit;
+  DeleteFile(Un + '.dat');
+  Say('a stopped Setup''s uninstaller without its list removed');
+end;
+
+// Files earlier versions shipped and this one doesn't, each by its exact name, once this version is all in. Not the
+// programs 1.0.6 also had (mw3.exe and its like): one here now may be another game's.
+procedure RemoveEarlierFiles();
+var
+  App: String;
+begin
+  App := RemoveBackslash(ExpandConstant('{app}')) + '\';
+  DeleteFile(App + 'licenses\SDL3-3.4.12\LICENSE.txt');
+  RemoveDir(App + 'licenses\SDL3-3.4.12');
+  DeleteFile(App + 'assets\launcher\plate.png');
+  DeleteFile(App + 'mw1data\music\combat-7101.ogg');
+  DeleteFile(App + 'mw1data\music\combat-7102.ogg');
+  DeleteFile(App + 'mw1data\music\combat-7106.ogg');
+  DeleteFile(App + 'mw1data\music\menu-theme.ogg');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   App: String;
 begin
+  if CurStep = ssInstall then begin
+    RemoveStoppedFiles();
+    RemoveDeadUninstaller();
+  end;
   if CurStep <> ssPostInstall then exit;
   App := RemoveBackslash(ExpandConstant('{app}'));
   if not FileExists(AddBackslash(App) + 'mw1.exe') then begin
     Log('MechWarrior 1 Remake Setup: no mw1.exe in ' + App + ': the game folder not marked');
     exit;
   end;
+  RemoveEarlierFiles();
   if MarkFolder(App) then Log('MechWarrior 1 Remake Setup: the game folder marked: ' + App)
   else Log('MechWarrior 1 Remake Setup: the game folder could not be marked: ' + App);
   ClearOldStages(App);
@@ -545,6 +629,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   App: String;
 begin
+  if CurUninstallStep = usUninstall then RemoveStoppedFiles();
   if CurUninstallStep <> usPostUninstall then exit;
   App := RemoveBackslash(ExpandConstant('{app}'));
   if not DirExists(App) or not FileExists(AddBackslash(App) + Mark) then exit;

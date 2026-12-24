@@ -52,6 +52,30 @@ numbers: the second is a feature update, the third is bug fixes.
 8. **Publish** (the person who releases): `main` and the tag at the release commit,
    then the release with the four packages and `SHA256SUMS`.
 
+## A Setup stopped part way
+
+Windows shutting down ends a Setup where it is, and nothing is taken back. So:
+
+- `mw1.exe` is the last file written. Until then the old game is there, with
+  some of the new version's files beside it, and updates again.
+- Nothing is removed before that, and `mw1data`, `assets` and `licenses` are
+  never emptied: a player's file may be in them. **A file a version no longer
+  ships must be added, by its exact name, to `RemoveEarlierFiles`** in
+  `installer.iss`. Every release from 1.0.6 to 1.7.0 was compared: the first
+  music, `assets\launcher\plate.png` and SDL's old notice are on it. The other
+  games' programs 1.0.6 also had are not: one there now may be another game's.
+- The next Setup, and the uninstaller, remove the half-written files
+  (`is-*.tmp`) a stopped one left in the program's own folders, never in
+  `install`. The next Setup also removes a stopped first install's
+  uninstaller, which has an empty list and can't run.
+- This Setup takes any folder the player picks, with no check of what is in
+  it, so unlike the other games' it doesn't mark the folder before the first
+  file. A stopped first install is finished by running the Setup again in the
+  same folder.
+- re-kit's `tools/windows/stopped_setup_cases.ps1` stops a stand-in Setup
+  after its first, middle, last but one and last file and checks all of this,
+  with the Setup before it as the break.
+
 ## The PC
 
 - Windows GPU runs need the desktop session: over ssh there is no swapchain. Use
