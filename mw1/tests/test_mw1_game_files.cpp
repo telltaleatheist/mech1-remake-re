@@ -11,6 +11,7 @@
 #include "check.h"
 #include "mw1_game_files.h"
 #include "rekit/files.h"
+#include "rekit/manifest.h"
 
 #if MW3_HAVE_LIBARCHIVE
 #if defined(_WIN32) && !defined(NOMINMAX)
@@ -45,6 +46,12 @@ void put(const fs::path& p, const std::string& bytes = "x") {
 std::string read(const fs::path& p) {
   std::ifstream f(p, std::ios::binary);
   return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+
+// The list the kit's install leaves of what it put in `dir`: a later one tells the player's own files by it (BT-200).
+void listed(const std::string& dir) {
+  std::string why;
+  EXPECT(rekit::write_manifest(dir, {}, nullptr, &why));
 }
 
 #if MW3_HAVE_LIBARCHIVE
@@ -131,6 +138,7 @@ TEST(mw1_game_files_unpacks_a_download_into_the_write_dir) {
   // Another download replaces our own copy.
   const std::string zip2 = d + "/flat.zip";
   write_zip(zip2, {{"btech.exe", "second"}});
+  listed(game);
   EXPECT(mf::unpack(zip2, wd, &why) == game && read(fs::path(game) / "btech.exe") == "second");
   EXPECT(!fs::exists(fs::path(game) / "MW_MAIN.EXE"));
 
@@ -194,6 +202,7 @@ TEST(mw1_game_files_fill_a_setups_install_folder_in_place) {
   const std::string other = d + "/other/MW";
   put(fs::path(other) / "BTECH.EXE", "second");
   locked(true);
+  listed(out);
   EXPECT(mf::copy_in(other, wd, &why) == out);
   locked(false);
   EXPECT(read(install / "BTECH.EXE") == "second" && !fs::exists(install / "MW_MAIN.EXE") && alone());
@@ -201,6 +210,7 @@ TEST(mw1_game_files_fill_a_setups_install_folder_in_place) {
   const std::string zip = d + "/mw.zip";
   write_zip(zip, {{"MW/BTECH.EXE", "third"}});
   locked(true);
+  listed(out);
   EXPECT(mf::unpack(zip, wd, &why) == out);
   locked(false);
   EXPECT(read(install / "BTECH.EXE") == "third" && alone());
@@ -271,6 +281,7 @@ TEST(mw1_game_files_copies_a_picked_folder_into_the_write_dir) {
   // Another folder picked: replaces our copy.
   const std::string other = d + "/other/MW";
   put(fs::path(other) / "BTECH.EXE", "second");
+  listed(out);
   EXPECT(mf::copy_in(other, wd, &why) == out && read(fs::path(out) / "BTECH.EXE") == "second");
   EXPECT(!fs::exists(fs::path(out) / "SOUNDS"));  // the old copy gone whole, not merged
   // A cancel part way: nothing half-copied, the copy in use as it was.
