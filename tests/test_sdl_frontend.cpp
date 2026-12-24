@@ -1422,6 +1422,16 @@ TEST(sdl_fullscreen_keys_focus_and_mickeys) {
   EXPECT(mix[0] > 0.4f);
 }
 
+// A test's hidden window and its graphics device. False, with why: no device here. That fails the test unless the video
+// driver is SDL's dummy one, which has none (BT-242).
+bool test_window(sdlfe::SdlWindow& w) {
+  if (w.init(true)) return true;
+  const std::string why = SDL_GetError(), driver = SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "none";
+  std::printf("  no graphics device (video driver %s: %s): skipped\n", driver.c_str(), why.c_str());
+  EXPECT(driver == "dummy");
+  return false;
+}
+
 // FIX (A), the mouse in a window (sdl_input.h, docs/input.md): the menus
 // never capture and put zInput's mouse at the cursor; a mission captures;
 // Ctrl+Alt alone lets go (the game then sees no motion or buttons), a click
@@ -1437,7 +1447,7 @@ TEST(sdl_fullscreen_keys_focus_and_mickeys) {
 TEST(sdl_held_mouse_keeps_the_cursor_hidden) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 cursor test", 640, 480);
   sdlfe::SdlInput in;
   sdlfe::SdlPump pump(&in, nullptr);
@@ -1954,7 +1964,7 @@ TEST(sdl_layer_empty_sees_any_drawn_pixel) {
 TEST(sdl_layer_scales_sharp) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   std::vector<uint16_t> px(640 * 480, 0xf81f);
   for (int y = 100; y < 104; ++y)
     for (int x = 100; x < 104; ++x) px[y * 640 + x] = (x & 1) ? 0xf800 : 0xffff;  // red and white columns
@@ -2004,7 +2014,7 @@ TEST(sdl_hires_picture_keeps_its_source_detail) {
     void set_frame_scale(float) override {}
   } fixture;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   platform::hires::Lists lists;
   std::vector<uint16_t> canvas(256 * 192, 0);
   static int fixture_owner;
@@ -2064,7 +2074,7 @@ TEST(sdl_hires_a_fade_darkens_recorded_draws) {
     void set_frame_scale(float) override {}
   } fixture;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   platform::hires::Lists lists;
   std::vector<uint16_t> canvas(256 * 192, 0);
   static int fixture_owner;
@@ -2124,7 +2134,7 @@ TEST(sdl_hires_a_fade_darkens_recorded_draws) {
 TEST(sdl_layers_keep_the_3d_viewport) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 viewport test", 1920, 1080);
   w.frame_size(1920, 1080, 853, 480);
   sdlfe::SdlScreen2D screen(w.render());
@@ -2151,7 +2161,7 @@ TEST(sdl_layers_keep_the_3d_viewport) {
 TEST(sdl_render3d_fog_colour_is_per_draw) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 fog test", 640, 480);
   w.frame_size(640, 480, 640, 480);
   platform::Render3D* r = w.render();
@@ -2201,7 +2211,7 @@ TEST(mission_frame_fill_is_the_fogs_colour) {
 TEST(sdl_render_shadow_set_takes_the_texture_alone) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 shadow set test", 640, 480);
   sdlfe::SdlRender3D* r = w.render();
   r->set_viewport(0, 0, 640, 480);
@@ -2241,7 +2251,7 @@ TEST(sdl_render_shadow_set_takes_the_texture_alone) {
 TEST(sdl_render_adds_and_takes_triangle_lists) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 additive test", 640, 480);
   sdlfe::SdlRender3D* r = w.render();
   r->set_viewport(0, 0, 640, 480);
@@ -2275,7 +2285,7 @@ TEST(sdl_render_adds_and_takes_triangle_lists) {
 TEST(sdl_render_draws_a_light_map) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 light map test", 640, 480);
   sdlfe::SdlRender3D* r = w.render();
   const auto solid = [&](uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) {
@@ -2329,7 +2339,7 @@ TEST(sdl_render_draws_a_light_map) {
 TEST(sdl_render_goes_on_without_light_map_shaders) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 no light map test", 640, 480);
   sdlfe::SdlRender3D* r = w.render();
   r->lose_light_map_shaders_for_test();
@@ -2370,7 +2380,7 @@ TEST(sdl_render_goes_on_without_light_map_shaders) {
 TEST(sdl_render_keeps_a_shown_frame) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 hold test", 1280, 720);
   w.frame_size(1280, 720, 853, 480);
   sdlfe::SdlRender3D* r = w.render();
@@ -2414,7 +2424,7 @@ TEST(sdl_render_holds_the_display) {
   EXPECT(!none.hold_display(true));
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 hold display test", 640, 480);
   w.frame_size(640, 480, 640, 480);
   sdlfe::SdlRender3D* r = w.render();
@@ -2443,7 +2453,7 @@ TEST(sdl_render_holds_the_display) {
 TEST(sdl_render_stops_drawing_once_the_gpu_is_lost) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 lost device test", 640, 480);
   w.frame_size(640, 480, 640, 480);
   sdlfe::SdlRender3D* r = w.render();
@@ -2480,7 +2490,7 @@ TEST(sdl_render_stops_drawing_once_the_gpu_is_lost) {
 TEST(sdl_render_new_frame_is_defined_with_the_colour_clear_off) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 new frame test", 640, 480);
   w.frame_size(640, 480, 640, 480);
   sdlfe::SdlRender3D* r = w.render();
@@ -2553,7 +2563,7 @@ TEST(sdl_render_new_frame_is_defined_with_the_colour_clear_off) {
 TEST(sdl_render_shot_is_opaque_where_a_draw_left_alpha_0) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 shot alpha test", 640, 480);
   sdlfe::SdlRender3D* r = w.render();
   r->set_viewport(0, 0, 640, 480);
@@ -7363,8 +7373,8 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
   // --setup, quit after 20 frames: cancelled, even with the game found.
   setenv("MW3_LAUNCHER_FRAMES", "20", 1);
   unsetenv("MW3_FIND_INSTALL");
-  const std::string c = run({"--setup", "--write-dir", dir + "/wd3", "--window", "640x480", "--nosound"}, dir + "/c.log", &code);
-  EXPECT(code == 1 && c.find("mw3: --setup: cancelled") != std::string::npos);
+  const std::string c = run({"--setup", "--write-dir", dir + "/wd3", "--window", "640x480", "--nosound", "--hidden"}, dir + "/c.log", &code);
+  EXPECT(code == 1 && c.find("mw3: --setup: cancelled") != std::string::npos && c.find("its window is hidden") != std::string::npos);
   setenv("MW3_FIND_INSTALL", "1", 1);
   const std::string patch = std::string(MW3_GAME_DIR) + "/../patch-1.2/MechWarrior-3_Patch_Win_EN_Patch-12-US";
   if (std::filesystem::exists(patch + "/data1.cab")) {
@@ -7372,10 +7382,10 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
     std::filesystem::copy_file(patch + "/data1.cab", dir + "/disc/DATA1.CAB", ec);
     setenv("MW3_LAUNCHER_FRAMES", "1800", 1);
     setenv("MW3_LAUNCHER_PICK", (dir + "/disc").c_str(), 1);
-    const std::string d = run({"--setup", "--write-dir", dir + "/wd4", "--window", "640x480", "--nosound"}, dir + "/d.log", &code);
+    const std::string d = run({"--setup", "--write-dir", dir + "/wd4", "--window", "640x480", "--nosound", "--hidden"}, dir + "/d.log", &code);
     unsetenv("MW3_LAUNCHER_PICK");
     std::printf("  setup from a disc: exit %d\n", code);
-    EXPECT(code == 0 && d.find("mw3: --setup: " + dir + "/wd4/install") != std::string::npos && d.find("start only") == std::string::npos);
+    EXPECT(code == 0 && d.find("mw3: --setup: " + dir + "/wd4/install") != std::string::npos && d.find("start only") == std::string::npos && d.find("its window is hidden") != std::string::npos);
     std::ifstream cfg(dir + "/wd4/mw3.cfg");
     const std::string text((std::istreambuf_iterator<char>(cfg)), std::istreambuf_iterator<char>());
     EXPECT(text.find("install=" + dir + "/wd4/install") != std::string::npos);
@@ -7426,7 +7436,11 @@ TEST(sdl_program_status_and_setup_answer_the_launcher) {
     m = said(run({"--setup", "--describe"}, dir + "/no_data_folder.log", &code));
     EXPECT(code == rekit::kSetupReady && m.ok && m.into == (fs::path(fallback) / "install").make_preferred().string());
     const std::string start = run({"--install", game, "--hidden", "--nosound", "--frames", "1"}, dir + "/fallback_start.log", &code);
-    EXPECT(code == 0 && start.find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
+    // The game itself needs a graphics device: SDL's dummy video driver has none, and it ends saying so (BT-242).
+    const char* driver = std::getenv("SDL_VIDEO_DRIVER");
+    const bool no_device = driver && std::string(driver) == "dummy" && code == 1 && start.find("SDL_CreateGPUDevice") != std::string::npos;
+    if (no_device) std::printf("  no graphics device (video driver dummy): the start's exit code is not checked\n");
+    EXPECT((code == 0 || no_device) && start.find("using " + fallback) != std::string::npos && fs::is_directory(fallback, ec));
     fs::remove_all(home, ec);
     fs::create_directories(home, ec);
     fs::permissions(home, fs::perms::owner_read | fs::perms::owner_exec, ec);  // nothing can be made there
@@ -13885,7 +13899,7 @@ TEST(sdl_editor_imgui_routes_input) {
 
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 editor ui test", 640, 480);
   bool up = false;
   sdlfe::EditorUi ui(w.sdl(), w.device(), [&] { return up; });
@@ -13964,7 +13978,7 @@ TEST(sdl_editor_imgui_routes_input) {
 TEST(sdl_editor_forms_click_through_imgui) {
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
   sdlfe::SdlWindow w;
-  EXPECT(w.init(true));
+  if (!test_window(w)) return;
   w.create("mw3 editor forms test", 640, 480);
   sdlfe::EditorUi ui(w.sdl(), w.device(), [] { return true; });
   const Uint32 id = SDL_GetWindowID(w.sdl());
