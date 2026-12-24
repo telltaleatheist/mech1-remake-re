@@ -222,6 +222,53 @@ block()
   set(failed ${failed} PARENT_SCOPE)
 endblock()
 
+# BT-244: MechWarrior 3 set up by the Remake from a disc whose cue has a track the game can't play: the setup ends on the
+# words, once, then the start goes on; the next start says nothing. The disc: an image of the 1.2 patch's cabinet.
+file(GLOB patch_cab "${MW3}/../patch-1.2/*/data1.cab")
+find_program(BSDTAR bsdtar)
+if(MW3 AND PM AND patch_cab AND BSDTAR AND EXISTS "${PM}/zbd/reader.zbd")
+  block()
+    set(nhome "${DIR}/left-home")
+    set(nroot "${nhome}/Applications/BattleTech")
+    get_filename_component(patch "${patch_cab}" DIRECTORY)
+    file(WRITE "${nroot}/rebuild-games.txt" "# A rebuild's games.\n")
+    file(WRITE "${nroot}/Pirate's Moon/rebuild-game-folder.txt" "game=pm\n")
+    file(COPY "${PM}/zbd/reader.zbd" DESTINATION "${nroot}/Pirate's Moon/install/zbd")
+    file(WRITE "${DIR}/left-1989/BTECH.EXE" "MZ")
+    file(COPY "${patch}/data1.cab" "${patch}/data1.hdr" DESTINATION "${DIR}/left-disc")
+    execute_process(COMMAND "${BSDTAR}" -cf d.iso --format=iso9660 data1.cab data1.hdr WORKING_DIRECTORY "${DIR}/left-disc")
+    file(WRITE "${DIR}/left-disc/t2.flac" "fLaC and more")
+    file(WRITE "${DIR}/left-disc/t3.ape" "MAC and more")
+    file(WRITE "${DIR}/left-disc/x.cue" "FILE \"d.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\nFILE \"t2.flac\" WAVE\n  TRACK 02 AUDIO\n"
+         "    INDEX 01 00:00:00\nFILE \"t3.ape\" WAVE\n  TRACK 03 AUDIO\n    INDEX 01 00:00:00\n")
+    set(said "Music track 3 is an APE file, which this game can't play. It was left out.")
+    foreach(start first next)
+      execute_process(COMMAND ${CMAKE_COMMAND} -E env "HOME=${nhome}" "XDG_DATA_HOME=${nhome}/share" "APPDATA=${nhome}/Roaming"
+                              "LOCALAPPDATA=${nhome}/Local" "REKIT_APPLICATIONS=${nhome}/Applications" RE_KIT_TEST=1 MW1_NO_DEV_GAMES=1
+                              MW3_START_ONLY=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy REKIT_SETUP_FRAMES=600
+                              REKIT_SETUP_NEEDS=row0:file "REKIT_SETUP_PICKER=path:${DIR}/left-disc/x.cue"
+                              "${MW1_BIN}" --with "mech1=${DIR}/left-1989" --write-dir "${DIR}/left-wd"
+                      RESULT_VARIABLE r OUTPUT_VARIABLE needs_out ERROR_VARIABLE err TIMEOUT 300)
+      string(REGEX MATCHALL "Music track 3 is an APE file, which this game can't play" times "${needs_out}${err}")
+      list(LENGTH times times)
+      message("left_out, the ${start} start: exit ${r}, said ${times}")
+      expect(left_exit_${start} r EQUAL 0)
+      has(left_goes_on_${start} "start only: install ")
+      if(start STREQUAL "first")
+        expect(left_said_once times EQUAL 1)
+        has(left_screen "setup: screen said: OK")
+        has(left_words "setup: warning MechWarrior 3: ${said}")
+      else()
+        expect(left_not_again times EQUAL 0)
+      endif()
+    endforeach()
+    expect(left_flac_taken EXISTS "${nroot}/MechWarrior 3/music/track02.flac")
+    set(failed ${failed} PARENT_SCOPE)
+  endblock()
+else()
+  message("left_out: skipped (no game copies, patch or bsdtar)")
+endif()
+
 if(failed)
   message(FATAL_ERROR "mw1setup failed: ${failed}")
 endif()

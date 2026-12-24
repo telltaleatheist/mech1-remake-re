@@ -143,7 +143,7 @@ rekit::sdl::Game files_recipe(const std::string& write_dir, const std::string& p
 // Mech3.exe's games' files installed by the Remake's MechWarrior 3 code (mech3/game_setup.h): `source` a download, a
 // disc or an image, read by map_source; the wrong game refused.
 bool install_mech3(const std::string& source, const std::string& out, bool pirates_moon, const std::string& write_dir,
-                   const rekit::sdl::ProgressFn& progress, std::string* why) {
+                   const rekit::sdl::ProgressFn& progress, std::string* why, std::vector<std::string>* warnings) {
   const mech3::source::Found f = mech3::source::map_source(source, [&progress](double fraction, const std::string& entry) {
     return progress({"Looking at the files", fraction * 0.05, entry});
   });
@@ -159,8 +159,7 @@ bool install_mech3(const std::string& source, const std::string& out, bool pirat
   });
   if (r.cancelled) return *why = "cancelled", false;
   if (!r.ok) return *why = r.summary, false;
-  // Tracks left out, or a player's own that stayed: a need's install has no place on the screen for them.
-  for (const std::string& w : r.warnings) std::fprintf(stderr, "mw1: %s: %s\n", pirates_moon ? "Pirate's Moon" : "MechWarrior 3", w.c_str());
+  *warnings = r.warnings;
   return true;
 }
 
@@ -184,8 +183,9 @@ void add_needs(rekit::sdl::Game& g, const std::string& mw3, const std::string& p
       if (is_pm ? is_pm_install(dir) : is_mw3_install(dir)) return true;
       return *why = pm::install_words(pm::install_kind(dir)), false;
     };
-    n.install = [is_pm, write_dir](const std::string& source, const std::string& out, const rekit::sdl::ProgressFn& p, std::string* why) {
-      return install_mech3(source, out, is_pm, write_dir, p, why);
+    n.install = [is_pm, write_dir](const std::string& source, const std::string& out, const rekit::sdl::ProgressFn& p, std::string* why,
+                                     std::vector<std::string>* warnings) {
+      return install_mech3(source, out, is_pm, write_dir, p, why, warnings);
     };
     g.needs.push_back(std::move(n));
   }
