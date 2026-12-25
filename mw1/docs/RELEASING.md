@@ -29,7 +29,7 @@ numbers: the second is a feature update, the third is bug fixes.
    |---|---|
    | Mac dmg | `tools/deps/build_deps.sh mac`, then `CMAKE_BUILD_PARALLEL_LEVEL=4 mw1/tools/package/make_app.sh --deps build-deps/mac/prefix` |
    | Windows zip and Setup | `mw1\tools\package\package.cmd` (needs Visual Studio's clang-cl, the Inno Setup compiler) |
-   | Linux AppImage | `tools/deps/build_deps.sh linux`, then `mw1/tools/package/make_appimage.sh PREFIX TOOLS` |
+   | Linux AppImage | `tools/deps/build_deps.sh linux`, then `mw1/tools/package/make_appimage.sh PREFIX TOOLS`, both in the setup kit's Ubuntu 22.04 base (`docs/linux.md`, The system it is built on) |
 
    Each script checks the package for game files and local paths, and Windows
    for missing DLLs (`check_dist.ps1`).
@@ -43,7 +43,9 @@ numbers: the second is a feature update, the third is bug fixes.
    empty stderr, nothing made), and the record. Windows:
    `mw1/tools/release/setup_test.ps1`. Linux:
    `mw1/tools/release/linux_gate.sh` (the record and the ready file come from one
-   start on SDL's offscreen driver). Mac: a start under a temporary home
+   start on SDL's offscreen driver); then the AppImage itself on clean copies of
+   Ubuntu 22.04, Debian 12 and Ubuntu 24.04, `mw1 --hidden --nosound --install PM
+   --mw3-install MW3 --mw1-game MW1 --write-dir DIR --frames 120`. Mac: a start under a temporary home
    (`CFFIXED_USER_HOME`), `SDL_VIDEO_DRIVER=dummy`, stopped as soon as
    `rebuild-program.txt` is there. Prove first that the redirect works, or the
    real folder is the one moved.
